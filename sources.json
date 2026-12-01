@@ -1,0 +1,11 @@
+{
+  "_example": {
+    "name": "Example Channel (documentation only - never matched)",
+    "url": "https://www.youtube.com/@examplechannel",
+    "channel_id": "UCxxxxxxxxxxxxxxxxxxxxxx",
+    "handle": "@examplechannel",
+    "added": "2026-11-30T00:00:00",
+    "notes": "Where/when you got permission to clip this channel"
+  },
+  "channels": []
+}

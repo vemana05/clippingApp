@@ -81,6 +81,24 @@ EXCITEMENT_WORDS = {
 
 # Caption rendering: plain, standard-size text - no emoji, no per-word
 # color/caps/punctuation flourishes.
+STATUS_PREFIX = "@@STATUS@@ "
+
+
+def emit_status(kind: str, **data):
+    """Prints one machine-readable status line (alongside the normal human
+    log) that webui/server.py parses into warnings / partial-failure info.
+    Format: '@@STATUS@@ {"kind": ..., ...}' on its own line."""
+    print(STATUS_PREFIX + json.dumps({"kind": kind, **data}), flush=True)
+
+
+def loud_warning(message: str):
+    """A warning that's hard to miss in a scrolling terminal log."""
+    bar = "!" * 78
+    print(f"\n{bar}\n!! WARNING: {message}\n{bar}\n", flush=True)
+
+
+LOW_RES_THRESHOLD = 720  # below this source height, face-tracking crops look terrible (5x upscale) - use blur
+
 TEXT_FONT_PATH = "/System/Library/Fonts/Supplemental/Arial Black.ttf"
 _FONT_CACHE: dict = {}
 
@@ -95,34 +113,32 @@ def _get_text_font(size: int):
 # ---------------------------------------------------------------------------
 # 1. Download
 # ---------------------------------------------------------------------------
-# YouTube's web client currently blocks yt-dlp's default extraction
-# ("The page needs to be reloaded"), and blocks web/android from getting
-# anything above 360p without a PO token. The android_vr client isn't
-# subject to either restriction, so it's what actually gets us real
-# resolution - but it's an unofficial workaround, and YouTube's anti-bot
-# system can and does start blocking it mid-session, so it's tried first
-# and NOT relied on: RELIABLE_ARGS (360p, has held up all session) is the
-# guaranteed fallback if the high-res attempt fails.
-#
-# The high-res path is the real, current fix (not a client-spoofing trick):
-# a PO Token minted through an actual Chrome browser session (the
-# yt-dlp-getpot-wpc plugin - it briefly opens a visible Chrome window, do
-# not close it) for the "mweb" client, plus YouTube's separate "n" signature
-# challenge solved via a small official yt-dlp script run through the
-# bundled Deno runtime (.bin/deno). Verified end-to-end: real 1080p60 file,
-# full duration, clean merge. Requires yt-dlp-getpot-wpc to be installed and
-# Chrome to be present - both true in this project's venv.
-_HIGH_RES_ARGS = {"youtube": {"player_client": ["mweb"]}}
+# High-res path (diagnosed 2026-11-30 with `yt-dlp -v`, see BUILD_NOTES.md):
+# YouTube's "n" signature challenge has to be solved by running yt-dlp's
+# solver script in a JS runtime (the bundled Deno in .bin/, found via the
+# PATH set above). yt-dlp 2026.08.19's solver broke against YouTube's
+# current player ("a.addOnDisposeCallback is not a function"), so every
+# high-res format was dropped and only 360p format 18 survived. Fixed by
+# upgrading yt-dlp (+ the yt-dlp-ejs solver package). Separately, forcing
+# the "mweb" client now only yields 360p (YouTube's SABR-only streaming
+# experiment strips its https formats), while yt-dlp's DEFAULT client
+# selection returns real 1080p - so the high-res attempt uses defaults.
+# The getpot-wpc plugin still supplies a Chrome-minted PO token whenever a
+# client needs one (a Chrome window may briefly open - leave it be).
+_HIGH_RES_ARGS: dict = {}
 _RELIABLE_ARGS = {"youtube": {"player_client": ["android", "web"]}}
 
 
 def _try_download(url: str, extractor_args: dict, max_height: int, remote_components=None,
-                   get_comments: bool = False):
+                   get_comments: bool = False, check_info=None):
     import yt_dlp
 
     outtmpl = str(DOWNLOAD_DIR / "%(id)s.%(ext)s")
     ydl_opts = {
+        # H.264 first: OpenCV decodes it several times faster than AV1/VP9
+        # for the face-tracking pass, at the same resolution.
         "format": (
+            f"bestvideo[height<={max_height}][vcodec^=avc1]+bestaudio[ext=m4a]/"
             f"bestvideo[height<={max_height}][ext=mp4]+bestaudio[ext=m4a]/"
             f"bestvideo[height<={max_height}]+bestaudio/best[height<={max_height}]/best"
         ),
@@ -149,33 +165,44 @@ def _try_download(url: str, extractor_args: dict, max_height: int, remote_compon
         }
         ydl_opts["extractor_args"] = merged_args
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:  # type: ignore[arg-type]
-        info = ydl.extract_info(url, download=True)
+        # Metadata first, so the allowlist check runs BEFORE any video bytes
+        # are fetched; then download from that same extraction.
+        info = ydl.extract_info(url, download=False)
+        if check_info is not None:
+            check_info(info)
+        info = ydl.process_ie_result(info, download=True)
         path = Path(ydl.prepare_filename(info))
         if not path.exists():
             path = path.with_suffix(".mp4")
         return path, info
 
 
-def download_video(url: str, max_height: int = 1080, get_comments: bool = False):
+def download_video(url: str, max_height: int = 1080, get_comments: bool = False, check_info=None):
     """Returns (video_path, info_dict). info_dict includes duration, and,
     when YouTube has generated one for this video, the public 'most replayed'
     audience-engagement heatmap and/or (if get_comments) the video's top
     comments. Tries for max_height first (see _HIGH_RES_ARGS); if that's
-    unavailable for any reason, falls back to the guaranteed-working 360p
-    route rather than failing outright."""
+    unavailable for any reason, falls back to the 360p route - LOUDLY, since
+    a 360p source makes every vertical clip a blurry 5x upscale.
+    check_info(info) runs on the metadata before downloading (allowlist)."""
     from yt_dlp.utils import DownloadError
 
     DOWNLOAD_DIR.mkdir(exist_ok=True)
 
     if max_height > 360:
         try:
-            print("Getting a real PO Token via Chrome - a browser window will briefly open, leave it be...")
+            print(f"Downloading up to {max_height}p (a Chrome window may briefly open for a PO token - "
+                  "leave it be)...")
             return _try_download(url, _HIGH_RES_ARGS, max_height, remote_components=["ejs:github"],
-                                  get_comments=get_comments)
+                                  get_comments=get_comments, check_info=check_info)
         except DownloadError as e:
-            print(f"High-res download failed ({e}) - falling back to 360p")
+            reason = str(e).replace("\n", " ")[:300]
+            loud_warning(f"High-res download failed - falling back to 360p. Clips will be low quality.\n"
+                         f"!! Reason: {reason}\n"
+                         "!! Most common fix: ./venv/bin/pip install -U 'yt-dlp[default]'")
+            emit_status("download_fallback", reason=reason)
 
-    return _try_download(url, _RELIABLE_ARGS, 360, get_comments=get_comments)
+    return _try_download(url, _RELIABLE_ARGS, 360, get_comments=get_comments, check_info=check_info)
 
 
 def probe_duration(video_path: Path) -> float:
@@ -1080,9 +1107,10 @@ def find_top_highlights(video_path: Path, words: list, info: dict,
     so a genuine hook->payoff arc wins over a merely-loud window of similar
     quality, but doesn't override a much stronger one.
 
-    Returns (highlights, composite): a list of (start, end, highlight_words)
-    tuples ranked best-first, and the whole-video per-second composite score
-    array (reused by choose_hooks so it doesn't need to be rebuilt)."""
+    Returns (highlights, composite, shortfall_reason): a list of (start, end,
+    highlight_words) tuples ranked best-first, the whole-video per-second
+    composite score array, and - when fewer than num_highlights fit - a
+    plain-English reason why (else None)."""
     duration = info.get("duration") or words[-1]["end"]
     n_seconds = int(duration) + 1
 
@@ -1142,6 +1170,7 @@ def find_top_highlights(video_path: Path, words: list, info: dict,
     working = composite.copy()
     highlights = []
     raw_scores = []
+    shortfall_reason = None
     pad = max(1, max_window // 4)  # keep picks from landing right next to each other
 
     for _ in range(num_highlights):
@@ -1183,7 +1212,27 @@ def find_top_highlights(video_path: Path, words: list, info: dict,
                 best = (c_score, c_start, c_length)
 
         if best is None:
-            break  # video's run out of un-suppressed room for another pick
+            # video's run out of un-suppressed room for another pick - work
+            # out WHY, so the user isn't left guessing at "only 2 of 5"
+            free_secs = int((working > -1e8).sum())
+            if keyword_mask is not None:
+                shortfall_reason = (
+                    f"the campaign requires the transcript to mention {', '.join(required_keywords or [])}, "
+                    f"and every stretch of the video that does is already used by an earlier clip"
+                )
+            elif n_seconds < num_highlights * (min_window + 2 * pad):
+                shortfall_reason = (
+                    f"the video is only {n_seconds // 60}m{n_seconds % 60:02d}s long; each clip needs at least "
+                    f"{min_window}s plus {pad}s of spacing on each side so clips don't overlap, so only "
+                    f"{len(highlights)} fit"
+                )
+            else:
+                shortfall_reason = (
+                    f"after {len(highlights)} clip(s) (each with {pad}s of spacing on both sides), the "
+                    f"remaining {free_secs}s of video is broken into gaps shorter than the {min_window}s "
+                    f"minimum clip length"
+                )
+            break
         _, best_start, length = best
         best_end = min(best_start + length, n_seconds)
 
@@ -1207,7 +1256,7 @@ def find_top_highlights(video_path: Path, words: list, info: dict,
     if len(highlights) > 1:
         _print_hook_strength_ranking(raw_scores)
 
-    return highlights, composite
+    return highlights, composite, shortfall_reason
 
 
 def _print_hook_strength_ranking(raw_scores: list):
@@ -1394,10 +1443,11 @@ def track_face_x(video_path: Path, start: float, end: float, sample_fps: float =
             track.append((t - start, x_frac))
             prev_x = x_frac
         else:
-            track.append((t - start, 0.5))
-            prev_x = None
+            track.append((t - start, None))  # no face: smooth_face_track decides (hold, then drift)
         t += step
     cap.release()
+    if not any(x is not None for _, x in track):
+        return []  # no faces at all - caller uses a static center crop
     return track
 
 
@@ -1418,30 +1468,87 @@ def _track_smart_crop_x(video_path: Path, start: float, end: float):
     return track_face_x(video_path, start, end)
 
 
-def smooth_face_track(track: list, duration: float, median_window: int = 5):
-    """Fills any leading/trailing gaps, median-filters out single-sample
-    outliers (a stray false detection), then applies a gentle low-pass so
-    the crop glides smoothly between positions instead of stepping - the
-    "slides from one person to another" look, rather than jittery jumps."""
-    pts = list(track)
-    if pts[0][0] > 0:
-        pts.insert(0, (0.0, pts[0][1]))
-    if pts[-1][0] < duration:
-        pts.append((duration, pts[-1][1]))
+# Crop-motion tuning. Everything is in SECONDS or frame-width fractions, so
+# the pan behaves identically whether the track came from the 25 samples/s
+# active-speaker model or the 3 samples/s Haar fallback (the old per-sample
+# alpha made one snap in ~0.2s and the other glide over ~1.7s).
+CROP_GRID_FPS = 25.0          # output keyframe rate (the track is resampled onto this grid)
+CROP_MEDIAN_SECS = 0.5        # median filter span - kills single stray detections
+CROP_PAN_TAU_SECS = 0.6       # low-pass time constant: alpha = 1 - exp(-dt / tau)
+CROP_DEAD_ZONE = 0.06         # subject must move > 6% of frame width before the crop re-targets
+CROP_MAX_PAN_SPEED = 0.35     # max pan speed, in frame widths per second
+CROP_FACELESS_HOLD_SECS = 3.0  # with no face, hold the last position this long...
+CROP_CENTER_DRIFT_TAU = 2.5    # ...then drift toward center with this time constant
 
-    times = [p[0] for p in pts]
-    xs = [p[1] for p in pts]
-    n = len(xs)
-    half = min(median_window, n) // 2
-    filtered = [sorted(xs[max(0, i - half):min(n, i + half + 1)])[len(xs[max(0, i - half):min(n, i + half + 1)]) // 2]
-                for i in range(n)]
 
-    smoothed = [(times[0], filtered[0])]
-    for t, x in zip(times[1:], filtered[1:]):
-        _, prev_x = smoothed[-1]
-        alpha = 0.18  # lower = smoother/slower glide, higher = snappier
-        smoothed.append((t, prev_x + alpha * (x - prev_x)))
-    return smoothed
+def smooth_face_track(track: list, duration: float) -> list:
+    """Turns a raw [(t, x_frac | None)] track (None = no usable face in
+    that sample) into smooth crop keyframes on a uniform CROP_GRID_FPS grid:
+
+    1. Sample-and-hold the raw track onto the grid. A faceless stretch
+       HOLDS the last face position (a face briefly turning away or
+       dropping a detection no longer yanks the crop to center); only after
+       CROP_FACELESS_HOLD_SECS does it ease toward center - the right
+       framing for long gameplay/B-roll stretches. A faceless START is
+       back-filled from the first face found.
+    2. Median filter over CROP_MEDIAN_SECS.
+    3. Dead-zone: the target only moves when the subject has moved more
+       than CROP_DEAD_ZONE, so small head movements don't cause drift.
+    4. Time-constant low-pass toward the target, capped at
+       CROP_MAX_PAN_SPEED so a speaker switch is a quick deliberate pan,
+       never a jump."""
+    dt = 1.0 / CROP_GRID_FPS
+    pts = sorted(track, key=lambda p: p[0])
+    known = [x for _, x in pts if x is not None]
+    if not known or duration <= 0:
+        return [(0.0, 0.5), (max(duration, 0.0), 0.5)]
+    first_x = known[0]
+
+    n = int(math.ceil(duration / dt)) + 1
+    grid_t = [min(i * dt, duration) for i in range(n)]
+
+    # 1. sample-and-hold with faceless hold/drift
+    raw = []
+    drifting = []  # True where the value is the faceless ease-to-center (bypasses the dead-zone)
+    j = 0
+    last_x, last_face_t = None, 0.0
+    for t in grid_t:
+        while j + 1 < len(pts) and pts[j + 1][0] <= t:
+            j += 1
+        st, sx = pts[j]
+        if sx is not None and st <= t:
+            last_x, last_face_t = sx, st
+            raw.append(sx)
+            drifting.append(False)
+        elif last_x is None:
+            raw.append(first_x)
+            drifting.append(False)
+        else:
+            gap = t - last_face_t
+            if gap <= CROP_FACELESS_HOLD_SECS:
+                raw.append(last_x)
+                drifting.append(False)
+            else:
+                k = math.exp(-(gap - CROP_FACELESS_HOLD_SECS) / CROP_CENTER_DRIFT_TAU)
+                raw.append(0.5 + (last_x - 0.5) * k)
+                drifting.append(True)
+
+    # 2. median filter (window in seconds -> odd sample count)
+    half = max(0, int(round(CROP_MEDIAN_SECS / dt)) // 2)
+    med = [float(np.median(raw[max(0, i - half):i + half + 1])) for i in range(n)] if half else raw
+
+    # 3 + 4. dead-zone target, time-constant low-pass, pan speed cap
+    alpha = 1.0 - math.exp(-dt / CROP_PAN_TAU_SECS)
+    max_step = CROP_MAX_PAN_SPEED * dt
+    target = pos = med[0]
+    out = []
+    for t, x, drift in zip(grid_t, med, drifting):
+        if drift or abs(x - target) > CROP_DEAD_ZONE:
+            target = x
+        step = alpha * (target - pos)
+        pos += max(-max_step, min(max_step, step))
+        out.append((t, pos))
+    return out
 
 
 def build_sendcmd_file(keyframes: list, crop_w: int, iw: int, path: Path):
@@ -1685,12 +1792,14 @@ def burn_captions(clip_path: Path, frames_list: Path, out_path: Path):
 
 
 def _render_segment(video_path: Path, start: float, end: float, seg_words: list,
-                     out_path: Path, args, tag: str, title: str | None = None, title_until: float = 0.0):
+                     out_path: Path, args, title: str | None = None, title_until: float = 0.0):
     """Clips [start, end] from video_path and (optionally) burns rolling
     subtitles and the on-screen text hook onto it, writing the result to
     out_path. Used for both the hook teaser and the main highlight body,
-    since they're rendered independently and then concatenated."""
-    raw_clip = out_path.with_name(out_path.stem + f"_{tag}_raw.mp4")
+    since they're rendered independently and then concatenated. Temp files
+    are named after out_path itself (e.g. <id>_body_1_raw.mp4), which is
+    already unique per segment."""
+    raw_clip = out_path.with_name(out_path.stem + "_raw.mp4")
     facecmd = raw_clip.with_suffix(".facecmd.txt")
     print("== Clipping video ==")
     clip_video(video_path, start, end, raw_clip, vertical=args.vertical, vertical_mode=args.vertical_mode)
@@ -1698,7 +1807,7 @@ def _render_segment(video_path: Path, start: float, end: float, seg_words: list,
     if args.subtitles or (title and title_until > 0):
         print("== Burning subtitles ==")
         width, height = get_resolution(raw_clip)
-        frame_dir = out_path.with_name(out_path.stem + f"_{tag}_frames")
+        frame_dir = out_path.with_name(out_path.stem + "_frames")
         frame_dir.mkdir(exist_ok=True)
         frames_list = render_caption_overlay(seg_words if args.subtitles else [], start, end, width, height,
                                              frame_dir, args.subtitle_group_size, title, title_until)
@@ -1718,7 +1827,8 @@ def _render_segment(video_path: Path, start: float, end: float, seg_words: list,
 # ---------------------------------------------------------------------------
 def _process_highlight(idx: int, total: int, video_path: Path, highlight: tuple,
                         hook: tuple | None, args, stem: str, n_workers: int,
-                        campaign: dict | None = None, video_title: str = ""):
+                        campaign: dict | None = None, video_title: str = "",
+                        out_dir: Path = OUTPUT_DIR):
     """Renders one highlight (hook + body, or just the body) end to end and
     returns (idx, final_path). Runs in its own process - highlights are
     independent given the same source video, so num_clips of them can be
@@ -1731,11 +1841,16 @@ def _process_highlight(idx: int, total: int, video_path: Path, highlight: tuple,
     _torch.set_num_threads(threads)
     _cv2.setNumThreads(threads)
 
+    # Test hook: CLIP_TEST_FAIL_CLIPS="2,4" makes those clips fail on purpose,
+    # to exercise the partial-failure path end to end. Unset in normal use.
+    if str(idx) in os.environ.get("CLIP_TEST_FAIL_CLIPS", "").split(","):
+        raise RuntimeError(f"simulated failure for clip {idx} (CLIP_TEST_FAIL_CLIPS)")
+
     start, end, highlight_words = highlight
     suffix = f"_{idx}" if total > 1 else ""
     print(f"\n--- Clip {idx}/{total}: {start:.1f}s -> {end:.1f}s ({end - start:.1f}s) ---")
 
-    final_path = OUTPUT_DIR / f"{stem}_final{suffix}.mp4"
+    final_path = out_dir / f"{stem}_final{suffix}.mp4"
 
     # The text hook stays up for at least HOOK_TEXT_SECONDS of the final
     # video: across the whole spoken teaser, carrying over into the body if
@@ -1747,11 +1862,10 @@ def _process_highlight(idx: int, total: int, video_path: Path, highlight: tuple,
         hstart, hend, hook_words = span
         print(f"Clip {idx}/{total}: hook {hstart:.1f}s -> {hend:.1f}s ({hend - hstart:.1f}s)")
 
-        hook_path = OUTPUT_DIR / f"{stem}_hook{suffix}.mp4"
-        body_path = OUTPUT_DIR / f"{stem}_body{suffix}.mp4"
-        _render_segment(video_path, hstart, hend, hook_words, hook_path, args, f"hook{suffix}",
-                        title, hend - hstart)
-        _render_segment(video_path, start, end, highlight_words, body_path, args, f"body{suffix}",
+        hook_path = out_dir / f"{stem}_hook{suffix}.mp4"
+        body_path = out_dir / f"{stem}_body{suffix}.mp4"
+        _render_segment(video_path, hstart, hend, hook_words, hook_path, args, title, hend - hstart)
+        _render_segment(video_path, start, end, highlight_words, body_path, args,
                         title, HOOK_TEXT_SECONDS - (hend - hstart))
 
         concat_clips([hook_path, body_path], final_path)
@@ -1762,8 +1876,7 @@ def _process_highlight(idx: int, total: int, video_path: Path, highlight: tuple,
         total_len = (hend - hstart) + (end - start)
         print(f"Clip {idx}/{total}: total length {total_len:.1f}s")
     else:
-        _render_segment(video_path, start, end, highlight_words, final_path, args, f"clip{suffix}",
-                        title, HOOK_TEXT_SECONDS)
+        _render_segment(video_path, start, end, highlight_words, final_path, args, title, HOOK_TEXT_SECONDS)
 
     caption = ""
     if args.captions:
@@ -1833,6 +1946,9 @@ def main():
                          help="Max video resolution to download (e.g. 1080, 1440). Higher = bigger download, "
                               "slower to decode/encode")
     parser.add_argument("--keep-temp", action="store_true", help="Keep intermediate files")
+    parser.add_argument("--output-dir", type=str, default=None,
+                         help="Folder for this run's clips (default: output/<video-id>_<timestamp>/, a new "
+                              "folder per run so earlier clips are never overwritten)")
     args = parser.parse_args()
     if not args.url and not args.local_video:
         parser.error("provide either a YouTube url or --local-video PATH")
@@ -1846,9 +1962,34 @@ def main():
         video_path, info = load_local_video(Path(args.local_video))
         print(f"Using: {video_path}")
     else:
+        import sources
+
         print("== 1/5 Downloading video ==")
-        video_path, info = download_video(args.url, args.max_height, get_comments=args.comments)
+        try:
+            video_path, info = download_video(args.url, args.max_height, get_comments=args.comments,
+                                              check_info=sources.require_allowed)
+        except sources.SourceNotAllowed as e:
+            print(f"REFUSED: {e}")
+            emit_status("source_not_allowed", message=str(e))
+            raise SystemExit(3)
         print(f"Downloaded: {video_path}")
+
+    out_dir = Path(args.output_dir) if args.output_dir else (
+        OUTPUT_DIR / f"{video_path.stem}_{time.strftime('%Y%m%d-%H%M%S')}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Output folder: {out_dir}")
+    emit_status("output_dir", path=str(out_dir))
+
+    src_w, src_h = get_resolution(video_path)
+    print(f"Source resolution: {src_w}x{src_h}")
+    if src_h < LOW_RES_THRESHOLD:
+        msg = f"Source video is only {src_h}p (under {LOW_RES_THRESHOLD}p)."
+        if args.vertical and args.vertical_mode != "blur":
+            msg += (f" Switching --vertical-mode from '{args.vertical_mode}' to 'blur' - a 9:16 crop of it "
+                    f"would be a ~{1920 / max(1, src_h):.0f}x upscale.")
+            args.vertical_mode = "blur"
+        loud_warning(msg)
+        emit_status("low_res", height=src_h, width=src_w, vertical_mode=args.vertical_mode, message=msg)
 
     print("== 2/5 Transcribing ==")
     words = transcribe(video_path, args.whisper_model)
@@ -1868,7 +2009,7 @@ def main():
         if campaign is None:
             print("No usable campaign rules extracted - running unconstrained")
         else:
-            (OUTPUT_DIR / f"{video_path.stem}_campaign.json").write_text(
+            (out_dir / f"{video_path.stem}_campaign.json").write_text(
                 json.dumps(campaign, indent=2), encoding="utf-8")
 
     funniness = None
@@ -1900,13 +2041,17 @@ def main():
     required_keywords = campaign.get("required_keywords") if campaign else None
 
     print(f"== 4/5 Finding top {args.num_clips} highlight(s) ==")
-    highlights, _ = find_top_highlights(video_path, words, info, min_main, max_main,  # type: ignore[arg-type]
-                                         args.num_clips, funniness, comment_scores,
-                                         required_keywords, curiosity_pairs)
+    highlights, _, shortfall_reason = find_top_highlights(
+        video_path, words, info, min_main, max_main,  # type: ignore[arg-type]
+        args.num_clips, funniness, comment_scores, required_keywords, curiosity_pairs)
     if not highlights:
-        raise RuntimeError("Couldn't find any highlight windows in this video.")
+        reason = shortfall_reason or "no window of the required length was found"
+        emit_status("shortfall", found=0, requested=args.num_clips, reason=reason)
+        raise RuntimeError(f"Couldn't find any highlight windows in this video: {reason}")
     if len(highlights) < args.num_clips:
-        print(f"Only found room for {len(highlights)} non-overlapping highlight(s) in this video.")
+        reason = shortfall_reason or "not enough non-overlapping room"
+        print(f"Only found room for {len(highlights)} of {args.num_clips} requested clip(s): {reason}.")
+        emit_status("shortfall", found=len(highlights), requested=args.num_clips, reason=reason)
 
     hooks = ([None] * len(highlights) if not (args.hook or args.hook_text) else
              choose_hooks(words, highlights, video_title, spoken=args.hook, text=args.hook_text,
@@ -1916,29 +2061,61 @@ def main():
     n_workers = max(1, min(len(highlights), 4))
     print(f"== 5/5 Rendering {len(highlights)} clip(s) ({n_workers} at a time) ==")
 
-    results = {}
+    # Fail-safe: each clip is independent, so one clip's ffmpeg/tracking
+    # error must not throw away the others. Failures are logged and
+    # reported; the run succeeds (exit 0) if at least one clip was made.
+    results: dict = {}
+    failures: dict = {}
+
+    def _record_failure(i: int, err: BaseException):
+        msg = f"{type(err).__name__}: {err}".replace("\n", " ")[:400]
+        failures[i] = msg
+        print(f"\n=== Clip {i}/{len(highlights)} FAILED: {msg} ===", flush=True)
+        emit_status("clip_failed", clip=i, total=len(highlights), error=msg)
+
     if n_workers > 1:
         with ProcessPoolExecutor(max_workers=n_workers) as executor:
-            futures = [
+            future_to_idx = {
                 executor.submit(_process_highlight, i, len(highlights), video_path,
-                                 highlight, hooks[i - 1], args, stem, n_workers, campaign, video_title)
+                                 highlight, hooks[i - 1], args, stem, n_workers, campaign, video_title,
+                                 out_dir): i
                 for i, highlight in enumerate(highlights, 1)
-            ]
-            for fut in as_completed(futures):
-                idx, path, caption = fut.result()
-                results[idx] = (path, caption)
+            }
+            for fut in as_completed(future_to_idx):
+                i = future_to_idx[fut]
+                try:
+                    idx, path, caption = fut.result()
+                    results[idx] = (path, caption)
+                except Exception as e:  # includes BrokenProcessPool if a worker died outright
+                    _record_failure(i, e)
     else:
-        idx, path, caption = _process_highlight(1, 1, video_path, highlights[0], hooks[0], args, stem, 1,
-                                                  campaign, video_title)
-        results[idx] = (path, caption)
+        try:
+            idx, path, caption = _process_highlight(1, 1, video_path, highlights[0], hooks[0], args, stem, 1,
+                                                      campaign, video_title, out_dir)
+            results[idx] = (path, caption)
+        except Exception as e:
+            _record_failure(1, e)
 
-    final_paths = [results[i] for i in range(1, len(highlights) + 1)]
+    final_paths = [results[i] for i in sorted(results)]
+    total = len(highlights)
+    emit_status("summary", succeeded=len(final_paths), failed=len(failures), total=total,
+                requested=args.num_clips, output_dir=str(out_dir))
+
+    if not final_paths:
+        print(f"\nAll {total} clip(s) failed - nothing was produced.")
+        for i, msg in sorted(failures.items()):
+            print(f"  Clip {i}: {msg}")
+        raise SystemExit(1)
 
     print(f"\nDone! {len(final_paths)} clip(s):")
     for p, caption in final_paths:
         print(f"  {p}")
         if caption:
             print(f"    caption: {caption}")
+    if failures:
+        print(f"\n{len(failures)} of {total} clip(s) failed:")
+        for i, msg in sorted(failures.items()):
+            print(f"  Clip {i}: {msg}")
 
 
 if __name__ == "__main__":

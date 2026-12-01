@@ -274,16 +274,16 @@ def track_active_speaker_x(video_path, start: float, end: float, device: str = "
         candidates = [winners[j] for j in range(lo, hi) if has_any[j]]
         debounced[i] = Counter(candidates).most_common(1)[0][0]
 
-    # No qualifying (large-enough) face at all -> treat as "standard POV":
-    # settle toward frame-center instead of holding a stale prior position.
-    # This is what keeps gameplay stretches (no real subject on screen, just
-    # a small facecam or none) centered on the actual game action rather
-    # than drifting toward wherever a face was last tracked before the
-    # gameplay segment started.
+    # No qualifying (large-enough) face in a frame -> None. clip.py's
+    # smooth_face_track holds the last position through short gaps (a
+    # speaker turning away) and only eases to frame-center after a long
+    # faceless stretch (gameplay with just a small facecam, B-roll).
     track_out = [
-        (i / _ANALYSIS_FPS, float(all_x[debounced[i], i]) if has_any[i] else 0.5)
+        (i / _ANALYSIS_FPS, float(all_x[debounced[i], i]) if has_any[i] else None)
         for i in range(n_frames)
     ]
+    if not any(x is not None for _, x in track_out):
+        return []
 
     return track_out
 

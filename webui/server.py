@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """
-Local web UI for clip.py: paste a YouTube URL, watch progress, download the
-generated clips. Runs clip.py as a subprocess per job and parses its stdout
-(including yt-dlp's and Whisper's own progress indicators, which use \\r to
-overwrite a line rather than \\n) to drive a real progress bar.
+Local web UI + automation server for clip.py.
+
+- Generate: paste a YouTube URL (must be from an allowlisted channel) or
+  upload a file; clip.py runs as a subprocess and its stdout drives a
+  progress bar. Each job writes to its own folder: output/<job folder>/.
+- Review: every generated clip lands in a review queue (state/review.json)
+  with a preview, an editable caption, and Approve / Reject. Approving
+  uploads the clip to your TikTok inbox/drafts when TikTok is connected.
+- Sources: the allowlist of channels you're allowed to clip (sources.json).
+- Automation: a watcher ranks recent uploads from those channels by views
+  per hour; a scheduler (OFF by default) clips the top one every N hours.
 
 Usage:
     ./venv/bin/python webui/server.py
@@ -12,6 +19,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -20,7 +28,7 @@ import time
 import uuid
 from pathlib import Path
 
-from flask import Flask, jsonify, request, send_from_directory, abort
+from flask import Flask, jsonify, redirect, request, send_from_directory, abort
 
 PROJECT_DIR = Path(__file__).parent.parent
 VENV_PYTHON = PROJECT_DIR / "venv" / "bin" / "python"
@@ -31,20 +39,27 @@ CAMPAIGNS_DIR = PROJECT_DIR / "campaigns"  # uploaded campaign-brief PDFs, one p
 
 sys.path.insert(0, str(PROJECT_DIR))
 import clip  # noqa: E402 - reuses clip.py's Ollama helpers for the caption chatbox
+import sources  # noqa: E402
+import store  # noqa: E402
+import tiktok  # noqa: E402
+import watcher  # noqa: E402
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024  # 4GB - covers a campaign PDF or an uploaded video file
 
 _VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 
+# Live progress for running jobs lives in memory; finished jobs are
+# persisted to state/jobs.json so history survives a restart.
 jobs: dict = {}
 jobs_lock = threading.Lock()
-active_job_id: str | None = None  # only one job runs at a time - see api_generate
+active_job_id: str | None = None  # only one job runs at a time
 
 NUM_CLIPS = 5
+# The web UI's speed/accuracy tradeoff (the CLI defaults to "small"). CLIP_WHISPER_MODEL=tiny for quick tests.
+WHISPER_MODEL = os.environ.get("CLIP_WHISPER_MODEL", "base")
 # Rough phase weights for the overall progress bar. Transcription dominates
-# real runtime, so it gets the biggest share; the rest is a coarse estimate
-# since we don't have a reliable way to predict total time up front.
+# real runtime, so it gets the biggest share.
 DOWNLOAD_RANGE = (0, 15)
 TRANSCRIBE_RANGE = (15, 65)
 HIGHLIGHT_RANGE = (65, 70)
@@ -55,10 +70,20 @@ WHISPER_PCT_RE = re.compile(r"^\s*(\d+)%\|")
 CLIP_DONE_RE = re.compile(r"===\s*Clip\s+(\d+)/(\d+)\s+rendered\s*===")
 RANKING_LINE_RE = re.compile(r"^\s*#\d+\s+Clip\s+(\d+):\s+(\d+)%")
 DONE_RE = re.compile(r"^Done! (\d+) clip")
-FILE_LINE_RE = re.compile(r"^\s{2}(.+\.mp4)\s*$")
+FILE_LINE_RE = re.compile(r"^\s{2}(\S.*\.mp4)\s*$")
 CAPTION_LINE_RE = re.compile(r"^\s{4}caption:\s*(.*)$")
 
+_JOBS_DEFAULT: dict = {"jobs": {}}
+_REVIEW_DEFAULT: dict = {"items": []}
+_SCHED_DEFAULT: dict = {"enabled": False, "interval_hours": 4.0, "last_run": None, "next_run": None,
+                        "last_result": None, "running": False}
 
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+# ===================================================================== jobs
 def _iter_progress_chunks(stream):
     """Yields each chunk of output split on \\r OR \\n, so progress bars
     that overwrite a line in place (yt-dlp, Whisper's tqdm) still produce
@@ -82,26 +107,95 @@ def _scale(pct: float, lo: float, hi: float) -> float:
     return lo + (hi - lo) * max(0.0, min(100.0, pct)) / 100.0
 
 
-def _run_job(job_id: str, url: str | None, campaign_pdf: Path | None, local_video: Path | None):
-    job = jobs[job_id]
+def _persist_job(job: dict):
+    keep = {k: v for k, v in job.items() if k not in ("log_tail",)}
+    keep["log_tail"] = job.get("log_tail", [])[-30:]
+    store.update("jobs", _JOBS_DEFAULT, lambda d: d["jobs"].__setitem__(job["id"], keep))
+
+
+def _get_job(job_id: str) -> dict | None:
+    with jobs_lock:
+        if job_id in jobs:
+            return jobs[job_id]
+    return store.load("jobs", _JOBS_DEFAULT)["jobs"].get(job_id)
+
+
+def _new_job(origin: str, url: str | None, label: str, video_meta: dict | None = None) -> dict:
+    job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
+    job = {
+        "id": job_id, "origin": origin, "url": url, "label": label, "video": video_meta or {},
+        "status": "running", "progress": 0, "stage": "Queued",
+        "files": [], "rankings": [], "captions": [], "campaign": None, "chat": {},
+        "warnings": [], "failures": [], "shortfall": None, "summary": None,
+        "output_dir": str(OUTPUT_DIR / f"job_{job_id}"),
+        "error": None, "log_tail": [], "started_at": time.time(), "created": _now(),
+    }
+    with jobs_lock:
+        jobs[job_id] = job
+    return job
+
+
+def _job_dir(job: dict) -> Path:
+    return Path(job["output_dir"])
+
+
+def _handle_status_line(job: dict, payload: dict):
+    kind = payload.get("kind")
+    if kind == "download_fallback":
+        job["warnings"].append({"kind": kind, "text": "High-res download failed - fell back to 360p. "
+                                f"Reason: {payload.get('reason', '')}"})
+    elif kind == "low_res":
+        job["warnings"].append({"kind": kind, "text": payload.get("message") or "Low-resolution source"})
+    elif kind == "shortfall":
+        job["shortfall"] = payload
+        job["warnings"].append({"kind": kind, "text": f"Only {payload.get('found')} of "
+                                f"{payload.get('requested')} clips found: {payload.get('reason')}"})
+    elif kind == "clip_failed":
+        job["failures"].append({"clip": payload.get("clip"), "error": payload.get("error")})
+    elif kind == "summary":
+        job["summary"] = payload
+    elif kind == "output_dir":
+        job["output_dir"] = payload.get("path") or job["output_dir"]
+    elif kind == "source_not_allowed":
+        job["error"] = payload.get("message")
+
+
+_VIDEO_ID_RE = re.compile(r"(?:v=|youtu\.be/|/shorts/|/live/|/embed/)([\w-]{11})")
+
+
+def _video_id(url: str | None) -> str | None:
+    m = _VIDEO_ID_RE.search(url or "")
+    return m.group(1) if m else None
+
+
+def run_job_blocking(job: dict, local_video: Path | None, campaign_pdf: Path | None) -> dict:
+    """Runs clip.py for one job, updating `job` live. Returns the job.
+    Any YouTube video it runs on is recorded in the watcher's processed
+    list (manual runs too), so the scheduler never clips it again."""
+    global active_job_id
+    vid = _video_id(job.get("url"))
+    if vid:
+        watcher.mark_processed(vid, "started", job_id=job["id"], origin=job.get("origin"))
     cmd = [str(VENV_PYTHON), "-u", str(CLIP_PY)]
-    cmd += [url] if url else ["--local-video", str(local_video)]
-    cmd += ["--whisper-model", "base", "--vertical", "--num-clips", str(NUM_CLIPS)]
+    cmd += [job["url"]] if job["url"] else ["--local-video", str(local_video)]
+    cmd += ["--whisper-model", WHISPER_MODEL, "--vertical", "--num-clips", str(NUM_CLIPS),
+            "--output-dir", job["output_dir"]]
     if campaign_pdf:
         cmd += ["--campaign-pdf", str(campaign_pdf)]
-    proc = subprocess.Popen(
-        cmd, cwd=str(PROJECT_DIR),
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        text=True, bufsize=1,
-    )
+    try:
+        proc = subprocess.Popen(cmd, cwd=str(PROJECT_DIR), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, bufsize=1)
+    except Exception as e:
+        with jobs_lock:
+            job.update(status="error", error=f"Couldn't start clip.py: {e}")
+            active_job_id = None
+        _persist_job(job)
+        return job
 
     stage = "starting"
-    completed_clips = set()  # clips render concurrently now, so track by which
-                              # finished (via their "=== Clip N/M rendered ===" marker), not by strict order
+    completed_clips: set = set()
     collecting_files = False
-    files = []
-    captions = []  # aligned with `files` - the line right after each file path, if any
-    rankings = {}  # clip number (1-based, matches `files` order) -> estimated hook-strength %
+    files, captions, rankings = [], [], {}
 
     def set_progress(pct, stage_text):
         with jobs_lock:
@@ -109,12 +203,19 @@ def _run_job(job_id: str, url: str | None, campaign_pdf: Path | None, local_vide
             job["stage"] = stage_text
 
     set_progress(1, "Starting...")
-
     for chunk in _iter_progress_chunks(proc.stdout):
         with jobs_lock:
             job["log_tail"].append(chunk)
             job["log_tail"] = job["log_tail"][-50:]
 
+        if chunk.startswith(clip.STATUS_PREFIX):
+            try:
+                payload = json.loads(chunk[len(clip.STATUS_PREFIX):])
+                with jobs_lock:
+                    _handle_status_line(job, payload)
+            except json.JSONDecodeError:
+                pass
+            continue
         if "Downloading video" in chunk:
             stage = "download"
             set_progress(DOWNLOAD_RANGE[0], "Downloading video...")
@@ -137,13 +238,14 @@ def _run_job(job_id: str, url: str | None, campaign_pdf: Path | None, local_vide
             rankings[int(m.group(1))] = int(m.group(2))
         elif "Rendering" in chunk and "clip(s)" in chunk:
             stage = "clips"
-            set_progress(CLIPS_RANGE[0], f"Rendering clips (0/{NUM_CLIPS})...")
-        elif m := CLIP_DONE_RE.search(chunk):
+            set_progress(CLIPS_RANGE[0], "Rendering clips...")
+        elif (m := CLIP_DONE_RE.search(chunk)) or re.search(r"===\s*Clip\s+\d+/\d+\s+FAILED", chunk):
             stage = "clips"
-            completed_clips.add(int(m.group(1)))
-            total = int(m.group(2))
-            pct = _scale((len(completed_clips) / total) * 100, *CLIPS_RANGE)
-            set_progress(pct, f"Rendering clips ({len(completed_clips)}/{total})...")
+            mm = m or re.search(r"Clip\s+(\d+)/(\d+)", chunk)
+            completed_clips.add(int(mm.group(1)))
+            total = int(mm.group(2))
+            set_progress(_scale((len(completed_clips) / total) * 100, *CLIPS_RANGE),
+                         f"Rendering clips ({len(completed_clips)}/{total})...")
         elif DONE_RE.match(chunk):
             collecting_files = True
         elif collecting_files and (m := FILE_LINE_RE.match(chunk)):
@@ -151,50 +253,89 @@ def _run_job(job_id: str, url: str | None, campaign_pdf: Path | None, local_vide
             captions.append("")
         elif collecting_files and (m := CAPTION_LINE_RE.match(chunk)) and captions:
             captions[-1] = m.group(1)
+        elif collecting_files and re.match(r"^\d+ of \d+ clip\(s\) failed", chunk):
+            collecting_files = False
 
     proc.wait()
 
     campaign = None
-    for f in OUTPUT_DIR.glob("*_campaign.json"):
+    for f in _job_dir(job).glob("*_campaign.json"):
         try:
             campaign = json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             pass
         break
 
+    # rankings are keyed by the clip's index in the highlight list; files
+    # only contains survivors, so map through the "_final_N" suffix.
+    def clip_index(name: str, fallback: int) -> int:
+        m = re.search(r"_final_(\d+)\.mp4$", name)
+        return int(m.group(1)) if m else fallback
+
     with jobs_lock:
         if proc.returncode == 0 and files:
             job["status"] = "done"
             job["progress"] = 100
-            job["stage"] = "Done"
+            n_fail = len(job["failures"])
+            total = (job.get("summary") or {}).get("total") or (len(files) + n_fail)
+            job["stage"] = "Done" if not n_fail else f"Done - {n_fail} of {total} clips failed"
             job["files"] = files
             job["campaign"] = campaign
-            # rankings/captions are keyed by clip order, matching `files`
-            job["rankings"] = [rankings.get(i + 1) for i in range(len(files))]
+            job["rankings"] = [rankings.get(clip_index(n, i + 1)) for i, n in enumerate(files)]
             job["captions"] = captions if len(captions) == len(files) else [""] * len(files)
-            job["chat"] = {name: [] for name in files}  # per-clip chatbox history
+            job["chat"] = {name: [] for name in files}
         else:
             job["status"] = "error"
-            job["error"] = "".join(job["log_tail"][-15:])
+            if not job.get("error"):
+                job["error"] = "".join(job["log_tail"][-15:])
+        job["finished"] = _now()
+        job["elapsed"] = round(time.time() - job["started_at"], 1)
+        if active_job_id == job["id"]:
+            active_job_id = None
+
+    if job["status"] == "done":
+        _add_to_review(job)
+    if vid:
+        refused = "not in sources.json" in (job.get("error") or "")
+        if refused:  # never actually clipped - don't block it if the channel is added later
+            store.update("processed", {"videos": {}}, lambda d: d["videos"].pop(vid, None))
+        else:
+            watcher.mark_processed(vid, "done" if job["status"] == "done" else "failed", job_id=job["id"],
+                                   origin=job.get("origin"), clips=len(job["files"]))
+    _persist_job(job)
+    return job
 
 
-def _clear_dir(d: Path):
-    if not d.exists():
+def _start_job_thread(job, local_video, campaign_pdf):
+    threading.Thread(target=run_job_blocking, args=(job, local_video, campaign_pdf), daemon=True).start()
+
+
+def _claim_runner(job_id: str) -> bool:
+    global active_job_id
+    with jobs_lock:
+        if active_job_id and jobs.get(active_job_id, {}).get("status") == "running":
+            return False
+        active_job_id = job_id
+        return True
+
+
+def _busy() -> bool:
+    with jobs_lock:
+        return bool(active_job_id and jobs.get(active_job_id, {}).get("status") == "running")
+
+
+def _clear_downloads():
+    """Source videos are big and only needed during a job - clear the
+    previous one's. Generated clips (output/) are never cleared."""
+    if not DOWNLOAD_DIR.exists():
         return
-    for f in d.iterdir():
+    for f in DOWNLOAD_DIR.iterdir():
         if f.is_file():
             f.unlink(missing_ok=True)
-        elif f.is_dir():
-            for sub in f.rglob("*"):
-                if sub.is_file():
-                    sub.unlink(missing_ok=True)
-            f.rmdir()
 
 
 @app.post("/api/generate")
 def api_generate():
-    global active_job_id
-
     if request.content_type and "multipart/form-data" in request.content_type:
         url = (request.form.get("url") or "").strip()
         pdf_file = request.files.get("campaign_pdf")
@@ -214,60 +355,86 @@ def api_generate():
         return jsonify({"error": "Campaign brief must be a PDF"}), 400
     if has_video_file and Path(video_file.filename).suffix.lower() not in _VIDEO_EXTS:
         return jsonify({"error": f"Video file must be one of: {', '.join(sorted(_VIDEO_EXTS))}"}), 400
+    if url and not sources.channels():
+        return jsonify({"error": "No source channels yet. Add the channel to the Sources page first - this app "
+                                 "only clips channels you have permission to clip."}), 400
 
-    with jobs_lock:
-        if active_job_id and jobs.get(active_job_id, {}).get("status") == "running":
-            return jsonify({"error": "A job is already running - wait for it to finish first"}), 409
+    job = _new_job("manual", url or None, url or video_file.filename)
+    if not _claim_runner(job["id"]):
+        with jobs_lock:
+            jobs.pop(job["id"], None)
+        return jsonify({"error": "A job is already running - wait for it to finish first"}), 409
 
-        # One video at a time: clear out the previous video's downloads,
-        # generated clips, and uploaded campaign PDF so disk space doesn't
-        # pile up across videos.
-        _clear_dir(DOWNLOAD_DIR)
-        _clear_dir(OUTPUT_DIR)
-        _clear_dir(CAMPAIGNS_DIR)
+    _clear_downloads()
+    campaign_pdf_path = None
+    if pdf_file and pdf_file.filename:
+        CAMPAIGNS_DIR.mkdir(exist_ok=True)
+        campaign_pdf_path = CAMPAIGNS_DIR / f"{job['id']}.pdf"
+        pdf_file.save(str(campaign_pdf_path))
+    local_video_path = None
+    if has_video_file:
+        DOWNLOAD_DIR.mkdir(exist_ok=True)
+        local_video_path = DOWNLOAD_DIR / f"{job['id']}{Path(video_file.filename).suffix.lower()}"
+        video_file.save(str(local_video_path))
 
-        job_id = uuid.uuid4().hex[:12]
-        active_job_id = job_id
+    _start_job_thread(job, local_video_path, campaign_pdf_path)
+    return jsonify({"job_id": job["id"]})
 
-        campaign_pdf_path = None
-        if pdf_file and pdf_file.filename:
-            CAMPAIGNS_DIR.mkdir(exist_ok=True)
-            campaign_pdf_path = CAMPAIGNS_DIR / f"{job_id}.pdf"
-            pdf_file.save(str(campaign_pdf_path))
 
-        local_video_path = None
-        if has_video_file:
-            DOWNLOAD_DIR.mkdir(exist_ok=True)
-            ext = Path(video_file.filename).suffix.lower()
-            local_video_path = DOWNLOAD_DIR / f"{job_id}{ext}"
-            video_file.save(str(local_video_path))
-
-        jobs[job_id] = {
-            "status": "running", "progress": 0, "stage": "Queued",
-            "files": [], "rankings": [], "captions": [], "campaign": None, "chat": {},
-            "error": None, "log_tail": [], "started_at": time.time(),
-        }
-    threading.Thread(
-        target=_run_job, args=(job_id, url or None, campaign_pdf_path, local_video_path), daemon=True,
-    ).start()
-    return jsonify({"job_id": job_id})
+def _job_public(job: dict) -> dict:
+    elapsed = (time.time() - job["started_at"]) if job.get("status") == "running" else (
+        job.get("elapsed") or time.time() - job["started_at"])
+    return {
+        "id": job["id"], "origin": job.get("origin"), "label": job.get("label"), "created": job.get("created"),
+        "status": job["status"], "progress": job["progress"], "stage": job["stage"],
+        "files": job["files"], "rankings": job.get("rankings", []),
+        "captions": job.get("captions", []), "campaign": job.get("campaign"),
+        "warnings": job.get("warnings", []), "failures": job.get("failures", []),
+        "shortfall": job.get("shortfall"), "summary": job.get("summary"),
+        "output_dir": job.get("output_dir"), "error": job["error"], "elapsed": round(elapsed, 1),
+    }
 
 
 @app.get("/api/status/<job_id>")
 def api_status(job_id):
+    job = _get_job(job_id)
+    if not job:
+        return jsonify({"error": "Unknown job"}), 404
     with jobs_lock:
-        job = jobs.get(job_id)
-        if not job:
-            return jsonify({"error": "Unknown job"}), 404
-        elapsed = time.time() - job["started_at"]
-        return jsonify({
-            "status": job["status"], "progress": job["progress"], "stage": job["stage"],
-            "files": job["files"], "rankings": job.get("rankings", []),
-            "captions": job.get("captions", []), "campaign": job.get("campaign"),
-            "error": job["error"], "elapsed": round(elapsed, 1),
-        })
+        return jsonify(_job_public(job))
 
 
+@app.get("/api/jobs")
+def api_jobs():
+    saved = store.load("jobs", _JOBS_DEFAULT)["jobs"]
+    with jobs_lock:
+        merged = {**saved, **{k: v for k, v in jobs.items()}}
+        out = [_job_public(j) for j in merged.values()]
+    out.sort(key=lambda j: j.get("created") or "", reverse=True)
+    return jsonify({"jobs": out[:50], "busy": _busy(), "active_job_id": active_job_id})
+
+
+def _job_file_or_404(job_id: str, filename: str) -> Path:
+    job = _get_job(job_id)
+    if not job or filename not in job.get("files", []):
+        abort(404)
+    return _job_dir(job) / filename
+
+
+@app.get("/api/download/<job_id>/<filename>")
+def api_download(job_id, filename):
+    p = _job_file_or_404(job_id, filename)
+    return send_from_directory(p.parent, p.name, as_attachment=True)
+
+
+@app.get("/api/media/<job_id>/<filename>")
+def api_media(job_id, filename):
+    """Served inline (not as an attachment) for <video> previews."""
+    p = _job_file_or_404(job_id, filename)
+    return send_from_directory(p.parent, p.name, as_attachment=False, conditional=True)
+
+
+# ============================================================ caption chat
 def _revise_caption(campaign: dict | None, current_caption: str, history: list, message: str) -> str:
     """Reuses clip.py's own Ollama helpers so the chatbox's tone/hashtag
     rules stay identical to the caption clip.py drafted in the first
@@ -308,17 +475,31 @@ def _revise_caption(campaign: dict | None, current_caption: str, history: list, 
     return caption or current_caption
 
 
-@app.get("/api/caption/<job_id>/<filename>")
-def api_get_caption(job_id, filename):
-    with jobs_lock:
-        job = jobs.get(job_id)
-        if not job or filename not in job.get("files", []):
-            abort(404)
-        idx = job["files"].index(filename)
-        captions = job.get("captions", [])
-        caption = captions[idx] if idx < len(captions) else ""
-        history = job.get("chat", {}).get(filename, [])
-        return jsonify({"caption": caption, "history": history})
+def _review_item(item_id: str) -> dict | None:
+    return next((i for i in store.load("review", _REVIEW_DEFAULT)["items"] if i["id"] == item_id), None)
+
+
+def _update_review_item(item_id: str, **changes) -> dict | None:
+    found = {}
+
+    def fn(d):
+        for it in d["items"]:
+            if it["id"] == item_id:
+                for k, v in changes.items():
+                    if k == "upload":
+                        it.setdefault("upload", {}).update(v)
+                    else:
+                        it[k] = v
+                found["item"] = dict(it)
+    store.update("review", _REVIEW_DEFAULT, fn)
+    return found.get("item")
+
+
+def _write_caption_file(job_dir: Path, filename: str, caption: str):
+    try:
+        (job_dir / filename).with_suffix(".txt").write_text(caption, encoding="utf-8")
+    except OSError:
+        pass
 
 
 @app.post("/api/caption/<job_id>/<filename>")
@@ -327,58 +508,394 @@ def api_revise_caption_route(job_id, filename):
     message = (data.get("message") or "").strip()
     if not message:
         return jsonify({"error": "Missing message"}), 400
-
-    with jobs_lock:
-        job = jobs.get(job_id)
-        if not job or filename not in job.get("files", []):
-            abort(404)
-        idx = job["files"].index(filename)
-        captions = job.get("captions", [])
-        current_caption = captions[idx] if idx < len(captions) else ""
-        campaign = job.get("campaign")
-        history = job.setdefault("chat", {}).setdefault(filename, [])
-        history_snapshot = list(history)
-
+    job = _get_job(job_id)
+    if not job or filename not in job.get("files", []):
+        abort(404)
+    idx = job["files"].index(filename)
+    item_id = f"{job_id}:{filename}"
+    item = _review_item(item_id)
+    current = (item or {}).get("caption") or (job.get("captions") or [""] * (idx + 1))[idx]
+    history = list((item or {}).get("chat") or [])
     try:
-        new_caption = _revise_caption(campaign, current_caption, history_snapshot, message)
+        new_caption = _revise_caption(job.get("campaign"), current, history, message)
     except Exception as e:
         return jsonify({"error": f"Caption revision failed: {e}"}), 500
-
-    with jobs_lock:
-        if idx < len(job.get("captions", [])):
-            job["captions"][idx] = new_caption
-        history.append({"role": "user", "text": message})
-        history.append({"role": "assistant", "text": new_caption})
-        history_out = list(history)
-
-    return jsonify({"caption": new_caption, "history": history_out})
+    history += [{"role": "user", "text": message}, {"role": "assistant", "text": new_caption}]
+    _update_review_item(item_id, caption=new_caption, chat=history)
+    _write_caption_file(_job_dir(job), filename, new_caption)
+    return jsonify({"caption": new_caption, "history": history})
 
 
-@app.get("/api/download/<job_id>/<filename>")
-def api_download(job_id, filename):
-    with jobs_lock:
-        job = jobs.get(job_id)
-        if not job or filename not in job.get("files", []):
-            abort(404)
-    return send_from_directory(OUTPUT_DIR, filename, as_attachment=True)
+# ================================================================== review
+def _add_to_review(job: dict):
+    def fn(d):
+        existing = {i["id"] for i in d["items"]}
+        for i, name in enumerate(job["files"]):
+            item_id = f"{job['id']}:{name}"
+            if item_id in existing:
+                continue
+            d["items"].append({
+                "id": item_id, "job_id": job["id"], "filename": name, "origin": job.get("origin"),
+                "source_label": job.get("label"), "source_url": job.get("url"),
+                "video_title": (job.get("video") or {}).get("title") or "",
+                "caption": (job.get("captions") or [""] * len(job["files"]))[i],
+                "ranking": (job.get("rankings") or [None] * len(job["files"]))[i],
+                "status": "pending", "created": _now(), "chat": [],
+                "upload": {"state": "none"},
+            })
+    store.update("review", _REVIEW_DEFAULT, fn)
 
 
-@app.get("/api/media/<job_id>/<filename>")
-def api_media(job_id, filename):
-    """Same file as /api/download but served inline (not as an attachment),
-    so it can be used directly as a <video> element's src for in-page preview."""
-    with jobs_lock:
-        job = jobs.get(job_id)
-        if not job or filename not in job.get("files", []):
-            abort(404)
-    return send_from_directory(OUTPUT_DIR, filename, as_attachment=False, conditional=True)
+@app.get("/api/review")
+def api_review_list():
+    items = store.load("review", _REVIEW_DEFAULT)["items"]
+    status = request.args.get("status")
+    if status:
+        items = [i for i in items if i["status"] == status]
+    items = sorted(items, key=lambda i: i.get("created") or "", reverse=True)
+    counts: dict = {}
+    for i in store.load("review", _REVIEW_DEFAULT)["items"]:
+        counts[i["status"]] = counts.get(i["status"], 0) + 1
+    return jsonify({"items": items, "counts": counts, "tiktok": tiktok.status()})
 
 
+@app.post("/api/review/<path:item_id>/caption")
+def api_review_caption(item_id):
+    caption = ((request.get_json(force=True) or {}).get("caption") or "").strip()
+    item = _update_review_item(item_id, caption=caption, edited=_now())
+    if not item:
+        abort(404)
+    job = _get_job(item["job_id"])
+    if job:
+        _write_caption_file(_job_dir(job), item["filename"], caption)
+    return jsonify(item)
+
+
+@app.post("/api/review/<path:item_id>/reject")
+def api_review_reject(item_id):
+    item = _update_review_item(item_id, status="rejected", decided=_now())
+    if not item:
+        abort(404)
+    return jsonify(item)
+
+
+@app.post("/api/review/<path:item_id>/approve")
+def api_review_approve(item_id):
+    item = _review_item(item_id)
+    if not item:
+        abort(404)
+    item = _update_review_item(item_id, status="approved", decided=_now())
+    started = _maybe_start_upload(item)
+    return jsonify({**(_review_item(item_id) or item), "upload_started": started})
+
+
+@app.post("/api/review/<path:item_id>/upload")
+def api_review_upload(item_id):
+    """Retry / start a TikTok upload for an already-approved clip."""
+    item = _review_item(item_id)
+    if not item or item["status"] != "approved":
+        return jsonify({"error": "Only approved clips can be uploaded"}), 400
+    started = _maybe_start_upload(item, force=True)
+    return jsonify({**(_review_item(item_id) or item), "upload_started": started})
+
+
+_uploads_running: set = set()
+_uploads_lock = threading.Lock()
+
+
+def _maybe_start_upload(item: dict, force: bool = False) -> bool:
+    if not tiktok.is_configured() or not tiktok.is_connected():
+        _update_review_item(item["id"], upload={"state": "not_connected", "message": tiktok.status()["message"],
+                                                "updated": _now()})
+        return False
+    state = (item.get("upload") or {}).get("state")
+    if state in ("uploading", "processing", "in_inbox", "posted") and not force:
+        return False
+    with _uploads_lock:
+        if item["id"] in _uploads_running:
+            return False
+        _uploads_running.add(item["id"])
+    threading.Thread(target=_upload_worker, args=(item["id"],), daemon=True).start()
+    return True
+
+
+UPLOAD_POLL_SECS = 10
+UPLOAD_POLL_MAX_SECS = 15 * 60
+
+
+def _upload_worker(item_id: str, poll_secs: float | None = None, poll_max: float | None = None):
+    poll_secs = UPLOAD_POLL_SECS if poll_secs is None else poll_secs
+    poll_max = UPLOAD_POLL_MAX_SECS if poll_max is None else poll_max
+    try:
+        item = _review_item(item_id)
+        job = _get_job(item["job_id"]) if item else None
+        if not item or not job:
+            raise tiktok.TikTokError("Clip not found")
+        path = _job_dir(job) / item["filename"]
+        _update_review_item(item_id, upload={"state": "uploading", "message": "Uploading to TikTok...",
+                                             "error": None, "updated": _now()})
+
+        def progress(i, n):
+            _update_review_item(item_id, upload={"message": f"Uploading to TikTok ({i}/{n} parts)...",
+                                                 "updated": _now()})
+        publish_id = tiktok.upload_to_inbox(path, on_progress=progress)
+        _update_review_item(item_id, upload={"state": "processing", "publish_id": publish_id,
+                                             "message": "Uploaded - TikTok is processing it", "updated": _now()})
+        deadline = time.time() + poll_max
+        while time.time() < deadline:
+            st = tiktok.fetch_status(publish_id)
+            s = st.get("status")
+            msg = tiktok.FRIENDLY_STATUS.get(s, s or "unknown")
+            if s == "SEND_TO_USER_INBOX":
+                _update_review_item(item_id, upload={"state": "in_inbox", "tiktok_status": s, "message": msg,
+                                                     "updated": _now()})
+                return
+            if s == "PUBLISH_COMPLETE":
+                _update_review_item(item_id, upload={"state": "posted", "tiktok_status": s, "message": msg,
+                                                     "updated": _now()})
+                return
+            if s == "FAILED":
+                reason = st.get("fail_reason") or "unknown reason"
+                _update_review_item(item_id, upload={"state": "failed", "tiktok_status": s,
+                                                     "message": f"{msg}: {reason}", "error": reason,
+                                                     "updated": _now()})
+                return
+            _update_review_item(item_id, upload={"tiktok_status": s, "message": msg, "updated": _now()})
+            time.sleep(poll_secs)
+        _update_review_item(item_id, upload={"state": "processing",
+                                             "message": "Still processing on TikTok's side - check your TikTok "
+                                                        "inbox", "updated": _now()})
+    except Exception as e:
+        _update_review_item(item_id, upload={"state": "failed", "message": f"Upload failed: {e}",
+                                             "error": str(e), "updated": _now()})
+    finally:
+        with _uploads_lock:
+            _uploads_running.discard(item_id)
+
+
+# ================================================================= sources
+@app.get("/api/sources")
+def api_sources():
+    return jsonify({"channels": sources.channels(), "example": sources.EXAMPLE_ENTRY})
+
+
+@app.post("/api/sources")
+def api_sources_add():
+    data = request.get_json(force=True) or {}
+    text = (data.get("channel") or "").strip()
+    if not text:
+        return jsonify({"error": "Enter a channel URL, @handle, or channel ID"}), 400
+    try:
+        entry = sources.resolve_channel(text)
+        entry["notes"] = (data.get("notes") or "").strip()
+        sources.add_channel(entry)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(entry)
+
+
+@app.delete("/api/sources/<channel_id>")
+def api_sources_remove(channel_id):
+    if not sources.remove_channel(channel_id):
+        return jsonify({"error": "Not in the list"}), 404
+    return jsonify({"ok": True})
+
+
+# =============================================================== automation
+@app.get("/api/candidates")
+def api_candidates():
+    return jsonify(store.load("candidates", {"checked_at": None, "candidates": [], "skipped": [], "errors": []}))
+
+
+@app.post("/api/candidates/refresh")
+def api_candidates_refresh():
+    try:
+        return jsonify(watcher.rank_candidates())
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+def _sched() -> dict:
+    s = store.load("scheduler", _SCHED_DEFAULT)
+    for k, v in _SCHED_DEFAULT.items():
+        s.setdefault(k, v)
+    return s
+
+
+def _set_next_run(s: dict, from_time: float | None = None):
+    base = from_time or time.time()
+    s["next_run_ts"] = base + float(s["interval_hours"]) * 3600 if s["enabled"] else None
+    s["next_run"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(s["next_run_ts"])) if s["next_run_ts"] else None
+
+
+@app.get("/api/scheduler")
+def api_scheduler_get():
+    s = _sched()
+    s["busy"] = _busy()
+    return jsonify(s)
+
+
+@app.post("/api/scheduler")
+def api_scheduler_set():
+    data = request.get_json(force=True) or {}
+
+    def fn(s):
+        for k, v in _SCHED_DEFAULT.items():
+            s.setdefault(k, v)
+        if "interval_hours" in data:
+            try:
+                hours = float(data["interval_hours"])
+            except (TypeError, ValueError):
+                hours = s["interval_hours"]
+            s["interval_hours"] = max(0.25, min(168.0, hours))
+        if "enabled" in data:
+            s["enabled"] = bool(data["enabled"])
+        _set_next_run(s)
+    s = store.update("scheduler", _SCHED_DEFAULT, fn)
+    return jsonify(s)
+
+
+_sched_run_lock = threading.Lock()
+
+
+def run_scheduled_once(trigger: str = "schedule") -> dict:
+    """Takes the top candidate from the watcher, clips it, and the clips
+    land in the review queue. Returns a result dict (also saved as the
+    scheduler's last_result)."""
+    if not _sched_run_lock.acquire(blocking=False):
+        return {"ok": False, "message": "An automated run is already in progress"}
+    result: dict = {"ok": False, "message": "Automated run didn't finish"}
+    try:
+        store.update("scheduler", _SCHED_DEFAULT, lambda s: s.update(running=True))
+        result = _run_scheduled_inner(trigger)
+    except Exception as e:
+        result = {"ok": False, "message": f"Automated run failed: {e}"}
+    finally:
+        result["trigger"] = trigger
+        result["at"] = _now()
+        store.update("scheduler", _SCHED_DEFAULT,
+                     lambda s: s.update(running=False, last_run=_now(), last_result=result))
+        _sched_run_lock.release()
+    return result
+
+
+def _run_scheduled_inner(trigger: str) -> dict:
+    if _busy():
+        return {"ok": False, "message": "Skipped - another job is running; will retry shortly"}
+    if not sources.channels():
+        return {"ok": False, "message": "No source channels - add some on the Sources page"}
+    cand = watcher.top_candidate()
+    if not cand:
+        return {"ok": True, "message": "No new videos to clip from your sources"}
+    job = _new_job(trigger, cand["url"], f"{cand['channel_name']}: {cand['title']}", cand)
+    if not _claim_runner(job["id"]):
+        with jobs_lock:
+            jobs.pop(job["id"], None)
+        return {"ok": False, "message": "Skipped - another job is running; will retry shortly"}
+    watcher.mark_processed(cand["video_id"], "started", job_id=job["id"], title=cand["title"])
+    _clear_downloads()
+    run_job_blocking(job, None, None)
+    if job["status"] == "done":
+        n_fail = len(job.get("failures") or [])
+        return {"ok": True, "job_id": job["id"],
+                "message": f"Clipped \"{cand['title']}\" - {len(job['files'])} clip(s) added to Review"
+                           + (f" ({n_fail} failed)" if n_fail else "")}
+    return {"ok": False, "job_id": job["id"],
+            "message": f"Clipping \"{cand['title']}\" failed: {(job.get('error') or '')[-300:]}"}
+
+
+@app.post("/api/scheduler/run-now")
+def api_scheduler_run_now():
+    if _busy() or _sched_run_lock.locked():
+        return jsonify({"error": "A job is already running - wait for it to finish first"}), 409
+    threading.Thread(target=run_scheduled_once, args=("run_now",), daemon=True).start()
+    return jsonify({"ok": True, "message": "Started - the newest clips will appear in Review"})
+
+
+SCHED_TICK_SECS = 30
+
+
+def _scheduler_loop():
+    while True:
+        time.sleep(SCHED_TICK_SECS)
+        try:
+            s = _sched()
+            if not s["enabled"]:
+                continue
+            if not s.get("next_run_ts"):
+                store.update("scheduler", _SCHED_DEFAULT, lambda d: _set_next_run(d))
+                continue
+            if time.time() < s["next_run_ts"] or _busy() or _sched_run_lock.locked():
+                continue  # not due yet, or a job is running (stays due -> retried next tick)
+            # schedule the following run first, so a long clip job can't stack runs
+            store.update("scheduler", _SCHED_DEFAULT, lambda d: _set_next_run(d))
+            run_scheduled_once("schedule")
+        except Exception as e:  # never let the loop die
+            print(f"[scheduler] error: {e}", flush=True)
+
+
+# ================================================================== tiktok
+@app.get("/api/tiktok/status")
+def api_tiktok_status():
+    return jsonify(tiktok.status())
+
+
+@app.get("/tiktok/connect")
+def tiktok_connect():
+    try:
+        return redirect(tiktok.build_auth_url())
+    except tiktok.TikTokError as e:
+        return redirect("/?tiktok_error=" + _q(str(e)) + "#review")
+
+
+@app.get("/tiktok/callback/")
+@app.get("/tiktok/callback")
+def tiktok_callback():
+    if request.args.get("error"):
+        return redirect("/?tiktok_error=" + _q(request.args.get("error_description") or request.args["error"])
+                        + "#review")
+    try:
+        tiktok.exchange_code(request.args.get("code", ""), request.args.get("state", ""))
+    except Exception as e:
+        return redirect("/?tiktok_error=" + _q(str(e)) + "#review")
+    return redirect("/?tiktok_connected=1#review")
+
+
+@app.post("/api/tiktok/disconnect")
+def api_tiktok_disconnect():
+    tiktok.disconnect()
+    return jsonify(tiktok.status())
+
+
+def _q(s: str) -> str:
+    import urllib.parse
+    return urllib.parse.quote(s[:300])
+
+
+# =================================================================== pages
 @app.get("/")
 def index():
     return send_from_directory(Path(__file__).parent, "index.html")
 
 
+def _recover_interrupted_jobs():
+    """Jobs that were 'running' when the server last stopped can't still be
+    running - mark them so the UI doesn't spin forever."""
+    def fn(d):
+        for j in d["jobs"].values():
+            if j.get("status") == "running":
+                j["status"] = "error"
+                j["error"] = "Server stopped while this job was running"
+    store.update("jobs", _JOBS_DEFAULT, fn)
+    store.update("scheduler", _SCHED_DEFAULT, lambda s: s.update(running=False))
+
+
+def start_background():
+    _recover_interrupted_jobs()
+    threading.Thread(target=_scheduler_loop, daemon=True).start()
+
+
 if __name__ == "__main__":
     OUTPUT_DIR.mkdir(exist_ok=True)
+    start_background()
     app.run(host="127.0.0.1", port=5050, debug=False, threaded=True)

@@ -1,11 +1,18 @@
-yt-dlp>=2024.1.1
-yt-dlp-getpot-wpc>=1.0.0
-openai-whisper>=20231117
-imageio-ffmpeg>=0.4.9
+# Minimum versions. Exact tested versions: requirements.lock (pip freeze).
+# yt-dlp: keep this current - YouTube breaks older versions every few weeks
+# (symptom: downloads fall back to 360p). [default] pulls in yt-dlp-ejs,
+# the YouTube challenge solver that runs in the bundled Deno (.bin/deno).
+yt-dlp[default]>=2026.11.23
+yt-dlp-getpot-wpc>=1.1.2
+openai-whisper>=20250625
+torch>=2.14.0
+numpy>=2.0
+imageio-ffmpeg>=0.6.0
 Pillow>=10.0.0
 opencv-python-headless==4.10.0.84
 Flask>=3.0.0
 python_speech_features>=0.6
 scipy>=1.11.0
-gdown>=5.0.0
 pypdf>=4.0.0
+# gdown: only used once to fetch the Light-ASD weights during setup
+gdown>=5.0.0

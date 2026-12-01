@@ -5,6 +5,12 @@ captioned TikTok/Reels/Shorts clips — with a local web UI, brand-campaign
 compliance support, and no cloud services or API keys required. Everything
 (transcription, content scoring, caption writing) runs on-device.
 
+It can also run on autopilot: it watches an **allowlist of channels you have
+permission to clip**, picks their fastest-rising uploads, clips them on a
+schedule, and queues the results for your **review**. Approved clips can be
+sent to your **TikTok drafts** through TikTok's official API. Nothing is
+posted publicly without you finishing the post in TikTok.
+
 ## What it does
 
 Given a YouTube URL (or an uploaded video file), the pipeline:
@@ -25,7 +31,16 @@ Given a YouTube URL (or an uploaded video file), the pipeline:
    to both clip selection and captions.
 
 Output: N short (30–45s) vertical `.mp4` clips per run, each with a caption
-`.txt` sidecar, ready to post.
+`.txt` sidecar, in a new folder per run (`output/<video>_<timestamp>/` from
+the CLI, `output/job_<id>/` from the web UI). Earlier runs are never
+overwritten.
+
+**Reliability:** if one clip fails to render, the others are still kept.
+The run reports "N of M clips failed" and exits 0 as long as at least one
+clip was made. If fewer clips than requested fit, it says why (video too
+short, campaign keyword too rare, ...). If the source is under 720p (e.g.
+YouTube only served 360p), it warns loudly and switches to the `blur`
+vertical mode instead of a blurry upscaled crop.
 
 ## Why it's built this way
 
@@ -112,22 +127,74 @@ smaller than ~8% of the frame width is treated as a facecam-overlay-sized
 face (e.g. gameplay commentary) and ignored, so the crop centers on the
 actual game footage instead of chasing a tiny webcam box.
 
+Crop motion is smoothed on a fixed 25 fps grid with time-based settings
+(the `CROP_*` constants in `clip.py`): a 0.5s median filter, a 0.6s pan
+time constant, a 6% dead-zone so small head movements don't cause drift,
+and a 0.35 frame-widths/second pan speed cap. When no face is visible the
+crop holds its position for 3s, then eases to center.
+
+## Source allowlist
+
+`sources.json` lists the YouTube channels you have permission to clip.
+**YouTube videos from any other channel are refused** before anything is
+downloaded, whether they come from the CLI, the web UI or the scheduler.
+Manage the list on the web UI's **Sources** tab (paste a channel URL,
+`@handle` or `UC...` ID). Channels are matched by their permanent channel
+ID. Uploaded/local video files aren't affected.
+
+## Automation: watcher, scheduler, review
+
+- **Watcher** (`watcher.py`): checks each source channel's newest uploads
+  with yt-dlp (no API key) and ranks them by **views per hour since
+  upload**. It skips live streams, videos under 2 min or over 3 h, and
+  anything older than 14 days. Every video that has been clipped (manually
+  or automatically) is recorded in `state/processed.json` and never offered
+  again. Run `./venv/bin/python watcher.py` to see the ranking in the
+  terminal.
+- **Scheduler** (Automation tab): an on/off switch (**off by default**)
+  and an interval (default every 4 hours). Each run clips the top
+  candidate and sends the clips to Review. **Run now** does it
+  immediately. It runs inside the web server, so it only works while the
+  server is running.
+- **Review** tab: every new clip (manual or scheduled) gets a video
+  preview, an editable caption, the "make it funnier" caption chat, and
+  **Approve** / **Reject**.
+
+## TikTok drafts
+
+Approving a clip uploads it to your **TikTok inbox/drafts** using the
+official Content Posting API in upload mode (`video.upload` scope; never
+direct post). The Review card shows the progress: *Uploading → Processing
+→ In TikTok inbox*. Then you open TikTok and finish the post there. TikTok
+doesn't let apps set the caption in this mode, so use the **Copy caption**
+button. Connecting takes a one-time setup on developers.tiktok.com: see
+**[SETUP_TIKTOK.md](SETUP_TIKTOK.md)**. Without it, everything else works
+and the header shows "TikTok not connected".
+
 ## Project structure
 
 ```
 clip.py                  Main pipeline (single file, run directly or via the web UI)
+sources.py / sources.json  Channel allowlist (only these channels can be clipped)
+watcher.py               Ranks source channels' recent uploads by views/hour; tracks processed videos
+tiktok.py                TikTok OAuth (desktop/PKCE) + inbox upload + status polling
+store.py                 Small JSON state store for state/ (review queue, scheduler, jobs, tokens)
 webui/
-  server.py              Flask app: job queue, progress parsing, caption chatbox API
-  index.html             Single-page UI: URL/file/PDF inputs, progress bar, clip gallery
+  server.py              Flask app: jobs, review queue, sources, scheduler, TikTok routes
+  index.html             Single-page UI: Generate / Review / Sources / Automation tabs
+tests/test_tiktok_mock.py  TikTok uploader test against a mocked API
+state/                   Runtime state + TikTok tokens (gitignored)
+.env / .env.example      TikTok credentials (.env is gitignored)
 asd_model/
   infer.py               Light-ASD inference entry point (face tracking)
   model/, weight/        Vendored Light-ASD model code + pretrained weights
   loss.py
 downloads/                Downloaded/uploaded source videos (cleared per job by the web UI)
-output/                   Generated clips + caption .txt + campaign .json sidecars
+output/                   One folder per run: clips + caption .txt + campaign .json sidecars
 campaigns/                Uploaded campaign-brief PDFs (one per job)
 .bin/, .ollama/, .python312/   Bundled portable binaries (ffmpeg, Ollama, Python)
-requirements.txt
+requirements.txt, requirements.lock   Dependencies (lock = exact pip freeze)
+BUILD_NOTES.md, PROJECT_SUMMARY.md, SETUP_TIKTOK.md   Docs
 ```
 
 ## Running it
@@ -138,11 +205,20 @@ requirements.txt
 ./venv/bin/python webui/server.py
 ```
 
-Open **http://127.0.0.1:5050**. Paste a YouTube URL *or* upload a video
-file, optionally attach a campaign brief PDF, and click Generate. Each
-result clip has a small chatbox under it — type something like "make it
-funnier" or "shorter" and the caption gets revised on the spot (still
-enforcing any campaign hashtag/tone rules underneath).
+Open **http://127.0.0.1:5050**. The tabs:
+
+- **Generate**: paste a YouTube URL from a source channel *or* upload a
+  video file, optionally attach a campaign brief PDF, and click Generate.
+  Warnings (low-res source, fewer clips than requested, failed clips) show
+  on the job. Click a row in **Recent jobs** to reopen it.
+- **Review**: preview, edit captions (or ask the chat to "make it
+  funnier"), Approve / Reject, Connect TikTok.
+- **Sources**: add or remove allowed channels.
+- **Automation**: scheduler switch, interval, Run now, and the current
+  candidate ranking.
+
+For quick tests, `CLIP_WHISPER_MODEL=tiny ./venv/bin/python webui/server.py`
+uses the fastest Whisper model (the default is `base`).
 
 ### CLI
 
@@ -169,6 +245,10 @@ Key flags:
 | `--subtitles` / `--subtitle-group-size` | on / `3` | Burned-in caption toggle + words-on-screen |
 | `--max-height` | `1080` | Download resolution ceiling |
 | `--keep-temp` | off | Keep intermediate render files |
+| `--output-dir PATH` | new folder per run | Where this run's clips go |
+
+Exit codes: `0` at least one clip was made, `1` every clip failed, `3` the
+video's channel isn't in `sources.json`.
 
 Everything (comments, funniness, curiosity-gaps, captions) degrades
 gracefully to "off"/unconstrained if the local LLM or YouTube data isn't
@@ -181,6 +261,12 @@ weights are excluded from git (see `.gitignore`) because they're large,
 platform-specific, or easy to re-fetch:
 
 - `venv/` — create with `python3 -m venv venv && ./venv/bin/pip install -r requirements.txt`
+  (`requirements.lock` has the exact tested versions)
+- **Keep yt-dlp current.** YouTube changes its player every few weeks. When
+  downloads suddenly fall back to 360p, run
+  `./venv/bin/pip install -U "yt-dlp[default]"`. The app's warning says so too.
+- TikTok (optional): copy `.env.example` to `.env` and follow
+  [SETUP_TIKTOK.md](SETUP_TIKTOK.md)
 - `.bin/`, `.ollama/` — portable ffmpeg/Deno/Ollama binaries; install Ollama
   normally and pull the model with `ollama pull llama3.2:3b`, or point
   `clip.py` at a system ffmpeg instead
