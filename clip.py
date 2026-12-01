@@ -22,7 +22,6 @@ Pipeline:
 from __future__ import annotations
 
 import argparse
-import difflib
 import json
 import math
 import os
@@ -64,6 +63,13 @@ OLLAMA_BIN = str(WORK_DIR / ".ollama" / "ollama")
 OLLAMA_MODELS_DIR = str(WORK_DIR / ".ollama" / "models")
 OLLAMA_HOST = "http://127.0.0.1:11434"
 OLLAMA_MODEL = "llama3.2:3b"
+# Hooks get a bigger model: judging whether a line makes sense out of
+# context and actually pulls you in is a language-taste call the 3B model
+# measurably gets wrong (it passed "For the new drop." as a hook and wrote
+# text hooks about things that never happened). These calls are short, so
+# the slower model costs only a few seconds per clip. Used only if it's
+# already pulled (`ollama pull gemma3:12b`, ~8GB) - otherwise falls back.
+HOOK_MODEL = "gemma3:12b"
 
 EXCITEMENT_WORDS = {
     "crazy", "insane", "amazing", "incredible", "unbelievable", "wow",
@@ -372,23 +378,47 @@ def _ensure_ollama_ready() -> bool:
     return True
 
 
+def _ollama_has_model(model: str) -> bool:
+    try:
+        with urllib.request.urlopen(f"{OLLAMA_HOST}/api/tags", timeout=5) as resp:
+            tags = json.loads(resp.read())
+        return any(m.get("model") == model for m in tags.get("models", []))
+    except Exception:
+        return False
+
+
 def _ollama_chat(prompt: str, timeout: float = 120.0, max_tokens: int = 700,
-                  temperature: float | None = None) -> str | None:
+                  temperature: float | None = None, json_schema: dict | None = None,
+                  model: str = OLLAMA_MODEL) -> str | None:
     # num_predict must be set explicitly - Ollama's own default caps output
     # around ~128 tokens, which silently truncates anything longer (a JSON
     # rules object, a caption plus reasoning) with no error, just a cut-off
     # reply that then fails to parse. temperature defaults to the model's
     # own (creative) default - callers that need reliably well-formed
     # structured output (JSON) should pass something low like 0.2.
-    options: dict = {"num_predict": max_tokens}
+    #
+    # num_ctx must ALSO be set explicitly: Ollama's default context is 4096
+    # tokens and anything longer is silently truncated from the FRONT -
+    # measured directly, a 118k-char prompt was evaluated as only ~2050
+    # tokens and the model couldn't see its own first line. A 20+ minute
+    # transcript is ~7k tokens, so every whole-transcript prompt (title,
+    # instructions, most of the transcript) was being thrown away before
+    # the model ever read it. Sized from the prompt (~3.5 chars/token for
+    # English) plus the reply budget, capped to keep RAM use sane.
+    est_tokens = len(prompt) // 3 + max_tokens + 256
+    num_ctx = int(min(32768, max(4096, 2 ** math.ceil(math.log2(est_tokens)))))
+    options: dict = {"num_predict": max_tokens, "num_ctx": num_ctx}
     if temperature is not None:
         options["temperature"] = temperature
-    payload = json.dumps({
-        "model": OLLAMA_MODEL,
+    body: dict = {
+        "model": model,
         "messages": [{"role": "user", "content": prompt}],
         "stream": False,
         "options": options,
-    }).encode("utf-8")
+    }
+    if json_schema is not None:
+        body["format"] = json_schema  # Ollama structured outputs - reply is guaranteed to parse
+    payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         f"{OLLAMA_HOST}/api/chat", data=payload, headers={"Content-Type": "application/json"},
     )
@@ -558,7 +588,7 @@ def _is_low_substance(quote: str) -> bool:
     to end it, OK", needs actual semantic judgment no word list can do -
     see the score-threshold filter applied alongside this one)."""
     tokens = _normalize_words_for_match(quote)
-    if len(tokens) < 6:
+    if len(tokens) < 4:
         return True
     filler = sum(1 for t in tokens if t in _FILLER_WORDS)
     if (filler / len(tokens)) > 0.3:
@@ -567,187 +597,237 @@ def _is_low_substance(quote: str) -> bool:
     return unique_ratio < 0.65  # heavy repetition ("no, no, no, no, that's terrible")
 
 
-def find_quote_span(words: list, quote: str, approx_time: float, search_radius: float = 25.0):
-    """Finds the (start_time, end_time) span in `words` that best matches
-    an LLM-supplied quotation, searching near `approx_time` (the model's
-    timestamp is often a little off, and its quoting is rarely word-for-
-    word). This is what lets a hook be anchored to a COMPLETE, real
-    sentence instead of an arbitrary fixed-length time slice that can
-    truncate a question or statement mid-thought.
+_SENTENCE_END_RE = re.compile(r"[.?!]+[\"')\]]*$")
 
-    Uses ORDER-SENSITIVE sequence similarity (difflib), not bag-of-words
-    overlap - a set-overlap score gives a rambling stretch of filler
-    ("honestly, like, you know, I feel...") a deceptively high score
-    against almost any quote just because "honestly"/"like"/"you"/"know"
-    show up everywhere, which was measured to actually happen and produce
-    a real bad hook. Sequence similarity only scores well when the WORDS
-    APPEAR IN THE SAME ORDER as the quote, which filler can't fake.
 
-    Returns None - callers must fall back to something else - if no
-    sufficiently strong match is found nearby, rather than trust a weak
-    guess."""
-    target = _normalize_words_for_match(quote)
-    if not target:
+def split_sentences(words: list, start: float, end: float, max_gap: float = 0.8, max_words: int = 30) -> list:
+    """Groups the words inside [start, end] into sentences, breaking on
+    Whisper's own end punctuation or on a real pause. Hooks are picked BY
+    SENTENCE NUMBER from this list - never by fuzzy-matching an LLM's quote
+    back to the transcript (which produced half-sentences and lines glued
+    together from two different moments) or by a fixed-length time slice
+    (which produced random 2-second bursts of noise). Returns a list of
+    {start, end, text, words}."""
+    span = [w for w in words if w["start"] >= start and w["end"] <= end]
+    sentences, current = [], []
+    for i, w in enumerate(span):
+        current.append(w)
+        nxt = span[i + 1] if i + 1 < len(span) else None
+        if (nxt is None or _SENTENCE_END_RE.search(w["word"])
+                or nxt["start"] - w["end"] > max_gap or len(current) >= max_words):
+            sentences.append({"start": current[0]["start"], "end": current[-1]["end"],
+                              "text": " ".join(x["word"] for x in current), "words": current})
+            current = []
+    return sentences
+
+
+# What actually stops a scroll, per short-form retention guidance: an open
+# QUESTION, an EMOTIONAL statement (shock, anger, joy, disbelief - said with
+# real feeling), a BOLD CLAIM someone could argue with, or clear STAKES
+# (something about to be won/lost/go wrong). Everything else - reactions,
+# callouts, filler, half-thoughts - is noise to someone who hasn't seen the
+# video yet, however loud it is.
+_HOOK_CRITERIA = (
+    "A GOOD hook line is ONE of these, and makes sense to a stranger who has NOT seen the video:\n"
+    "- QUESTION: a real question that makes you need the answer (\"How did nobody notice he was gone?\")\n"
+    "- EMOTIONAL: a statement full of real feeling - shock, anger, joy, disbelief, fear "
+    "(\"I have never been this embarrassed in my entire life.\")\n"
+    "- BOLD_CLAIM: a strong opinion or surprising claim people would argue about "
+    "(\"This is the worst decision anyone on this team has ever made.\")\n"
+    "- STAKES: something big is about to be won, lost, or go wrong (\"If this doesn't work, we lose everything.\")\n\n"
+    "A BAD hook line is any of these - never pick them:\n"
+    "- pure reactions or noises (\"No no no no\", \"Oh my god\", \"Yes!\", \"Bro.\")\n"
+    "- callouts, instructions, or play-by-play (\"He's on the left\", \"Reload\", \"Go go go\", \"Pass it\")\n"
+    "- filler or rambling (\"So, like, I was kind of, you know...\")\n"
+    "- fragments that aren't a complete thought (\"For the new drop.\", \"If me and you played.\")\n"
+    "- anything that only makes sense if you already know what happened\n"
+)
+
+_HOOK_PICK_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "line": {"type": "integer"},
+        "kind": {"type": "string", "enum": ["question", "emotional", "bold_claim", "stakes", "none"]},
+        "score": {"type": "integer"},
+    },
+    "required": ["line", "kind", "score"],
+}
+
+# Scores, not yes/no: a yes/no "is this a good hook?" check passed nearly
+# everything (measured: "I'm gonna guess we're gonna start at 12 40." got
+# through). Asking for a one-line reason FIRST, then 1-10 scores, makes the
+# model actually look at the line before grading it.
+_HOOK_JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "reason": {"type": "string"},
+        "stranger_understands": {"type": "integer"},
+        "makes_you_keep_watching": {"type": "integer"},
+        "true_to_clip": {"type": "integer"},
+    },
+    "required": ["reason", "stranger_understands", "makes_you_keep_watching", "true_to_clip"],
+}
+
+_HOOK_TEXT_SCHEMA = {
+    "type": "object",
+    "properties": {"options": {"type": "array", "items": {"type": "string"}}},
+    "required": ["options"],
+}
+
+HOOK_MIN_SCORE = 7  # every judge score (1-10) must reach this for a hook to be used
+
+
+def _judge_hook(hook: str, transcript: str, spoken: bool, model: str) -> int | None:
+    """Strictly grades one hook candidate. Returns the total score when
+    every criterion reaches HOOK_MIN_SCORE, or None if it fails any."""
+    what = ("a video that OPENS with this line spoken out loud" if spoken
+            else "a video with this text in big letters at the top for the first 3 seconds")
+    # The candidate goes LAST and clearly fenced: with it placed before the
+    # criteria, the model graded the criteria's own example lines instead
+    # (measured - its "reason" quoted an example, not the candidate).
+    prompt = (
+        "You are a strict, experienced short-form video editor grading hook candidates. Most lines "
+        "are NOT good hooks; a 7 or higher means you would actually ship it.\n\n"
+        "Score these, each 1-10:\n"
+        "- stranger_understands: makes sense to someone who knows nothing about this video\n"
+        "- makes_you_keep_watching: creates real curiosity or emotion - a question, real feeling, a bold "
+        "claim, or stakes. Logistics, callouts, small talk and filler score 1-3 here.\n"
+        "- true_to_clip: matches what actually happens in the clip transcript, nothing invented\n\n"
+        "Calibration examples (stranger_understands / makes_you_keep_watching):\n"
+        '- "I think we\'re starting around 4 30." -> 8 / 2 (logistics: clear, but nobody cares)\n'
+        '- "He\'s on the left, push him." -> 3 / 2 (callout, needs context)\n'
+        '- "Is he talking about the prints?" -> 4 / 3 (confusing, no stakes)\n'
+        '- "Things are about to get crazy" -> 8 / 5 (generic, could be any video)\n'
+        '- "Why would you sell it for twenty bucks?" -> 8 / 8 (specific question you need answered)\n'
+        '- "I have never been this scared in my entire life." -> 9 / 9 (real emotion)\n\n'
+        f"Clip transcript (for checking true_to_clip only):\n{transcript}\n\n"
+        f"Someone scrolling TikTok sees {what}. THE CANDIDATE TO GRADE:\n"
+        f"<<<{hook}>>>\n\n"
+        "Grade ONLY the candidate between <<< >>>, not the examples. Reply as JSON: "
+        '{"reason": "<one sentence about the candidate>", "stranger_understands": <n>, '
+        '"makes_you_keep_watching": <n>, "true_to_clip": <n>}'
+    )
+    try:
+        v = json.loads(_ollama_chat(prompt, max_tokens=150, temperature=0.0,
+                                    json_schema=_HOOK_JUDGE_SCHEMA, model=model) or "{}")
+        scores = [int(v["stranger_understands"]), int(v["makes_you_keep_watching"]), int(v["true_to_clip"])]
+    except Exception:
+        return None
+    if min(scores) < HOOK_MIN_SCORE:
+        print(f'  rejected hook "{hook}" {scores}: {v.get("reason", "")}')
+        return None
+    return sum(scores)
+
+
+def pick_hook_sentence(sentences: list, clip_start: float, video_title: str = "",
+                        max_len: float = 7.0, votes: int = 3, model: str = OLLAMA_MODEL) -> dict | None:
+    """Picks the single best spoken hook line from INSIDE this clip - a
+    question, an emotional line, a bold claim, or stakes - to flash
+    forward to as the teaser. Because it comes from the clip itself, the
+    viewer hears it again in context later, so the teaser always pays off
+    (a line pulled from elsewhere in the video never does - that's what
+    made old hooks feel like random garbage cutting to an unrelated clip).
+
+    At least two of three independent LLM votes must agree on the same
+    line (a single pick swings a lot between calls), then a separate strict
+    judge call has to score it as understandable, gripping, and true to
+    the clip. Returns the sentence dict, or None when nothing in the clip
+    clears that bar - no teaser beats a bad one."""
+    eligible = [
+        i for i, s in enumerate(sentences, 1)
+        if s["start"] >= clip_start + 3.0             # the clip's own first line would just play twice in a row
+        and 1.0 <= s["end"] - s["start"] <= max_len  # a whole thought, but short enough to be a teaser
+        and not _is_low_substance(s["text"])
+    ]
+    if not eligible:
         return None
 
-    lo_t, hi_t = approx_time - search_radius, approx_time + search_radius
-    candidates = [i for i, w in enumerate(words) if lo_t <= w["start"] <= hi_t]
-    if not candidates:
-        return None
-    lo_i, hi_i = candidates[0], candidates[-1]
-
-    # A matched span must never cross a real pause/turn boundary - without
-    # this, the best-overlap search can glue two separate, unrelated
-    # reactions from different moments/speakers into one "sentence" that
-    # reads as incoherent even though neither half looks bad on its own
-    # (measured directly: "That's terrible. No." + "And now... JD's on a
-    # list" got stitched into a single matched hook this way).
-    MAX_GAP = 1.2
-
-    n = len(target)
-    best = None  # (ratio, start_i, end_i)
-    for start_i in range(lo_i, hi_i + 1):
-        max_end_i = start_i + 1
-        while max_end_i <= hi_i and words[max_end_i]["start"] - words[max_end_i - 1]["end"] <= MAX_GAP:
-            max_end_i += 1
-        for length in range(max(1, n - 3), n + 6):
-            end_i = start_i + length
-            if end_i > hi_i + 1 or end_i > max_end_i:
-                break
-            span = [w for word in words[start_i:end_i] for w in _normalize_words_for_match(word["word"])]
-            if not span:
-                continue
-            ratio = difflib.SequenceMatcher(a=target, b=span, autojunk=False).ratio()
-            if best is None or ratio > best[0]:
-                best = (ratio, start_i, end_i)
-
-    if best is None or best[0] < 0.55:  # require the words to actually appear IN ORDER, not just be nearby
-        return None
-    _, s_i, e_i = best
-    e_i = min(e_i, len(words))
-    return words[s_i]["start"], words[e_i - 1]["end"]
-
-
-def find_hook_lines(words: list, n_seconds: int, video_title: str = "", min_candidates: int = 8) -> list:
-    """Asks the local LLM for the actual best OPENING HOOK lines in this
-    video: a QUESTION that creates curiosity, or a bold/controversial/
-    opinionated STATEMENT that would make someone want to keep watching or
-    argue in the comments. Unlike find_curiosity_gaps, this does NOT
-    require a later resolution - a strong hot take is a complete hook on
-    its own. Each candidate is matched back to its exact words in the
-    transcript (see find_quote_span) so the hook can be the complete
-    sentence, not a truncated fixed-length fragment. Keeps calling the LLM
-    (accumulating candidates across calls) until at least min_candidates
-    are found or it's made a generous number of attempts - one call's
-    sample can be poor even when the video has plenty of good lines, and
-    there need to be enough of them that every highlight in the batch can
-    get a real one instead of the batch running out and falling back to a
-    lesser signal. Returns a list of dicts {start, end, type, score, text},
-    strongest first - empty (safe no-op) if the local LLM isn't available
-    or nothing matches well after every attempt."""
-    lines_out: list = []
-    if not words or not _ensure_ollama_ready():
-        return lines_out
-
-    transcript = _build_timestamped_transcript(words)
+    numbered = "\n".join(f"{i}. {s['text']}" for i, s in enumerate(sentences, 1))
     prompt = (
         f'Video title: "{video_title}"\n\n'
-        f"Timestamped transcript:\n{transcript}\n\n"
-        "Find lines that would work as a scroll-stopping OPENING HOOK for a short-form video: either a "
-        "QUESTION that creates real curiosity, or a bold/controversial/opinionated STATEMENT that would "
-        "make someone want to keep watching or argue about it in the comments. It does NOT need to be "
-        "resolved later in the video - a strong opinion or question is a complete hook on its own.\n\n"
-        "REJECT a candidate line if it is vague, generic, or filler, even if it sounds dramatic in the "
-        'moment. For example, none of these are hooks, and a SCORE of 8+ should never go to something '
-        'like them: "Honestly, like, I feel my most, you know, expressive when I\'m..." (rambling filler, '
-        'no actual content), "No, no, no, no, that\'s terrible" (just a reaction, says nothing), "We\'re '
-        'going to end it, OK" (empty of any real claim or question), "Yes." (not even a sentence). A real '
-        "hook makes a SPECIFIC claim or asks a SPECIFIC question a viewer could actually react to or "
-        "argue about - it has to say something, not just react to something.\n\n"
-        "Prefer a full sentence or clause over a sentence fragment - the hook needs to stand on its own. "
-        "COPY the words for TEXT directly from the transcript above, character for character - do not "
-        "paraphrase, reword, or clean them up even slightly, or the quote won't be findable in the "
-        "transcript. For each one, reply on its own line as:\n"
-        "TIME: <seconds> | TYPE: QUESTION or STATEMENT | SCORE: <0-10> | TEXT: <words copied verbatim>\n"
-        "List up to 15 candidates, strongest hook first. Reply with ONLY those lines, nothing else."
+        f"Transcript of one short clip from this video, one numbered line per sentence:\n{numbered}\n\n"
+        "Pick the ONE line that would make the best opening hook - it will be played FIRST, on its own, "
+        "before the clip starts, to stop people from scrolling past.\n\n"
+        f"{_HOOK_CRITERIA}\n"
+        f"You may only pick from these line numbers: {', '.join(map(str, eligible))}.\n"
+        'Reply as JSON: {"line": <number>, "kind": "question"|"emotional"|"bold_claim"|"stakes", '
+        '"score": <0-10, how strongly it hooks>}. If NONE of the allowed lines is a good hook, reply '
+        '{"line": 0, "kind": "none", "score": 0} - picking nothing is much better than picking a bad line.'
     )
 
-    def parse_hook_line(line: str):
-        # The model reliably gives 4 pipe-separated fields IN ORDER, but
-        # unreliably includes the "TIME:"/"TYPE:"/"SCORE:"/"TEXT:" labels
-        # themselves - confirmed directly: the exact same prompt, later in
-        # the same run, replied with bare "2199s | STATEMENT | 9 | Yes."
-        # instead of "TIME: 2199s | TYPE: STATEMENT | ...". A regex that
-        # requires the label text matches neither case reliably, so parse
-        # positionally by "|" and treat each label as optional.
-        line = re.sub(r"^\s*\d+[.)]\s*", "", line)  # strip a numbered-list prefix ("1. ") if present -
-                                                      # otherwise its digit gets mistaken for the timestamp
-        parts = line.split("|")
-        if len(parts) < 4:
-            return None
-        time_part, type_part, score_part = parts[0], parts[1], parts[2]
-        text_part = "|".join(parts[3:])
-
-        time_m = re.search(_TIME_TOKEN_RE, re.sub(r"(?i)^\s*TIME\s*:?", "", time_part))
-        type_m = re.search(r"QUESTION|STATEMENT", type_part, re.IGNORECASE)
-        score_m = re.search(r"\d+(?:\.\d+)?", re.sub(r"(?i)^\s*SCORE\s*:?", "", score_part))
-        if not (time_m and type_m and score_m):
-            return None
-
-        t = _parse_time_token(time_m.group(1), time_m.group(2))
-        kind = type_m.group(0).upper()
-        score = min(10.0, float(score_m.group(0)))
-        quote = re.sub(r"(?i)^\s*TEXT\s*:?", "", text_part).strip().strip('"').strip()
-        return t, kind, score, quote
-
-    # The LLM's OWN sample quality swings hard between calls on identical
-    # input - measured going from 7 candidates, to 0, to 10 well-matched
-    # ones on the exact same transcript across three back-to-back calls.
-    # That's sampling variance, not a bug in the matching itself - so keep
-    # calling and accumulating until there's a real supply, not just one.
-    print("Asking the local LLM to find question/controversial-statement hook lines...")
-    max_attempts = 8
-    for attempt in range(max_attempts):
+    tally: dict = {}
+    for _ in range(votes):
         try:
-            reply = _ollama_chat(prompt)
-        except Exception as e:
-            print(f"Hook-line detection failed ({e}) - skipping that signal")
-            break
-        if not reply:
+            reply = _ollama_chat(prompt, max_tokens=80, temperature=0.4, json_schema=_HOOK_PICK_SCHEMA,
+                                 model=model)
+            pick = json.loads(reply or "{}")
+        except Exception:
             continue
+        line, score = pick.get("line"), pick.get("score", 0)
+        if pick.get("kind") == "none" or line not in eligible or not isinstance(score, (int, float)) or score < 7:
+            continue
+        tally.setdefault(line, []).append(score)
+    if not tally:
+        return None
+    line, scores = max(tally.items(), key=lambda kv: (len(kv[1]), sum(kv[1]) / len(kv[1])))
+    if len(scores) < 2:
+        return None  # no agreement between votes - not a confident pick
+    chosen = sentences[line - 1]
 
-        found_this_attempt = 0
-        for line in reply.splitlines():
-            parsed = parse_hook_line(line)
-            if parsed is None:
-                continue
-            t, kind, score, quote = parsed
-            if not (0 <= t < n_seconds) or not quote:
-                continue
-            if score < 7.0:
-                continue  # only the model's own confident picks - low scores skew toward filler/reactions
-            if _is_low_substance(quote):
-                continue  # too short/repetitive/filler-heavy to be an actual question or claim
-            span = find_quote_span(words, quote, t)
-            if span is None:
-                continue
-            start, end = span
-            if end - start < 1.0:
-                continue  # a single word/fragment isn't a usable standalone hook
-            if any(abs(start - hl["start"]) < 1.5 for hl in lines_out):
-                continue  # already have a candidate essentially at this same moment
-            lines_out.append({"start": start, "end": end, "type": kind, "score": score, "text": quote})
-            found_this_attempt += 1
+    transcript = " ".join(s["text"] for s in sentences)
+    if _judge_hook(chosen["text"], transcript, spoken=True, model=model) is None:
+        return None
+    return chosen
 
-        if len(lines_out) >= min_candidates:
+
+def write_hook_text(sentences: list, video_title: str = "", model: str = OLLAMA_MODEL) -> str | None:
+    """Writes the short on-screen text hook shown over the opening seconds
+    (the title card most clipping tools put at the top of the frame). This
+    is the hook that works even when nobody in the clip says anything
+    quotable - a gaming clip that's all callouts and yelling can still get
+    "He had ONE job..." on screen. Three options are drafted and each is
+    strictly judged against the clip's own transcript, so it can't promise
+    something the clip doesn't deliver; the best-scoring one that passes
+    wins. A second round of three is drafted if none pass. Returns None if
+    nothing passes after that."""
+    transcript = " ".join(s["text"] for s in sentences)
+    if not transcript.strip():
+        return None
+    prompt = (
+        f'Video title: "{video_title}"\n\n'
+        f"Transcript of a short clip:\n{transcript}\n\n"
+        "Write 3 different options for the on-screen text hook shown in big letters at the top of the "
+        "video for its first 3 seconds. It must make someone stop scrolling. Each option is ONE of: a "
+        "curiosity question, an emotional statement, a bold claim, or the stakes of what's about to happen.\n"
+        "Rules:\n"
+        "- 3 to 8 words. Plain words, no hashtags, no emojis, no quotation marks.\n"
+        "- About the MAIN thing happening or being argued about in this clip - not a throwaway remark.\n"
+        "- Only use what actually happens in this transcript - do not invent events, names, numbers, or "
+        "twists. If you can't tell what's going on, write about the feeling or the moment instead.\n"
+        "- Don't give away the ending - make them need to watch it.\n"
+        "Good examples of the STYLE (not the content): \"He did NOT see that coming\", "
+        "\"Why would anyone do this?\", \"This is where it all went wrong\", \"She was NOT ready for this\".\n"
+        'Reply as JSON: {"options": ["<hook 1>", "<hook 2>", "<hook 3>"]}'
+    )
+    best, best_score = None, -1
+    for _ in range(2):
+        try:
+            options = json.loads(_ollama_chat(prompt, max_tokens=120, temperature=0.9,
+                                              json_schema=_HOOK_TEXT_SCHEMA, model=model) or "{}").get("options", [])
+        except Exception:
+            continue
+        for text in options[:3]:
+            if not isinstance(text, str):
+                continue
+            text = re.sub(r"[#\"“”*_]", "", text).strip().rstrip(".")  # no hashtags, quotes, or markdown
+            if not 2 <= len(text.split()) <= 10:
+                continue
+            score = _judge_hook(text, transcript, spoken=False, model=model)
+            if score is not None and score > best_score:
+                best, best_score = text, score
+        if best is not None:
             break
-        print(f"  (attempt {attempt + 1}/{max_attempts} matched {found_this_attempt}, "
-              f"{len(lines_out)} total so far - "
-              f"{'retrying for more' if attempt < max_attempts - 1 else 'stopping'})")
-
-    lines_out.sort(key=lambda h: -h["score"])
-    print(f"Found {len(lines_out)} hook line candidate(s) (question/controversial statement)")
-    return lines_out
+    return best
 
 
 # ---------------------------------------------------------------------------
@@ -959,6 +1039,7 @@ def _snap_to_words(words: list, best_start: float, best_end: float):
     return start_time, end_time, highlight_words
 
 
+HOOK_TEXT_SECONDS = 3.5  # how long the on-screen text hook stays up at the start of the final video
 _CURIOSITY_BONUS = 1.25  # a real detected hook->payoff arc beats a generically loud/funny window of similar quality
 
 
@@ -1147,118 +1228,51 @@ def _print_hook_strength_ranking(raw_scores: list):
         print(f"  #{rank}  Clip {i + 1}: {pcts[i]}%")
 
 
-def choose_hooks(composite: np.ndarray, words: list, highlights: list, hook_duration: float = 2.0,
-                  curiosity_pairs: list | None = None, hook_lines: list | None = None) -> list:
-    """Picks each highlight's opening 'hook' teaser - the punchline moment
-    shown first, TikTok-style, before the clip plays through from the top.
+def choose_hooks(words: list, highlights: list, video_title: str = "", spoken: bool = True,
+                  text: bool = True, max_spoken_len: float = 7.0) -> list:
+    """Builds each highlight's hook from two layers, both drawn from that
+    highlight's OWN transcript:
 
-    Priority order (substance over loudness, in every case):
+    1. Spoken teaser (flash-forward): the clip's single best question /
+       emotional line / bold claim / stakes line, played first and then
+       heard again in context - see pick_hook_sentence. Skipped entirely
+       when no line in the clip clears the bar; there is deliberately no
+       loud-moment fallback, because a loud 2-second fragment out of
+       context is exactly the "random noise" a hook must never be.
+    2. On-screen text hook: a short title card over the opening seconds -
+       see write_hook_text. Works even for clips with nothing quotable.
 
-    1. An unused hook_line (see find_hook_lines) - an actual QUESTION or
-       bold/controversial STATEMENT, matched to its COMPLETE real sentence
-       in the transcript, not a fixed-length time slice that can truncate
-       it mid-thought. A line local to this highlight is preferred; if
-       none is, the single strongest unused line ANYWHERE in the video is
-       pulled in instead. Its full natural length is used, uncapped (aside
-       from a generous sanity ceiling) - a real statement is trusted at
-       whatever length it actually is.
-    2. If every hook_line has already been used once elsewhere in this
-       batch: REUSE the single strongest one rather than falling back to
-       a generic loud/funny fragment. A repeated real hook has more
-       substance than a fresh one that isn't actually a question or a
-       statement - there's no reason to prefer novelty over that.
-    3. curiosity_pairs - only reached when there are NO hook_lines for
-       this video at all. When a highlight was built around one (see
-       find_curiosity_gaps and find_top_highlights), i.e. it starts right
-       at a detected hook moment, use that instant directly.
-    4. Last resort, only when neither of the above exists anywhere in the
-       video: the plain loud/funny/commented short-window search this
-       pipeline used before hook detection existed.
+    Returns a list of {"span": (start, end, words) | None, "text": str | None}
+    aligned with `highlights`."""
+    hooks: list = []
+    if not _ensure_ollama_ready():
+        print("Local LLM not available - no hooks (a bad hook is worse than none)")
+        return [{"span": None, "text": None} for _ in highlights]
+    model = HOOK_MODEL if _ollama_has_model(HOOK_MODEL) else OLLAMA_MODEL
+    if model != HOOK_MODEL:
+        print(f"Hook model {HOOK_MODEL} isn't pulled - using {OLLAMA_MODEL} for hooks (weaker judgment). "
+              f"Run `ollama pull {HOOK_MODEL}` for better hooks.")
+    for i, (start, end, _) in enumerate(highlights, 1):
+        sentences = split_sentences(words, start, end)
+        hook: dict = {"span": None, "text": None}
 
-    Returns a list of (start, end, hook_words) aligned with `highlights`."""
-    n_seconds = len(composite)
-    window = max(1, min(int(round(hook_duration)), n_seconds))
-    used = np.zeros(n_seconds, dtype=bool)
-    GLOBAL_MARGIN = 1.15  # global has to clearly beat local, not just edge it out on noise
-
-    def best_in(lo: int, hi: int):
-        lo, hi = max(0, lo), min(n_seconds, hi)
-        if hi - lo < window:
-            return None
-        segment = np.where(used[lo:hi], -1e9, composite[lo:hi])
-        sums = np.convolve(segment, np.ones(window), mode="valid")
-        if sums.size == 0 or sums.max() <= -1e8:
-            return None
-        idx = int(np.argmax(sums))
-        return float(sums[idx] / window), lo + idx
-
-    def line_available(hl):
-        lo, hi = max(0, int(hl["start"])), min(n_seconds, int(hl["end"]) + 1)
-        return not used[lo:hi].any()
-
-    all_lines = list(hook_lines or [])  # sorted strongest-first; never mutated, so it's there to reuse from
-    remaining_lines = list(all_lines)   # consumed (once each) as highlights claim a line
-
-    hooks = []
-    for start, end, _ in highlights:
-        natural_span, reused = None, False
-
-        local_line = next(
-            (hl for hl in remaining_lines if line_available(hl) and hl["start"] <= end and hl["end"] >= start - 3),
-            None)
-        chosen_line = local_line
-        if chosen_line is None:
-            chosen_line = next((hl for hl in remaining_lines if line_available(hl)), None)
-        if chosen_line is not None:
-            natural_span = (chosen_line["start"], chosen_line["end"])
-            remaining_lines.remove(chosen_line)
-        elif all_lines:
-            chosen_line = all_lines[0]  # strongest line in the video, reused rather than falling back
-            natural_span = (chosen_line["start"], chosen_line["end"])
-            reused = True
-
-        if natural_span is not None:
-            h_start, h_end = natural_span
-            if not reused:
-                mark_lo, mark_hi = int(h_start), int(h_end) + 1
-                used[max(0, mark_lo - window):min(n_seconds, mark_hi + window)] = True
-
-            f_start, f_end, f_words = _snap_to_words(words, h_start, h_end)
-            # This span already came from find_quote_span matching a real,
-            # complete sentence to actual word boundaries - trust its
-            # natural length. Only a pathological over-match needs
-            # reining in, not a normal-length statement.
-            if f_end - f_start > 15.0:
-                f_end = f_start + 15.0
-                f_words = [w for w in words if w["start"] >= f_start and w["end"] <= f_end]
-            hooks.append((f_start, f_end, f_words))
-            continue
-
-        # No hook_lines exist for this video at all - fall back to
-        # curiosity_pairs, then (last resort) the old loud/funny search.
-        curiosity_hook_t = next(
-            (hook_t for hook_t, _ in (curiosity_pairs or []) if abs(hook_t - start) <= 2.0), None)
-        if curiosity_hook_t is not None:
-            hs = int(curiosity_hook_t)
-        else:
-            local = best_in(int(start), int(end))
-            glob = best_in(0, n_seconds)
-            if glob is not None and (local is None or glob[0] > local[0] * GLOBAL_MARGIN):
-                hs = glob[1]
-            elif local is not None:
-                hs = local[1]
+        if spoken:
+            chosen = pick_hook_sentence(sentences, start, video_title, max_len=max_spoken_len, model=model)
+            if chosen is not None:
+                # tight pads - the sentence boundaries are already real word boundaries
+                h_start = max(0.0, chosen["start"] - 0.15)
+                h_end = chosen["end"] + 0.25
+                hook["span"] = (h_start, h_end, chosen["words"])
+                print(f'Clip {i}: spoken hook "{chosen["text"]}"')
             else:
-                hs = int(start)
-        he = min(hs + window, n_seconds)
-        used[max(0, hs - window):min(n_seconds, he + window)] = True
+                print(f"Clip {i}: no line in this clip is a strong enough spoken hook - skipping the teaser")
 
-        f_start, f_end, f_words = _snap_to_words(words, float(hs), float(he))
-        max_hook_len = hook_duration + 2.0
-        if f_end - f_start > max_hook_len:
-            f_end = f_start + max_hook_len
-            f_words = [w for w in words if w["start"] >= f_start and w["end"] <= f_end]
-        hooks.append((f_start, f_end, f_words))
+        if text:
+            hook["text"] = write_hook_text(sentences, video_title, model=model)
+            if hook["text"]:
+                print(f'Clip {i}: on-screen hook "{hook["text"]}"')
 
+        hooks.append(hook)
     return hooks
 
 
@@ -1554,11 +1568,39 @@ def _draw_plain_lines(draw, lines: list, width: int, height: int, anchor: str, m
         y += line_height + line_gap
 
 
-def render_subtitle_frame(width: int, height: int, group: list | None, font_size: int) -> Image.Image:
+def _draw_title_card(draw, title: str, width: int, height: int):
+    """Draws the on-screen text hook: black text on a white rounded box near
+    the top of the frame - the standard short-form title-card look, kept
+    below the top ~10% that TikTok/Reels cover with their own UI."""
+    font_size = max(24, height // 22)
+    font = _get_text_font(font_size)
+    lines = _wrap_words(draw, title.split(), font, int(width * 0.8))
+    ascent, descent = font.getmetrics()
+    line_height = ascent + descent
+    line_gap = int(font_size * 0.15)
+    pad = int(font_size * 0.4)
+    line_texts = [" ".join(ws) for ws in lines]
+    block_w = max(draw.textlength(t, font=font) for t in line_texts)
+    block_h = line_height * len(lines) + line_gap * (len(lines) - 1)
+    top = int(height * 0.13)
+    left = (width - block_w) / 2
+    draw.rounded_rectangle((left - pad, top - pad, left + block_w + pad, top + block_h + pad),
+                           radius=pad, fill=(255, 255, 255, 240))
+    y = top
+    for t in line_texts:
+        draw.text(((width - draw.textlength(t, font=font)) / 2, y), t, font=font, fill=(0, 0, 0, 255))
+        y += line_height + line_gap
+
+
+def render_subtitle_frame(width: int, height: int, group: list | None, font_size: int,
+                          title: str | None = None) -> Image.Image:
     """One frame's worth of the rolling subtitle: the current few-word group,
-    plain and uniform - no per-word highlighting."""
+    plain and uniform - no per-word highlighting - plus the on-screen text
+    hook if one is showing at this point."""
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
+    if title:
+        _draw_title_card(draw, title, width, height)
     if not group:
         return img
 
@@ -1569,9 +1611,12 @@ def render_subtitle_frame(width: int, height: int, group: list | None, font_size
 
 
 def render_caption_overlay(words: list, clip_start: float, clip_end: float, width: int, height: int,
-                            frame_dir: Path, group_size: int = 3) -> Path:
+                            frame_dir: Path, group_size: int = 3, title: str | None = None,
+                            title_until: float = 0.0) -> Path:
     """Renders one transparent PNG per group of words and writes an ffmpeg
-    concat list for them. Returns the path to that list."""
+    concat list for them. `title` (the on-screen text hook) is drawn on
+    every frame for the first `title_until` seconds. Returns the path to
+    that list."""
     font_size = max(22, height // 20)  # nonchalant, not obstructing
     clip_duration = clip_end - clip_start
 
@@ -1597,11 +1642,24 @@ def render_caption_overlay(words: list, clip_start: float, clip_end: float, widt
     if not states:
         states = [(0.0, clip_duration, None)]
 
+    # Split whichever state straddles the moment the title card disappears,
+    # so it shows for exactly title_until seconds rather than until the
+    # next word group happens to change.
+    if title and 0 < title_until < clip_duration:
+        split = []
+        for s, e, g in states:
+            if s < title_until < e:
+                split += [(s, title_until, g), (title_until, e, g)]
+            else:
+                split.append((s, e, g))
+        states = split
+
     list_path = frame_dir / "frames.txt"
     last_name = ""
     with open(list_path, "w", encoding="utf-8") as f:
         for idx, (start_t, end_t, group) in enumerate(states):
-            img = render_subtitle_frame(width, height, group, font_size)
+            show_title = title if start_t < title_until else None
+            img = render_subtitle_frame(width, height, group, font_size, show_title)
             png_path = frame_dir / f"{idx:04d}.png"
             img.save(png_path)
             duration = max(0.02, end_t - start_t)
@@ -1627,22 +1685,23 @@ def burn_captions(clip_path: Path, frames_list: Path, out_path: Path):
 
 
 def _render_segment(video_path: Path, start: float, end: float, seg_words: list,
-                     out_path: Path, args, tag: str):
+                     out_path: Path, args, tag: str, title: str | None = None, title_until: float = 0.0):
     """Clips [start, end] from video_path and (optionally) burns rolling
-    subtitles onto it, writing the result to out_path. Used for both the
-    hook teaser and the main highlight body, since they're rendered
-    independently and then concatenated."""
+    subtitles and the on-screen text hook onto it, writing the result to
+    out_path. Used for both the hook teaser and the main highlight body,
+    since they're rendered independently and then concatenated."""
     raw_clip = out_path.with_name(out_path.stem + f"_{tag}_raw.mp4")
     facecmd = raw_clip.with_suffix(".facecmd.txt")
     print("== Clipping video ==")
     clip_video(video_path, start, end, raw_clip, vertical=args.vertical, vertical_mode=args.vertical_mode)
 
-    if args.subtitles:
+    if args.subtitles or (title and title_until > 0):
         print("== Burning subtitles ==")
         width, height = get_resolution(raw_clip)
         frame_dir = out_path.with_name(out_path.stem + f"_{tag}_frames")
         frame_dir.mkdir(exist_ok=True)
-        frames_list = render_caption_overlay(seg_words, start, end, width, height, frame_dir, args.subtitle_group_size)
+        frames_list = render_caption_overlay(seg_words if args.subtitles else [], start, end, width, height,
+                                             frame_dir, args.subtitle_group_size, title, title_until)
         burn_captions(raw_clip, frames_list, out_path)
         if not args.keep_temp:
             shutil.rmtree(frame_dir, ignore_errors=True)
@@ -1678,14 +1737,22 @@ def _process_highlight(idx: int, total: int, video_path: Path, highlight: tuple,
 
     final_path = OUTPUT_DIR / f"{stem}_final{suffix}.mp4"
 
-    if args.hook and hook is not None:
-        hstart, hend, hook_words = hook
+    # The text hook stays up for at least HOOK_TEXT_SECONDS of the final
+    # video: across the whole spoken teaser, carrying over into the body if
+    # the teaser was shorter than that.
+    title = hook["text"] if hook else None
+    span = hook["span"] if hook else None
+
+    if span is not None:
+        hstart, hend, hook_words = span
         print(f"Clip {idx}/{total}: hook {hstart:.1f}s -> {hend:.1f}s ({hend - hstart:.1f}s)")
 
         hook_path = OUTPUT_DIR / f"{stem}_hook{suffix}.mp4"
         body_path = OUTPUT_DIR / f"{stem}_body{suffix}.mp4"
-        _render_segment(video_path, hstart, hend, hook_words, hook_path, args, f"hook{suffix}")
-        _render_segment(video_path, start, end, highlight_words, body_path, args, f"body{suffix}")
+        _render_segment(video_path, hstart, hend, hook_words, hook_path, args, f"hook{suffix}",
+                        title, hend - hstart)
+        _render_segment(video_path, start, end, highlight_words, body_path, args, f"body{suffix}",
+                        title, HOOK_TEXT_SECONDS - (hend - hstart))
 
         concat_clips([hook_path, body_path], final_path)
         if not args.keep_temp:
@@ -1695,7 +1762,8 @@ def _process_highlight(idx: int, total: int, video_path: Path, highlight: tuple,
         total_len = (hend - hstart) + (end - start)
         print(f"Clip {idx}/{total}: total length {total_len:.1f}s")
     else:
-        _render_segment(video_path, start, end, highlight_words, final_path, args, f"clip{suffix}")
+        _render_segment(video_path, start, end, highlight_words, final_path, args, f"clip{suffix}",
+                        title, HOOK_TEXT_SECONDS)
 
     caption = ""
     if args.captions:
@@ -1733,25 +1801,24 @@ def main():
     parser.add_argument("--subtitle-group-size", type=int, default=3,
                          help="Words shown on screen at once in the rolling subtitles")
     parser.add_argument("--hook", action=argparse.BooleanOptionalAction, default=True,
-                         help="Prepend a short teaser of the highlight's loudest/funniest instant before the "
-                              "clip plays through from the top - the classic TikTok 'hook' (default on)")
-    parser.add_argument("--hook-duration", type=float, default=2.0,
-                         help="Length in seconds of the opening hook teaser (1-3s recommended)")
+                         help="Flash-forward teaser: play the clip's own best question / emotional line / bold "
+                              "claim first, then the clip from the top. Skipped for any clip with no line good "
+                              "enough - never a random loud moment (needs Ollama; default on)")
+    parser.add_argument("--hook-max-duration", type=float, default=7.0,
+                         help="Longest spoken line (seconds) allowed as the teaser (default 7)")
+    parser.add_argument("--hook-text", action=argparse.BooleanOptionalAction, default=True,
+                         help="Show a short on-screen text hook (title card) over the first few seconds, "
+                              "written by the local LLM from the clip's own transcript (default on)")
     parser.add_argument("--funniness", action=argparse.BooleanOptionalAction, default=True,
                          help="Ask the local LLM to flag funny/weird/surprising moments beyond just loud ones, "
-                              "for both highlight picking and the hook (needs Ollama; auto-starts it; default on)")
+                              "for highlight picking (needs Ollama; auto-starts it; default on)")
     parser.add_argument("--comments", action=argparse.BooleanOptionalAction, default=True,
                          help="Parse the video's own YouTube comments for timestamp mentions (e.g. '2:15 lol') "
-                              "as a real-audience-reaction signal for highlight/hook picking (default on)")
+                              "as a real-audience-reaction signal for highlight picking (default on)")
     parser.add_argument("--curiosity-gaps", action=argparse.BooleanOptionalAction, default=True,
                          help="Ask the local LLM to find hook/payoff (curiosity gap) pairs - a question or "
                               "tense moment and where it's later resolved - and prefer clips that span that "
-                              "arc, with the hook teaser using the real question/tense line (default on)")
-    parser.add_argument("--hook-lines", action=argparse.BooleanOptionalAction, default=True,
-                         help="Ask the local LLM for actual QUESTION or bold/controversial STATEMENT lines "
-                              "to use as the opening hook - matched to their complete real sentence, not a "
-                              "fixed-length clip. Doesn't need a later payoff, unlike --curiosity-gaps, and "
-                              "takes priority over it and over the plain loud/funny hook search (default on)")
+                              "arc (default on)")
     parser.add_argument("--captions", action=argparse.BooleanOptionalAction, default=True,
                          help="Auto-draft a posting caption per clip with the local LLM, saved next to the "
                               "clip as a .txt file (default on)")
@@ -1817,42 +1884,33 @@ def main():
     if args.curiosity_gaps:
         curiosity_pairs = find_curiosity_gaps(words, n_seconds, video_title)
 
-    hook_lines = []
-    if args.hook_lines:
-        # Enough candidates that every clip in the batch can get a real,
-        # distinct one instead of the pool running out partway through and
-        # the rest silently falling back to a lesser signal.
-        hook_lines = find_hook_lines(words, n_seconds, video_title, min_candidates=max(8, args.num_clips * 2))
-
-    hook_duration = args.hook_duration if args.hook else 0.0
-    # min_main is NOT hook_duration-reduced (unlike max_main) - the hook is
+    # min_main is NOT hook-reduced (unlike max_main) - the hook is
     # additional on top, and word-boundary snapping (_snap_to_words) can trim
     # a candidate window slightly, so this leaves real margin between the
     # body's floor and the user's requested TOTAL floor instead of cutting
     # it exactly at the line, which measurably let a clip land under the
     # floor before this fix.
     min_main = max(5.0, args.min_duration)
-    # max_main must reserve room for the WORST-CASE hook length, not just
-    # the nominal hook_duration - a hook_lines match is anchored to a real
-    # complete sentence and is trusted at its natural length up to the 15s
-    # sanity ceiling in choose_hooks, and reserving only hook_duration for
-    # it measurably let a clip's total run over the requested ceiling.
-    max_hook_reserve = 15.0 if (args.hook and args.hook_lines) else (hook_duration + 2.0 if args.hook else 0.0)
+    # max_main must reserve room for the WORST-CASE teaser length - hooks
+    # are picked after highlights, and a teaser is a whole sentence of up to
+    # --hook-max-duration plus choose_hooks' small padding.
+    max_hook_reserve = args.hook_max_duration + 0.5 if args.hook else 0.0
     max_main = max(min_main + 1.0, args.max_duration - max_hook_reserve)
 
     required_keywords = campaign.get("required_keywords") if campaign else None
 
     print(f"== 4/5 Finding top {args.num_clips} highlight(s) ==")
-    highlights, composite = find_top_highlights(video_path, words, info, min_main, max_main,  # type: ignore[arg-type]
-                                                 args.num_clips, funniness, comment_scores,
-                                                 required_keywords, curiosity_pairs)
+    highlights, _ = find_top_highlights(video_path, words, info, min_main, max_main,  # type: ignore[arg-type]
+                                         args.num_clips, funniness, comment_scores,
+                                         required_keywords, curiosity_pairs)
     if not highlights:
         raise RuntimeError("Couldn't find any highlight windows in this video.")
     if len(highlights) < args.num_clips:
         print(f"Only found room for {len(highlights)} non-overlapping highlight(s) in this video.")
 
-    hooks = (choose_hooks(composite, words, highlights, args.hook_duration, curiosity_pairs, hook_lines)
-             if args.hook else [None] * len(highlights))
+    hooks = ([None] * len(highlights) if not (args.hook or args.hook_text) else
+             choose_hooks(words, highlights, video_title, spoken=args.hook, text=args.hook_text,
+                          max_spoken_len=args.hook_max_duration))
 
     stem = video_path.stem
     n_workers = max(1, min(len(highlights), 4))

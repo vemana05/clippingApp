@@ -13,10 +13,10 @@ Given a YouTube URL (or an uploaded video file), the pipeline:
 2. Transcribes it with Whisper (word-level timestamps).
 3. Scores the whole video for "highlight-worthiness" using several signals
    at once, and picks the best non-overlapping windows.
-4. For each pick, finds a short opening "hook" — the loudest/funniest/most
-   attention-grabbing instant, pulled from anywhere in the video if that
-   beats the highlight's own content — and prepends it as a teaser before
-   the clip plays through from the top.
+4. Builds a two-layer opening hook for each pick, both from the clip's own
+   transcript (see [Hooks](#hooks)): a spoken flash-forward teaser (the
+   clip's best question / emotional line / bold claim / stakes line, only
+   if one is genuinely good) and a short on-screen text hook.
 5. Reframes each clip to vertical 9:16 with face/speaker-tracking (crops and
    pans to follow whoever's talking).
 6. Burns in plain, TikTok-style rolling word-by-word captions.
@@ -81,6 +81,26 @@ back to unconstrained selection rather than silently failing). Every
 caption gets the required hashtag enforced. No PDF uploaded → runs exactly
 as normal, with captions as a bonus.
 
+## Hooks
+
+Short-form hook guidance consistently points to the same openers: an open
+question, an emotional statement, a bold claim, or clear stakes. A loud
+fragment cut out of context is none of those, so the app never uses one.
+
+- **Spoken teaser (flash-forward).** The clip's transcript is split into
+  whole sentences, and the LLM picks one by number. Three votes must agree,
+  then a separate strict check confirms the line makes sense to a stranger
+  and makes them want to keep watching. The line always comes from inside
+  the clip, so the viewer hears it again in context. If no line passes,
+  the clip simply has no teaser.
+- **On-screen text hook.** A 3–8 word title card at the top of the frame
+  for the first 3.5 seconds, written from the clip's own transcript.
+  This works even for clips with nothing quotable (e.g. gameplay callouts).
+
+Hooks use `gemma3:12b` when it's pulled (`ollama pull gemma3:12b`, ~8GB),
+because the 3B model's taste for hooks was measurably poor; otherwise they
+fall back to `llama3.2:3b`.
+
 ## Face/speaker tracking
 
 The vertical-crop pan follows whoever's actually speaking, using a vendored
@@ -139,7 +159,8 @@ Key flags:
 | `--num-clips` | `5` | How many highlights to cut |
 | `--whisper-model` | `small` | `tiny`/`base`/`small`/`medium`/`large` |
 | `--vertical` / `--vertical-mode` | off / `smart` | 9:16 reframe; `smart`/`crop`/`blur` |
-| `--hook` / `--hook-duration` | on / `2.0` | Opening teaser toggle + length |
+| `--hook` / `--hook-max-duration` | on / `7` | Spoken flash-forward teaser toggle + longest allowed line |
+| `--hook-text` | on | On-screen text hook over the first 3.5s |
 | `--funniness` | on | LLM funniness signal |
 | `--comments` | on | YouTube comment-timestamp signal |
 | `--curiosity-gaps` | on | Hook/story/payoff arc detection |
