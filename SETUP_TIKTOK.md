@@ -32,12 +32,24 @@ code.
 5. Fill in the basic details it asks for:
    - **Description**: e.g. "Personal tool that uploads my own clips to my TikTok drafts."
    - **Category**: pick the closest match (e.g. *Entertainment* or *Video*).
-   - **Platform**: tick **Desktop**. This matters, because it's the option
-     that allows the local address the app uses (Step 4). If it also asks for
-     a website, any page you own works, or you can leave it blank if allowed.
-   - App icon, Terms of Service URL, Privacy Policy URL: TikTok may require
-     these before submitting for review. They aren't needed for sandbox
-     testing (Step 6).
+   - **Platforms**: tick **Desktop** only. This matters, because Desktop is
+     the option that allows the local address the app uses (Step 4).
+   - **Terms of Service URL**, **Privacy Policy URL** and **Web/Desktop
+     URL**: TikTok requires all three, even for a personal sandbox app, and
+     each must be a public `https://` page. **A page is already made for
+     you.** Paste this same link into all three fields:
+
+     ```
+     https://docs.google.com/document/d/1cFUNtiCuI3fFSylM-UAHc9_XMns-dYHSaiCDb3C2oDE/edit?usp=drivesdk
+     ```
+
+     It's a public Google Doc in your Drive ("Clipping App – Terms of
+     Service & Privacy Policy") that covers both policies. Nobody reviews it
+     unless you submit the app for production review.
+   - **Watch out:** Web/Desktop URL is your app's "website", **not** the
+     redirect URI. Don't put `http://127.0.0.1:5050/tiktok/callback/` there.
+     That address goes in Login Kit later (Step 4).
+   - **App icon**: any square image.
 
 ## Step 3: Add the two products
 
@@ -95,6 +107,14 @@ Use the Sandbox's **Client key** and **Client secret** in Step 7.
 
 1. On the app page (Sandbox), find **Client key** and **Client secret**.
    Click the copy icon next to each.
+
+**Easiest:** paste both keys into your Claude Code chat and ask it to
+"put these in .env and restart the app". It writes the file and restarts
+the server, so you can skip to Step 8, item 3. (The secret then sits in
+your chat history. If you'd rather avoid that, do it by hand below.)
+
+**By hand:**
+
 2. In the Clipping App folder, make a copy of the file **`.env.example`**
    and name the copy **`.env`**.
    - In Finder, files starting with a dot are hidden. Press
