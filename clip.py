@@ -174,7 +174,24 @@ def _try_download(url: str, extractor_args: dict, max_height: int, remote_compon
         path = Path(ydl.prepare_filename(info))
         if not path.exists():
             path = path.with_suffix(".mp4")
+        save_info_cache(path, info)
         return path, info
+
+
+_INFO_KEYS = ("id", "title", "duration", "heatmap", "channel", "channel_id", "uploader", "description",
+              "view_count", "chapters", "comments", "webpage_url", "upload_date")
+
+
+def save_info_cache(video_path: Path, info: dict):
+    """Keeps the bits of the YouTube metadata the pipeline uses (title,
+    heatmap, chapters, comments...) next to the download, so a re-run on the
+    same file - or a --local-video run of a file that came from YouTube -
+    still has the audience signals."""
+    try:
+        slim = {k: info.get(k) for k in _INFO_KEYS if info.get(k) is not None}
+        video_path.with_suffix(".info.json").write_text(json.dumps(slim), encoding="utf-8")
+    except Exception as e:
+        print(f"(couldn't cache video info: {e})")
 
 
 def download_video(url: str, max_height: int = 1080, get_comments: bool = False, check_info=None):
@@ -231,6 +248,13 @@ def load_local_video(video_path: Path) -> tuple:
     if not video_path.exists():
         raise FileNotFoundError(f"Video file not found: {video_path}")
     info = {"duration": probe_duration(video_path), "title": video_path.stem, "heatmap": None}
+    cached = video_path.with_suffix(".info.json")
+    if cached.exists():
+        try:
+            info.update(json.loads(cached.read_text(encoding="utf-8")))
+            info["duration"] = info.get("duration") or probe_duration(video_path)
+        except Exception:
+            pass
     return video_path, info
 
 
@@ -238,6 +262,26 @@ def load_local_video(video_path: Path) -> tuple:
 # 2. Transcribe
 # ---------------------------------------------------------------------------
 def transcribe(video_path: Path, model_size: str = "small"):
+    """Word-level Whisper transcript, cached next to the video
+    (<video>.<model>.words.json) so re-running on the same file is instant."""
+    cache = video_path.with_name(f"{video_path.stem}.{model_size}.words.json")
+    if cache.exists():
+        try:
+            words = json.loads(cache.read_text(encoding="utf-8"))
+            if words:
+                print(f"Using cached transcript ({cache.name})")
+                return words
+        except Exception:
+            pass
+    words = _transcribe_uncached(video_path, model_size)
+    try:
+        cache.write_text(json.dumps(words), encoding="utf-8")
+    except Exception:
+        pass
+    return words
+
+
+def _transcribe_uncached(video_path: Path, model_size: str):
     import whisper
 
     print(f"Loading whisper model '{model_size}'...")
@@ -445,6 +489,8 @@ def _ollama_chat(prompt: str, timeout: float = 120.0, max_tokens: int = 700,
     }
     if json_schema is not None:
         body["format"] = json_schema  # Ollama structured outputs - reply is guaranteed to parse
+    if model.startswith(("qwen3", "deepseek-r1", "gpt-oss")):
+        body["think"] = False  # reasoning models otherwise burn the whole token budget on hidden "thinking"
     payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         f"{OLLAMA_HOST}/api/chat", data=payload, headers={"Content-Type": "application/json"},
@@ -1887,6 +1933,107 @@ def _process_highlight(idx: int, total: int, video_path: Path, highlight: tuple,
     return idx, final_path, caption
 
 
+def _process_moment(idx: int, total: int, video_path: Path, moment: dict, words: list, args, stem: str,
+                    n_workers: int, campaign: dict | None, video_title: str, out_dir: Path, credit: str | None):
+    """v2: renders one selected moment (render.render_clip) in its own process."""
+    import cv2 as _cv2
+    import torch as _torch
+    import render
+    threads = max(1, (os.cpu_count() or 4) // max(1, n_workers))
+    _torch.set_num_threads(threads)
+    _cv2.setNumThreads(threads)
+    if str(idx) in os.environ.get("CLIP_TEST_FAIL_CLIPS", "").split(","):
+        raise RuntimeError(f"simulated failure for clip {idx} (CLIP_TEST_FAIL_CLIPS)")
+    suffix = f"_{idx}" if total > 1 else ""
+    final_path = out_dir / f"{stem}_final{suffix}.mp4"
+    print(f"\n--- Clip {idx}/{total}: {moment['start']:.1f}s -> {moment['end']:.1f}s ---")
+    info = render.render_clip(video_path, moment, words, final_path, layout=args.layout, credit=credit,
+                              keep_temp=args.keep_temp, captions=args.subtitles)
+    print(f"Clip {idx}/{total}: {info['duration']:.1f}s, teaser={'yes' if info['teaser'] else 'no'}, "
+          f"title={moment.get('title')!r}")
+    caption = ""
+    if args.captions:
+        caption = generate_caption(moment["words"], campaign, video_title)
+        final_path.with_suffix(".txt").write_text(caption, encoding="utf-8")
+    print(f"=== Clip {idx}/{total} rendered ===")
+    return idx, final_path, caption
+
+
+def _run_v2(args, video_path: Path, info: dict, words: list, out_dir: Path, campaign: dict | None,
+            comment_scores):
+    import moments
+
+    video_title = info.get("title") or ""
+    credit = info.get("channel") or info.get("uploader")
+    required_keywords = campaign.get("required_keywords") if campaign else None
+    print(f"== 4/5 Finding top {args.num_clips} highlight(s) ==")
+    selected, report = moments.select_clips(words, info, args.num_clips, comment_scores=comment_scores,
+                                            required_keywords=required_keywords, want_teaser=args.hook,
+                                            want_title=args.hook_text, cache_dir=str(video_path.parent))
+    stem = video_path.stem
+    try:
+        (out_dir / f"{stem}_selection.json").write_text(
+            json.dumps({**report, "clips": selected}, indent=1, default=str), encoding="utf-8")
+    except Exception as e:
+        print(f"(couldn't save selection report: {e})")
+    if not selected:
+        reason = ("no moment in this video was strong enough to clip" if report.get("candidates")
+                  else report.get("error") or "the moment picker found nothing usable")
+        emit_status("shortfall", found=0, requested=args.num_clips, reason=reason)
+        raise RuntimeError(f"Couldn't find any clip-worthy moments in this video: {reason}")
+    if len(selected) < args.num_clips:
+        reason = (f"only {len(selected)} moment(s) scored high enough to be worth posting - fewer, better "
+                  "clips beats padding the batch")
+        print(f"Only found {len(selected)} of {args.num_clips} requested clip(s): {reason}.")
+        emit_status("shortfall", found=len(selected), requested=args.num_clips, reason=reason)
+
+    print("\nClip scores (judge rubric + audience data, 0-100):")
+    for rank, (i, m) in enumerate(sorted(enumerate(selected, 1), key=lambda x: -x[1]["score"]), 1):
+        print(f"  #{rank}  Clip {i}: {min(100, round(m['score'] * 10))}%")
+
+    n_workers = max(1, min(len(selected), 3))
+    print(f"== 5/5 Rendering {len(selected)} clip(s) ({n_workers} at a time) ==")
+    results: dict = {}
+    failures: dict = {}
+
+    def _record_failure(i: int, err: BaseException):
+        msg = f"{type(err).__name__}: {err}".replace("\n", " ")[:400]
+        failures[i] = msg
+        print(f"\n=== Clip {i}/{len(selected)} FAILED: {msg} ===", flush=True)
+        emit_status("clip_failed", clip=i, total=len(selected), error=msg)
+
+    with ProcessPoolExecutor(max_workers=n_workers) as executor:
+        futs = {executor.submit(_process_moment, i, len(selected), video_path, m, words, args, stem, n_workers,
+                                campaign, video_title, out_dir, credit): i
+                for i, m in enumerate(selected, 1)}
+        for fut in as_completed(futs):
+            i = futs[fut]
+            try:
+                idx, path, caption = fut.result()
+                results[idx] = (path, caption)
+            except Exception as e:
+                _record_failure(i, e)
+
+    final_paths = [results[i] for i in sorted(results)]
+    total = len(selected)
+    emit_status("summary", succeeded=len(final_paths), failed=len(failures), total=total,
+                requested=args.num_clips, output_dir=str(out_dir))
+    if not final_paths:
+        print(f"\nAll {total} clip(s) failed - nothing was produced.")
+        for i, msg in sorted(failures.items()):
+            print(f"  Clip {i}: {msg}")
+        raise SystemExit(1)
+    print(f"\nDone! {len(final_paths)} clip(s):")
+    for p, caption in final_paths:
+        print(f"  {p}")
+        if caption:
+            print(f"    caption: {caption}")
+    if failures:
+        print(f"\n{len(failures)} of {total} clip(s) failed:")
+        for i, msg in sorted(failures.items()):
+            print(f"  Clip {i}: {msg}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default=None, help="YouTube video URL (omit if using --local-video)")
@@ -1945,6 +2092,13 @@ def main():
     parser.add_argument("--max-height", type=int, default=1080,
                          help="Max video resolution to download (e.g. 1080, 1440). Higher = bigger download, "
                               "slower to decode/encode")
+    parser.add_argument("--engine", default="v2", choices=["v2", "legacy"],
+                         help="v2 (default): sentence-based moment picker + judge (moments.py) and the "
+                              "renderer in render.py. legacy: the old loudness/heatmap window picker")
+    parser.add_argument("--layout", default="full", choices=["full", "podcast", "letterbox"],
+                         help="v2 vertical layout. full: face-tracked 9:16 crop, text below the face "
+                              "(default). podcast: speaker panel with the headline in a band above it. "
+                              "letterbox: whole frame over a blurred background (auto for sources under 720p)")
     parser.add_argument("--keep-temp", action="store_true", help="Keep intermediate files")
     parser.add_argument("--output-dir", type=str, default=None,
                          help="Folder for this run's clips (default: output/<video-id>_<timestamp>/, a new "
@@ -1984,7 +2138,10 @@ def main():
     print(f"Source resolution: {src_w}x{src_h}")
     if src_h < LOW_RES_THRESHOLD:
         msg = f"Source video is only {src_h}p (under {LOW_RES_THRESHOLD}p)."
-        if args.vertical and args.vertical_mode != "blur":
+        if args.engine == "v2" and args.layout != "letterbox":
+            msg += f" Using the letterbox layout instead of '{args.layout}' (a crop would be a blurry upscale)."
+            args.layout = "letterbox"
+        elif args.vertical and args.vertical_mode != "blur":
             msg += (f" Switching --vertical-mode from '{args.vertical_mode}' to 'blur' - a 9:16 crop of it "
                     f"would be a ~{1920 / max(1, src_h):.0f}x upscale.")
             args.vertical_mode = "blur"
@@ -2011,6 +2168,11 @@ def main():
         else:
             (out_dir / f"{video_path.stem}_campaign.json").write_text(
                 json.dumps(campaign, indent=2), encoding="utf-8")
+
+    if args.engine == "v2":
+        comment_scores = comment_timestamp_scores(info, n_seconds) if args.comments else None  # type: ignore[arg-type]
+        _run_v2(args, video_path, info, words, out_dir, campaign, comment_scores)
+        return
 
     funniness = None
     if args.funniness:

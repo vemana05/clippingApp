@@ -56,8 +56,8 @@ jobs_lock = threading.Lock()
 active_job_id: str | None = None  # only one job runs at a time
 
 NUM_CLIPS = 5
-# The web UI's speed/accuracy tradeoff (the CLI defaults to "small"). CLIP_WHISPER_MODEL=tiny for quick tests.
-WHISPER_MODEL = os.environ.get("CLIP_WHISPER_MODEL", "base")
+# Whisper size for web-UI jobs. CLIP_WHISPER_MODEL=tiny for quick tests.
+WHISPER_MODEL = os.environ.get("CLIP_WHISPER_MODEL", "small")  # small: much better punctuation -> cleaner sentence cuts
 # Rough phase weights for the overall progress bar. Transcription dominates
 # real runtime, so it gets the biggest share.
 DOWNLOAD_RANGE = (0, 15)

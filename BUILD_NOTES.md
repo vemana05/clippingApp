@@ -244,3 +244,119 @@ jobs weren't recorded as processed (the scheduler could re-clip them).
   errors on startup, so the UI doesn't spin forever.
 - Not done (out of scope / suggested next): a launch-at-login service for
   the scheduler, deleting old clips from the UI, a real `pytest` suite.
+
+---
+
+## Clip quality v2 (2026-12-02/03)
+
+Goal: clips on par with the big podcast clip pages. Built from
+`reports/Viral short form clipping formula.md`, then **tested against real
+performance data** instead of opinion.
+
+### How it was graded
+* **Ground truth = the channel's own official Shorts and their view counts.**
+  For three Jay Shetty episodes (Kendall Jenner, Selena Gomez & Benny Blanco,
+  Kim Kardashian) the official Shorts were located inside the full episode
+  (`tools/gt_eval.py` aligns each Short's captions to the Whisper transcript):
+  18 located Shorts, 22K-327K views.
+* `tools/judge_lab.py` measures a judge two ways: AUC (does it score official
+  Shorts above random 30-60s stretches of the same episode?) and Spearman
+  (do its scores rise with real views?).
+* `tools/scan_lab.py` shows where the official Shorts rank among every window
+  of the episode. `tools/eval_run.py` renders + contact sheets for visual review
+  against reference Shorts downloaded into `eval/reference/` (gitignored, local
+  comparison only, never posted).
+
+### What the data changed
+| Judge | AUC official-vs-random | Spearman vs views |
+|---|---|---|
+| research rubric (hook/standalone/payoff/interest/focus) | - | **-0.49** (ranked backwards) |
+| v2 rubric, qwen3:14b | 0.70 | 0.15 |
+| v2 rubric, gemma3:12b (kept) | **0.81-0.90** | **+0.50** |
+
+The v2 rubric: curiosity 25%, personal revelation 20%, concrete specifics 20%,
+emotion 15%, stands alone 10%, payoff 10%. The channel's data is clear that a
+guest revealing something specific about their own life beats generic advice
+(e.g. "the photo on my bathroom mirror" 327K vs "don't let your happiness
+depend on other people" 84K, same episode).
+
+**Candidate generation:** an LLM "proposer" reading 6-9 minute chunks missed
+different moments every run (the 327K moment was found in one run, never
+proposed in the next). Replaced by an **exhaustive scan**: every ~45s window
+(20s stride) gets a scores-only judge call (~3s each; ~5-6 min per 45-min
+episode; cached per video). On Kendall the 327K Short's window ranked **#2 of
+100**; four of the top ten windows were official Shorts.
+
+**Recall (our top 5 vs official Shorts):** Kendall - picked the 327K and 55K
+moments; Kim - our #1 clip is the 206K "I packed shoes, not photos" moment
+(our title: "Packed shoes, not photos"); Selena - picked the 59K moment, missed
+the 179K one (ranked 20/114 - that episode scores flat because it's all
+relationship talk). Missed moments under 18s are by design (min clip length).
+
+### Pipeline now (`moments.py`, `render.py`, `--engine v2`, default)
+1. Sentences from Whisper punctuation (Whisper `small` is now the web default -
+   `base` punctuates too poorly for sentence cuts).
+2. Hard filters: intro montage (first 60s / intro chapter), sponsor reads
+   (keyword + 2 sentences either side), outro.
+3. Scan -> top non-overlapping windows (+ YouTube "most replayed" heatmap and
+   comment timestamps as a bonus).
+4. **Editor pass** (`refine_bounds`): LLM sees the window plus 8 sentences
+   before / 5 after and picks the first and last sentence. Then a deterministic
+   **`fix_start`**: an opening that's a lowercase fragment or points back
+   ("I did that", "and then she...") pulls in the previous sentence. This is what
+   put the Kendall clip's start on "me and my therapist were talking..." - the
+   same place the official Short starts.
+5. Full judge on the final range; judge may trim the end only.
+6. Teaser only when the opening line scores < 7 as a hook - one whole sentence,
+   never the payoff line.
+7. Title: "Name: phrase" (the format of the channel's best Shorts). Name only for
+   single-guest episodes and never for the host - a transcript can't say who is
+   talking (a Benny Blanco clip got "Selena Gomez: ..."), so multi-guest episodes
+   get phrase-only titles. Phrase must contain a concrete topic word found in
+   the transcript; hype words, swearing, hashtags, emoji, quotes rejected.
+8. Render: cut on sentence edges, pauses > 0.55s shortened to 0.22s, 20ms audio
+   fades at joins, loudness -14 LUFS. Full-screen face crop (what the top pages
+   use), crop smoothing restarts at camera cuts, **wide shots letterboxed**
+   (S3FD face size per shot - Haar mistook a framed photo for a face), captions
+   and the white title box placed **below the detected face**. Montserrat (OFL,
+   `fonts/`), 1-3 words, active word yellow.
+
+### Decisions
+* Gemma 12B stays the judge (better AUC than qwen3:14b, faster). qwen3 needs
+  `think: false` in Ollama or it returns nothing.
+* Fewer, better clips: a clip needs judge >= 6/10; a run may return < 5.
+* No background music baked in - add a trending sound in TikTok (drafts).
+* The podcast-band layout (`--layout podcast`) is kept as an option; the
+  default is `full` because that's what the best-performing pages use.
+* Legacy selection is still there: `--engine legacy`.
+
+### Limits (honest)
+* We can't measure real views of our own clips until they're posted; grading
+  is "does it pick what the pros picked / what performed, and does it look like
+  their Shorts". Close the loop once clips are live.
+* Speaker names can't be verified without diarization.
+* A run takes ~15-20 min for a 45-min episode (transcribe ~7, scan ~6,
+  edit/judge ~2, render ~5).
+
+### Round 2 fixes (from grading the final renders)
+* **Host-talking clips / wrong names.** The Kendall run picked Jay Shetty
+  telling his own story about losing his teacher and titled it "Kendall Jenner:
+  he died of stage four brain cancer". Tried three fixes:
+  1. text speaker check (names + 6 lines of context) as a ranking penalty -
+     wrong too often (called Kendall's therapist story and Selena/Benny's
+     stories "host"), and it cost us the 327K moment;
+  2. "is this the host's own story" framing - same problem;
+  3. visual: cluster close-up faces into two people, host = on screen during
+     questions - fails with 3 people (Selena + Benny + Jay) and when the camera
+     stays on the guest during questions.
+  Kept: the text check only gates the NAME in the title (a wrong "host" just
+  means a title without a name). Ranking isn't touched. Grief clip now gets
+  "One was my spiritual teacher" instead of a misattribution. Real fix later:
+  speaker diarization (pyannote) + matching the host's voice across episodes.
+* **Tried and dropped:** a judge flag for mid-thought openings. Gemma set it on
+  13 of 15 candidates, and pulling in the earlier sentence moved the Kendall
+  photo clip's start onto Jay's line, which cost us the 327K moment. Openings stay
+  with `refine_bounds` + `fix_start`.
+* **Reproducibility.** Editor and judge run at temperature 0 (the same clip
+  scored 8.57 in one run and 7.92 in the next at 0.2, which flipped the #1 pick).
+* Judge AUC re-checked after these changes: 0.79 (was 0.81, within noise).

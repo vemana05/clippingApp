@@ -55,7 +55,27 @@ vertical mode instead of a blurry upscaled crop.
   or "will this clip go viral"), the tool says so explicitly instead of
   presenting a guess as certainty.
 
-## Highlight-selection signals
+## Clip quality engine (v2, default)
+
+`--engine v2` (default) picks and renders clips with `moments.py` +
+`render.py`, built from `reports/Viral short form clipping formula.md` and
+tested against a channel's real official Shorts and their view counts (see
+BUILD_NOTES "Clip quality v2"):
+
+* every ~45s window of the episode is scored by a rubric validated on real
+  views (curiosity, personal revelation, concrete specifics, emotion,
+  stands alone, payoff); intro, sponsor reads and outro are excluded;
+* an editor pass picks whole-sentence start/end, and openings that point
+  back ("I did that", "and then she...") or answer an unseen question pull in
+  the setup;
+* title in the "Name: phrase" style of the best-performing Shorts (name only
+  when the guest is speaking), no hype words, grounded in the transcript;
+* full-screen face crop, wide shots letterboxed, captions + title box placed
+  below the face, dead air shortened, -14 LUFS.
+
+`--engine legacy` runs the older signals below. `--layout full|podcast|letterbox`.
+
+## Highlight-selection signals (legacy engine)
 
 Each candidate window is scored by a weighted blend of whichever of these
 are available for a given video:
@@ -174,7 +194,12 @@ and the header shows "TikTok not connected".
 ## Project structure
 
 ```
-clip.py                  Main pipeline (single file, run directly or via the web UI)
+clip.py                  Main pipeline (download, transcribe, run v2 or legacy engine, render)
+moments.py               v2 moment picker: window scan, editor, judge, opening repair, titles
+render.py                v2 renderer: dead-air trim, face-aware 9:16 layout, captions, title box
+fonts/                   Montserrat (OFL) for captions and titles
+tools/                   Dev evaluation: gt_eval.py (vs official Shorts), judge_lab.py, scan_lab.py, eval_run.py
+tests/test_quality_rules.py  Deterministic clip-quality rules (openings, titles, captions, dead air)
 sources.py / sources.json  Channel allowlist (only these channels can be clipped)
 watcher.py               Ranks source channels' recent uploads by views/hour; tracks processed videos
 tiktok.py                TikTok OAuth (desktop/PKCE) + inbox upload + status polling
@@ -231,6 +256,8 @@ Key flags:
 | Flag | Default | Purpose |
 |---|---|---|
 | `--local-video PATH` | — | Use a local file instead of a YouTube URL |
+| `--engine` | `v2` | `v2` (validated picker + face-aware renderer) or `legacy` |
+| `--layout` | `full` | v2 layout: `full` face crop, `podcast` band, `letterbox` |
 | `--min-duration` / `--max-duration` | `30` / `45` | Total clip length bounds (hook included) |
 | `--num-clips` | `5` | How many highlights to cut |
 | `--whisper-model` | `small` | `tiny`/`base`/`small`/`medium`/`large` |

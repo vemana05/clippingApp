@@ -7,5 +7,14 @@
     "added": "2026-11-30T00:00:00",
     "notes": "Where/when you got permission to clip this channel"
   },
-  "channels": []
+  "channels": [
+    {
+      "name": "Jay Shetty Podcast",
+      "url": "https://www.youtube.com/channel/UCbk_QsfaFZG6PdQeCvaYXJQ",
+      "channel_id": "UCbk_QsfaFZG6PdQeCvaYXJQ",
+      "handle": "@JayShettyPodcast.",
+      "added": "2026-12-02T17:22:52",
+      "notes": "I am friends with jay shetty"
+    }
+  ]
 }
