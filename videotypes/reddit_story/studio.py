@@ -1,4 +1,4 @@
-import threading, uuid, logging
+import threading, uuid, logging, re
 from flask import Flask, request, send_file, abort
 from . import generate, ROOT
 
@@ -49,12 +49,26 @@ def start():
         raise
     return {"id":key}
 
+def saved(key):
+    if not re.fullmatch("[0-9a-f]{32}",key): return False
+    path=output/key/"story.mp4"
+    return path.is_file() and not path.is_symlink() and path.resolve().parent.parent==output.resolve()
+
 @app.get("/status/<key>")
 def status(key):
-    return jobs.get(key) or abort(404)
+    if key in jobs: return jobs[key]
+    if saved(key): return {"video":request.script_root+"/video/"+key}
+    abort(404)
+
+@app.get("/recent")
+def recent():
+    files=sorted((p for p in output.glob("*/story.mp4") if saved(p.parent.name)),
+                 key=lambda p:p.stat().st_mtime,reverse=True)
+    return {"videos":[{"url":request.script_root+"/video/"+p.parent.name,
+                       "time":p.stat().st_mtime} for p in files[:12]],
+            "active":next((k for k,v in jobs.copy().items() if "stage" in v),None)}
 
 @app.get("/video/<key>")
 def video(key):
-    if not jobs.get(key,{}).get("video"): abort(404)
+    if not saved(key): abort(404)
     return send_file(output/key/"story.mp4")
-

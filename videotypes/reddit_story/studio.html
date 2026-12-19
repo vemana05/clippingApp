@@ -11,23 +11,75 @@
 <label for=video>Gameplay or background video <small>· optional</small></label>
 <input type=file id=video name=video accept="video/*" style="margin-bottom:5px"><small>Leave blank for automatic scenes in Mystery. Your video replaces the background and loops without sound.</small>
 <button id=make>Generate video</button><output id=msg aria-live=polite>Saved locally. Nothing posts to TikTok.</output></form>
-<aside><div id=screen><strong><i>STORY</i></strong><span>1080 × 1920 &nbsp; / &nbsp; 9:16</span></div><video id=player controls playsinline hidden></video><a id=save hidden download="reddit-story.mp4">Download MP4</a></aside></main>
+<aside><div id=screen><strong><i>STORY</i></strong><span>1080 × 1920 &nbsp; / &nbsp; 9:16</span></div><video id=player controls playsinline hidden></video><a id=save hidden download="reddit-story.mp4">Download MP4</a><details style="margin-top:18px" hidden id=historyPanel><summary>Saved videos</summary><div id=recent></div></details></aside></main>
 <script>
 const $=id=>document.getElementById(id);
 $('story').oninput=()=>{$('count').textContent=($('story').value.match(/\S+/g)||[]).length+' words'};
+const pause=ms=>new Promise(done=>setTimeout(done,ms));
+const jobKey='reddit-story-job';
+async function recent(){
+ try{
+  const r=await fetch('recent',{cache:'no-store'});
+  if(!r.ok)return;
+  const data=await r.json();
+  $('recent').replaceChildren();
+  for(const video of data.videos){
+   const link=document.createElement('a');
+   link.href=video.url;link.target='_blank';link.style.display='block';
+   link.textContent=new Date(video.time*1000).toLocaleString();
+   $('recent').append(link);
+  }
+  $('historyPanel').hidden=!data.videos.length;
+  return data.active;
+ }catch{return null}
+}
+async function watch(id){
+ $('make').disabled=true;
+ localStorage.setItem(jobKey,id);
+ let misses=0;
+ try{
+  while(true){
+   let s;
+   try{
+    const r=await fetch('status/'+id,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if(r.status===404){
+     localStorage.removeItem(jobKey);
+     $('msg').textContent='Render interrupted. Check Saved videos before trying again.';
+     await recent();return;
+    }
+    if(!r.ok)throw Error();
+    s=await r.json();misses=0;
+   }catch{
+    $('msg').textContent='Reconnecting to your render… No need to submit again.';
+    await pause(Math.min(8000,1200*(++misses)));continue;
+   }
+   if(s.error||s.video)localStorage.removeItem(jobKey);
+   if(s.error){$('msg').textContent=s.error;return}
+   if(s.video){
+    $('player').src=$('save').href=s.video;$('player').hidden=$('save').hidden=false;
+    $('screen').hidden=true;$('msg').textContent='Video ready. Preview it and download your MP4.';
+    await recent();return;
+   }
+   $('msg').textContent=s.stage+'…';await pause(1800);
+  }
+ }finally{$('make').disabled=false}
+}
 $('editor').onsubmit=async e=>{
  e.preventDefault();$('make').disabled=true;$('msg').textContent='Preparing your story…';
  try{
- const r=await fetch('generate',{method:'POST',headers:{'X-Story':'1'},body:new FormData(e.target)});
- if(r.status===413)throw Error('Choose a video smaller than 2 GB.');
- const j=await r.json(); if(j.error)throw Error(j.error);
- while(true){
- await new Promise(resolve=>setTimeout(resolve,1200));
- const s=await (await fetch('status/'+j.id)).json();
- if(s.error)throw Error(s.error);
- if(s.video){$('player').src=$('save').href=s.video;$('player').hidden=$('save').hidden=false;$('screen').hidden=true;$('msg').textContent='Video ready. Preview it and download your MP4.';break}
- $('msg').textContent=s.stage+'…';
- }
- }catch(err){$('msg').textContent=err.message}finally{$('make').disabled=false}
+  const r=await fetch('generate',{method:'POST',headers:{'X-Story':'1'},body:new FormData(e.target)});
+  if(r.status===413)throw Error('Choose a video smaller than 2 GB.');
+  const j=await r.json();if(j.error)throw Error(j.error);
+  await watch(j.id);
+ }catch(err){
+  const active=await recent();
+  if(active)await watch(active);
+  else $('msg').textContent=err instanceof TypeError?'Dashboard unavailable. Check Saved videos after reconnecting.':err.message;
+ }finally{$('make').disabled=false}
 };
+(async()=>{
+ $('make').disabled=true;
+ const id=await recent()||localStorage.getItem(jobKey);
+ if(id)await watch(id);else $('make').disabled=false;
+})();
 </script></html>

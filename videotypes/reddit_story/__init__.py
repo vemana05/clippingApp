@@ -120,5 +120,6 @@ def generate(settings,out_dir,log=print):
         log("Rendering vertical video")
         ffmpeg(*inputs,"-i","voice.wav","-map","0:v:0","-map","1:a:0","-t",str(duration),
                "-vf",motion+"fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,eq=brightness=-0.08,ass=words.ass:fontsdir=.",
-               "-af","loudnorm=I=-14:TP=-1.5:LRA=11","-ar","48000","-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",target,cwd=d)
+               "-af","loudnorm=I=-14:TP=-1.5:LRA=11","-ar","48000","-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",d/"finished.mp4",cwd=d)
+        (d/"finished.mp4").replace(target)
     return [dict(path=target,caption=text[:120],hashtags=["#storytime"],ai_generated=True,part=None,meta={"seconds":duration})]
