@@ -1,6 +1,6 @@
 import threading, uuid, logging, re
 from flask import Flask, request, send_file, abort
-from . import generate, ROOT
+from . import generate, ROOT, feeds, voices, short
 
 app=Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"]=2*1024**3
@@ -20,6 +20,10 @@ def start():
         return {"error":"Paste a story up to 12,000 characters without [[ speech commands."},400
     style=request.form.get("style","classic")
     voice=request.form["voice"]
+    source=request.form.get("source","")
+    if not re.fullmatch("[a-z0-9]{3,20}",source):source=""
+    level=request.form.get("level",0,type=int)
+    rewrite=request.form.get("rewrite")=="on"
     upload=request.files.get("video")
     if not lock.acquire(False): return {"error":"Another story is rendering. Please wait."},409
     request_prefix=request.script_root+"/video/"
@@ -34,8 +38,11 @@ def start():
         jobs[key]={"stage":"Starting"}
         def work():
             try:
-                generate(dict(story=text,style=style,voice=voice,background=bg),folder,lambda s: jobs.update({key:{"stage":s}}))
+                generate(dict(story=text,style=style,voice=voice,background=bg,source=source,level=level,rewrite=rewrite),folder,lambda s: jobs.update({key:{"stage":s}}))
+                feeds.mark_used(source)
                 jobs[key]={"video":request_prefix+key}
+            except ValueError as exc:
+                jobs[key]={"error":str(exc) if str(exc).startswith(("Local rewrite","Narration too long")) else "Check the story text or narrator and try again."}
             except Exception:
                 logging.exception("Render failed")
                 jobs[key]={"error":"Couldn’t render. Try a shorter English story or a different background file."}
@@ -72,3 +79,22 @@ def recent():
 def video(key):
     if not saved(key): abort(404)
     return send_file(output/key/"story.mp4")
+
+@app.get("/sample/<name>/<int:level>")
+def sample(name,level):
+    if name not in voices.ALL or level not in (0,2):abort(404)
+    return send_file(voices.DIR/f"{name}-{level}.mp3")
+
+@app.post("/find")
+def discover():
+    if request.headers.get("X-Story")!="1":abort(403)
+    try:return {"items":feeds.find(request.form.get("sub",""))}
+    except ValueError as exc:return {"error":str(exc)},400
+
+@app.post("/rewrite")
+def edit():
+    if request.headers.get("X-Story")!="1":abort(403)
+    story=request.form.get("story","").strip()
+    if not 1<=len(story)<=12000:return {"error":"Paste a story first."},400
+    try:return {"script":short.condense(story,force=True)}
+    except ValueError as exc:return {"error":str(exc)},503

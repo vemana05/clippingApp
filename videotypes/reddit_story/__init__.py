@@ -21,7 +21,7 @@ def model():
     torch.set_num_threads(4)
     return whisper.load_model("small",device="cpu")
 
-def narrate(text, voice, folder, mystery=False):
+def narrate(text, voice, folder, mystery=False, level=0):
     import whisper, numpy as np
     from whisper.timing import find_alignment, merge_punctuations
     from whisper.tokenizer import get_tokenizer
@@ -36,13 +36,8 @@ def narrate(text, voice, folder, mystery=False):
         out.setparams((1,2,16000,0,"NONE",""))
         for group in groups:
             line=" ".join(group)
-            (folder/"text").write_text(line)
-            if voice=="Ryan":
-                run(sys.executable,"-m","piper","-m",ROOT/".bin/voices/en_US-ryan-medium.onnx",
-                    "-i","text","-f","speech.wav","--length-scale","1.14",cwd=folder)
-            else:
-                run("say","-v",voice,"-r","185" if mystery else "176","-f","text","-o","speech.aiff",cwd=folder)
-            ffmpeg("-i","speech.wav" if voice=="Ryan" else "speech.aiff","-ac","1","-ar","16000","-f","s16le","audio.raw",cwd=folder)
+            from .voices import speak
+            speak(line,voice,folder,level)
             raw=(folder/"audio.raw").read_bytes()
             audio=np.frombuffer(raw,dtype="<i2").astype("float32")/32768
             offset=out.tell()/16000
@@ -93,13 +88,29 @@ def generate(settings,out_dir,log=print):
         raise ValueError("Enter 1–12,000 characters without speech commands.")
     mystery=settings.get("style")=="mystery"
     voice=settings.get("voice","Samantha")
-    if voice not in ("Samantha","Daniel","Ryan"): raise ValueError("Unknown voice")
+    from .voices import ALL
+    level=max(0,min(2,int(settings.get("level",0))))
+    if voice not in ALL: raise ValueError("Unknown voice")
     dest=Path(out_dir).resolve()
     dest.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
         d=Path(tmp)
-        log("Recording narration and timing captions")
-        cues,duration=narrate(text,voice,d,mystery)
+        from .short import condense, score, LIMIT
+        original=text
+        budget=103
+        for attempt in range(4):
+            rewrite=settings.get("rewrite",False) or attempt>0
+            if rewrite or len(original.split())>budget:
+                log("Condensing the story for a 45-second video")
+            text=condense(original,budget,rewrite)
+            if "[[" in text: raise ValueError("Invalid speech commands")
+            log("Recording narration and timing captions")
+            cues,duration=narrate(text,voice,d,mystery,level)
+            if duration<=LIMIT:break
+            budget=max(1,int(len(text.split())*41/duration))
+        else:
+            raise ValueError("Narration too long. Try a shorter script.")
+        if mystery:score(d/"voice.wav")
         if not cues: raise ValueError("Please include spoken words.")
         subtitles(cues,duration,d/"words.ass",mystery)
         shutil.copy(ROOT/"fonts/Montserrat-Black.ttf",d)
@@ -118,8 +129,14 @@ def generate(settings,out_dir,log=print):
             inputs=["-f","lavfi","-i","gradients=s=540x960:r=30:c0=0x120d32:c1=0x5045bc:c2=0x112345:c3=0x167c89:n=4:speed=0.035:type=spiral"]
         target=dest/"story.mp4"
         log("Rendering vertical video")
-        ffmpeg(*inputs,"-i","voice.wav","-map","0:v:0","-map","1:a:0","-t",str(duration),
+        ffmpeg(*inputs,"-i","voice.wav","-map","0:v:0","-map","1:a:0","-t",str(min(duration,LIMIT)),
                "-vf",motion+"fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,eq=brightness=-0.08,ass=words.ass:fontsdir=.",
                "-af","loudnorm=I=-14:TP=-1.5:LRA=11","-ar","48000","-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",d/"finished.mp4",cwd=d)
+        import json,datetime
+        meta=dict(video_type=TYPE_ID,source=settings.get("source") or "pasted",hook_text=re.split(r'(?<=[.!?])\s+',text)[0],
+                  hook_version="local-placeholder",duration_seconds=duration,created_at=datetime.datetime.now().astimezone().isoformat(),
+                  ai_generated=True,voice=voice,voice_effect=level,style=settings.get("style","classic"),
+                  rewritten=text!=original,script=text,timing=[dict(start=float(t),word=w) for t,w in cues])
+        (dest/"story.json").write_text(json.dumps(meta,indent=2))
         (d/"finished.mp4").replace(target)
     return [dict(path=target,caption=text[:120],hashtags=["#storytime"],ai_generated=True,part=None,meta={"seconds":duration})]
