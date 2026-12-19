@@ -27,21 +27,29 @@ def narrate(text, voice, folder, mystery=False, level=0):
     from whisper.tokenizer import get_tokenizer
     tok=get_tokenizer(True,language="en",task="transcribe")
     groups=[]
-    for w in text.split():
-        if not groups or len(groups[-1])>=44 or (len(groups[-1])>=24 and groups[-1][-1].endswith((".","?","!"))):
-            groups.append([])
-        groups[-1].append(w)
+    for sentence in re.split(r'(?<=[.!?])\s+',text):
+        words=sentence.split()
+        while words:
+            n=min(len(words),44)
+            if len(words)>44:
+                n=next((i for i in range(44,16,-1) if words[i-1].endswith((",",":",";","—"))),40)
+            if not groups or len(groups[-1])+n>44:
+                groups.append([])
+            groups[-1].extend(words[:n])
+            words=words[n:]
     cues=[]
     with wave.open(str(folder/"voice.wav"),"wb") as out:
-        out.setparams((1,2,16000,0,"NONE",""))
+        out.setparams((1,2,24000,0,"NONE",""))
         for group in groups:
             line=" ".join(group)
             from .voices import speak
             speak(line,voice,folder,level)
             raw=(folder/"audio.raw").read_bytes()
             audio=np.frombuffer(raw,dtype="<i2").astype("float32")/32768
-            offset=out.tell()/16000
-            out.writeframes(raw)
+            if out.tell():
+                out.writeframes(bytes(2*4800))
+            offset=out.tell()/24000
+            out.writeframes((folder/"master.raw").read_bytes())
             mel=whisper.log_mel_spectrogram(whisper.pad_or_trim(audio))
             words=find_alignment(model(),tok,tok.encode(" "+line,allowed_special=set(),disallowed_special=()),mel,min(3000,len(audio)//160))
             merge_punctuations(words, "“([{", ".,!?;:…’”)]}")
@@ -87,7 +95,7 @@ def generate(settings,out_dir,log=print):
     if not text or len(text)>12000 or "[[" in text:
         raise ValueError("Enter 1–12,000 characters without speech commands.")
     mystery=settings.get("style")=="mystery"
-    voice=settings.get("voice","Samantha")
+    voice=settings.get("voice","Michael")
     from .voices import ALL
     level=max(0,min(2,int(settings.get("level",0))))
     if voice not in ALL: raise ValueError("Unknown voice")

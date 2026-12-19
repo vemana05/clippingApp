@@ -67,12 +67,23 @@ def status(key):
     if saved(key): return {"video":request.script_root+"/video/"+key}
     abort(404)
 
+from functools import lru_cache
+@lru_cache(maxsize=100)
+def seconds(path,modified):
+    import cv2,math
+    capture=cv2.VideoCapture(str(path))
+    try:
+        fps=capture.get(cv2.CAP_PROP_FPS)
+        return math.ceil(capture.get(cv2.CAP_PROP_FRAME_COUNT)/fps) if fps else None
+    finally:
+        capture.release()
+
 @app.get("/recent")
 def recent():
     files=sorted((p for p in output.glob("*/story.mp4") if saved(p.parent.name)),
                  key=lambda p:p.stat().st_mtime,reverse=True)
     return {"videos":[{"url":request.script_root+"/video/"+p.parent.name,
-                       "time":p.stat().st_mtime} for p in files[:12]],
+                       "time":p.stat().st_mtime,"seconds":seconds(p,p.stat().st_mtime_ns)} for p in files[:12]],
             "active":next((k for k,v in jobs.copy().items() if "stage" in v),None)}
 
 @app.get("/video/<key>")

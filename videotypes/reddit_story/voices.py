@@ -3,7 +3,7 @@ import wave, tempfile, sys
 from . import ROOT, ffmpeg, run
 
 DIR=ROOT/'.bin'/'voices'
-NAMES=dict(George='bm_george',Lewis='bm_lewis',Fable='bm_fable',DanielUK='bm_daniel',Onyx='am_onyx',Fenrir='am_fenrir',Blend='blend')
+NAMES=dict(Michael='am_michael',George='bm_george',Lewis='bm_lewis',Fable='bm_fable',DanielUK='bm_daniel',Onyx='am_onyx',Fenrir='am_fenrir',Blend='blend')
 ALL=[*NAMES,'Ryan','Samantha','Daniel']
 SAMPLE="Every night at three, someone knocked on my bedroom door. Last night, I finally opened it. The knocking came from inside the room."
 
@@ -20,7 +20,7 @@ def speak(line,name,d,level):
         voice=NAMES[name]
         if voice=='blend':
             voice=k.get_voice_style('bm_george')*.7+k.get_voice_style('am_onyx')*.3
-        samples,rate=k.create(line,voice=voice,lang='en-gb' if name in ('George','Lewis','Fable','DanielUK','Blend') else 'en-us',speed=1.03,sentence_pause=.17+.1*level)
+        samples,rate=k.create(line,voice=voice,lang='en-gb' if name in ('George','Lewis','Fable','DanielUK','Blend') else 'en-us',speed=1.0 if name=='Michael' else 1.03,sentence_pause=.30 if name=='Michael' else .17+.1*level)
         with wave.open(str(d/src),'wb') as out:
             out.setparams((1,2,rate,0,'NONE',''))
             out.writeframes((samples.clip(-1,1)*32767).astype('<i2').tobytes())
@@ -33,7 +33,8 @@ def speak(line,name,d,level):
     filters='aresample=16000'
     if level:
         filters+=f',asetrate={round(16000*(1-level*.045))},aresample=16000,aecho=0.9:0.95:65:{.09*level}'
-    ffmpeg('-i',src,'-af',filters,'-ac','1','-ar','16000','-f','s16le','audio.raw',cwd=d)
+    ffmpeg('-i',src,'-af',filters if level else 'anull','-ac','1','-ar','24000','-f','s16le','master.raw',cwd=d)
+    ffmpeg('-f','s16le','-ar','24000','-ac','1','-i','master.raw','-af','anull','-ac','1','-ar','16000','-f','s16le','audio.raw',cwd=d)
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as folder:
