@@ -16,7 +16,7 @@ details{margin:14px 0;border:1px solid #323541;border-radius:14px;padding:14px}s
 <label style="display:block"><input type=checkbox name=rewrite id=rewrite>Rewrite short scripts too</label>
 <label for=style>Video style</label><select id=style name=style><option value=mystery>Mystery · illustrated scenes, white word captions</option><option value=classic>Classic · gameplay or gradient, yellow highlights</option></select>
 <label for=voice>Narrator</label><select id=voice name=voice></select>
-<label for=level>Voice effect</label><select id=level name=level><option value=0 selected>Natural</option><option value=1>Subtle suspense</option><option value=2>Deep horror</option></select>
+<label for=level>Voice effect</label><select id=level name=level><option value=0>Natural</option><option value=1>Subtle suspense</option><option value=2 selected>Deep horror</option></select>
 <details id=voices><summary>Compare voices · 11 narrators</summary><small>Play the same lines in each voice. Select a name to use it. Samples use Natural or Deep horror.</small><div id=players></div></details>
 <label for=video>Gameplay or background video <small>· optional</small></label>
 <input type=file id=video name=video accept="video/*" style="margin-bottom:5px"><small>Leave blank for automatic scenes in Mystery. Your video replaces the background and loops without sound.</small>
@@ -25,7 +25,7 @@ details{margin:14px 0;border:1px solid #323541;border-radius:14px;padding:14px}s
 <script>
 const $=id=>document.getElementById(id);
 $('story').oninput=()=>{$('count').textContent=($('story').value.match(/\S+/g)||[]).length+' words'};
-const names=['Michael','Blend','George','Onyx','Lewis','Fable','DanielUK','Fenrir','Ryan','Samantha','Daniel'];
+const names=['Onyx','Michael','Blend','George','Lewis','Fable','DanielUK','Fenrir','Ryan','Samantha','Daniel'];
 function samples(){
  $('players').replaceChildren();
  for(const name of names){
