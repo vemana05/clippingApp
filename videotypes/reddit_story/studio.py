@@ -18,6 +18,7 @@ def start():
     text=request.form["story"].strip()
     if not text or len(text)>12000 or "[[" in text:
         return {"error":"Paste a story up to 12,000 characters without [[ speech commands."},400
+    style=request.form.get("style","classic")
     voice=request.form["voice"]
     upload=request.files.get("video")
     if not lock.acquire(False): return {"error":"Another story is rendering. Please wait."},409
@@ -33,7 +34,7 @@ def start():
         jobs[key]={"stage":"Starting"}
         def work():
             try:
-                generate(dict(story=text,voice=voice,background=bg),folder,lambda s: jobs.update({key:{"stage":s}}))
+                generate(dict(story=text,style=style,voice=voice,background=bg),folder,lambda s: jobs.update({key:{"stage":s}}))
                 jobs[key]={"video":request_prefix+key}
             except Exception:
                 logging.exception("Render failed")
