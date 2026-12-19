@@ -27,3 +27,11 @@ class StoryTests(unittest.TestCase):
         self.assertEqual(client.post('/find').status_code,403)
         self.assertEqual(client.get('/sample/no/0').status_code,404)
         self.assertEqual(client.post('/rewrite',headers={'X-Story':'1'}).status_code,400)
+
+    def test_overrun_cannot_publish(self):
+        from . import generate
+        with tempfile.TemporaryDirectory() as d, patch(__package__+'.narrate',return_value=([(.1,'test')],45.1)),patch.object(short,'condense',return_value='test') as edit:
+            with self.assertRaisesRegex(ValueError,'Narration too long'):
+                generate({'story':'a story'},d,lambda _:None)
+            self.assertEqual(edit.call_count,4)
+            self.assertFalse((Path(d)/'story.mp4').exists())
