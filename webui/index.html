@@ -150,6 +150,7 @@
     <button data-tab="review">Review<span class="count" id="reviewCount" hidden></span></button>
     <button data-tab="sources">Sources</button>
     <button data-tab="automation">Automation</button>
+    <button data-tab="rankings">Rankings</button>
   </nav>
 
   <div id="flash"></div>
@@ -275,6 +276,8 @@
       <div class="empty" id="candEmpty">No candidates yet. Add source channels, then click "Check sources now".</div>
     </div>
   </section>
+
+  <section id="tab-rankings" hidden></section>
 </div>
 
 <script>
@@ -309,7 +312,7 @@ function fmtNum(n) { return n == null ? '-' : Number(n).toLocaleString(undefined
 function fmtAge(h) { if (h == null) return '-'; return h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`; }
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['generate', 'review', 'sources', 'automation'];
+const tabs = ['generate', 'review', 'sources', 'automation', 'rankings'];
 function showTab(name) {
   if (!tabs.includes(name)) name = 'generate';
   tabs.forEach(t => { $(`tab-${t}`).hidden = t !== name; });
@@ -319,6 +322,7 @@ function showTab(name) {
   if (name === 'sources') loadSources();
   if (name === 'automation') { loadScheduler(); loadCandidates(); }
   if (name === 'generate') loadJobs();
+  if (name === 'rankings' && window.loadRankings) loadRankings();
 }
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
@@ -657,5 +661,6 @@ setInterval(() => { if (!$('tab-automation').hidden) loadScheduler(); }, 5000);
   showTab(location.hash.slice(1) || 'generate');
 })();
 </script>
+<script src="/rankings/tab.js"></script>
 </body>
 </html>

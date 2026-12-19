@@ -46,6 +46,8 @@ import tiktok  # noqa: E402
 import watcher  # noqa: E402
 
 app = Flask(__name__)
+from rankings.web import bp as rankings_bp  # noqa: E402 - Rankings tab (rankings/)
+app.register_blueprint(rankings_bp)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024  # 4GB - covers a campaign PDF or an uploaded video file
 
 _VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
