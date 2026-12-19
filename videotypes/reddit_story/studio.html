@@ -1,8 +1,7 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Reddit Stories · Clipping App</title>
 <style>
-*{box-sizing:border-box}body{background:#101116;color:#f7f6fc;font:16px system-ui;margin:4vh auto;padding:0 5%;max-width:1120px;color-scheme:dark}header,section{display:flex;align-items:center;justify-content:space-between}header{border-bottom:1px solid #30313c;padding-bottom:22px}header b:before{content:'◩';color:#ff4667;margin-right:10px}a{color:#ff8197;text-decoration:none}main{display:grid;grid-template-columns:1.6fr 1fr;gap:5%;margin-top:32px}h1{font-size:36px;letter-spacing:-1.4px;margin:0}small,p,output{color:#afb1c1;line-height:1.55}textarea,select,input,button,#save{display:block;border-radius:12px;padding:14px;width:100%;font:inherit;background:#1c1e28;border:1px solid #353844;margin:9px 0 18px}textarea{height:235px;resize:vertical;line-height:1.55}label{font-weight:600;font-size:15px}button,#save{cursor:pointer;background:#ff4264;color:white;font-weight:700;border:none;text-align:center}button:disabled{opacity:.65}aside{text-align:center;max-width:340px;width:100%;margin:auto}#screen,video{aspect-ratio:9/16;border-radius:22px;width:100%}#screen{display:grid;place-content:center;background:radial-gradient(ellipse at 0 70%,#156372,transparent 70%),linear-gradient(150deg,#18122e,#5141ad,#11172a);box-shadow:0 12px 36px #0004}#screen strong{font-size:28px;letter-spacing:-1px;text-shadow:0 2px 8px #0009}em{color:#ffdf56;font-style:normal}#screen span{font-size:12px;letter-spacing:2px;margin-top:12px} [hidden]{display:none!important}@media(max-width:720px){main{display:block}aside{margin-top:24px}}
+*{box-sizing:border-box}body{background:#101116;color:#f7f6fc;font:16px system-ui;margin:0 auto;padding:0 1%;max-width:1120px;color-scheme:dark}header,section{display:flex;align-items:center;justify-content:space-between}header{border-bottom:1px solid #30313c;padding-bottom:22px}header b:before{content:'◩';color:#ff4667;margin-right:10px}a{color:#ff8197;text-decoration:none}main{display:grid;grid-template-columns:1.6fr 1fr;gap:5%;margin-top:10px}h1{font-size:36px;letter-spacing:-1.4px;margin:0}small,p,output{color:#afb1c1;line-height:1.55}textarea,select,input,button,#save{display:block;border-radius:12px;padding:14px;width:100%;font:inherit;background:#1c1e28;border:1px solid #353844;margin:9px 0 18px}textarea{height:235px;resize:vertical;line-height:1.55}label{font-weight:600;font-size:15px}button,#save{cursor:pointer;background:#ff4264;color:white;font-weight:700;border:none;text-align:center}button:disabled{opacity:.65}aside{text-align:center;max-width:340px;width:100%;margin:auto}#screen,video{aspect-ratio:9/16;border-radius:22px;width:100%}#screen{display:grid;place-content:center;background:radial-gradient(ellipse at 0 70%,#156372,transparent 70%),linear-gradient(150deg,#18122e,#5141ad,#11172a);box-shadow:0 12px 36px #0004}#screen strong{font-size:28px;letter-spacing:-1px;text-shadow:0 2px 8px #0009}em{color:#ffdf56;font-style:normal}#screen span{font-size:12px;letter-spacing:2px;margin-top:12px} [hidden]{display:none!important}@media(max-width:720px){main{display:block}aside{margin-top:24px}}
 </style>
-<header><b>Clipping App</b><a href="http://127.0.0.1:5050/">Dashboard ↗</a></header>
 <main><form id=editor>
 <h1>Reddit Stories</h1><p>Paste a story you have permission to use. The narrator reads your text as written, so remove usernames and private details first.</p>
 <section><label for=story>Story text</label><small id=count>0 words</small></section>
@@ -18,12 +17,12 @@ $('story').oninput=()=>{$('count').textContent=($('story').value.match(/\S+/g)||
 $('editor').onsubmit=async e=>{
  e.preventDefault();$('make').disabled=true;$('msg').textContent='Preparing your story…';
  try{
- const r=await fetch('/generate',{method:'POST',headers:{'X-Story':'1'},body:new FormData(e.target)});
+ const r=await fetch('generate',{method:'POST',headers:{'X-Story':'1'},body:new FormData(e.target)});
  if(r.status===413)throw Error('Choose a video smaller than 2 GB.');
  const j=await r.json(); if(j.error)throw Error(j.error);
  while(true){
  await new Promise(resolve=>setTimeout(resolve,1200));
- const s=await (await fetch('/status/'+j.id)).json();
+ const s=await (await fetch('status/'+j.id)).json();
  if(s.error)throw Error(s.error);
  if(s.video){$('player').src=$('save').href=s.video;$('player').hidden=$('save').hidden=false;$('screen').hidden=true;$('msg').textContent='Video ready. Preview it and download your MP4.';break}
  $('msg').textContent=s.stage+'…';
