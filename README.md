@@ -187,7 +187,28 @@ official Content Posting API in upload mode (`video.upload` scope; never
 direct post). The Review card shows the progress: *Uploading → Processing
 → In TikTok inbox*. Then you open TikTok and finish the post there. TikTok
 doesn't let apps set the caption in this mode, so use the **Copy caption**
-button. Connecting takes a one-time setup on developers.tiktok.com: see
+button.
+
+**Sending from any video type** (`publisher.py`, shared by all sections):
+
+```python
+import publisher
+rec = publisher.send_to_drafts(path, caption="...", hashtags=["#story"], ai_generated=True,
+                               video_type="reddit_story", source="https://...")
+rec["state"], rec["message"], rec["post_text"]   # in_inbox / failed / blocked ..., plain English, paste text
+publisher.quota()                                  # draft slots left (5 unposted per 24h)
+```
+
+It never raises; it checks the 5-drafts-a-day limit before uploading, refreshes
+the login, retries TikTok hiccups, explains TikTok's error codes in plain
+English, and logs every attempt to `state/tiktok_sends.jsonl` (shown under
+**Send log** on the Review tab). TikTok's draft mode can't carry a caption,
+hashtags or the AI-generated label, so `post_text` is what you paste in TikTok,
+and `ai_generated=True` shows an "AI label needed" reminder. CLI:
+`./venv/bin/python publisher.py VIDEO --caption "..." --hashtags "a b" [--ai]`,
+or with no arguments to print the quota and recent sends.
+
+Connecting takes a one-time setup on developers.tiktok.com: see
 **[SETUP_TIKTOK.md](SETUP_TIKTOK.md)**. Without it, everything else works
 and the header shows "TikTok not connected".
 

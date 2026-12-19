@@ -95,7 +95,7 @@
   .pill.on .dot { background: var(--accent2); }
   .status-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #232733; color: var(--muted); }
   .status-tag.approved, .status-tag.in_inbox, .status-tag.posted, .status-tag.done { background: rgba(46,230,168,0.15); color: var(--accent2); }
-  .status-tag.rejected, .status-tag.failed, .status-tag.error { background: rgba(255,107,107,0.15); color: var(--err); }
+  .status-tag.rejected, .status-tag.failed, .status-tag.blocked, .status-tag.error { background: rgba(255,107,107,0.15); color: var(--err); }
   .status-tag.uploading, .status-tag.processing, .status-tag.running { background: rgba(120,170,255,0.15); color: #9cc0ff; }
   .status-tag.not_connected { background: var(--warn-bg); color: var(--warn); }
   [hidden] { display: none !important; }
@@ -211,7 +211,10 @@
           <button class="secondary" id="tiktokDisconnectBtn" hidden>Disconnect</button>
         </div>
       </div>
-      <div class="meta" style="margin-top:10px;">Approve sends the clip to your TikTok <b>inbox/drafts</b>, not straight to your profile. TikTok doesn't let apps attach a caption in this mode, so use <b>Copy caption</b>, then open the TikTok notification and paste it there.</div>
+      <div class="meta" style="margin-top:10px;">Approve sends the clip to your TikTok <b>inbox/drafts</b>, not straight to your profile. TikTok doesn't let apps attach a caption, hashtags or the AI-generated label in this mode, so use <b>Copy caption</b>, then open the TikTok notification and paste it there. If a clip says <b>AI label needed</b>, turn on <i>AI-generated content</i> under "More options" before posting. TikTok allows about 5 unposted drafts per 24 hours.</div>
+      <details style="margin-top:10px;" id="sendLogBox"><summary class="meta" style="cursor:pointer;">Send log (everything sent to TikTok)</summary>
+        <table style="margin-top:8px;"><thead><tr><th>Sent</th><th>Video</th><th>Type</th><th>Result</th></tr></thead><tbody id="sendLogBody"></tbody></table>
+      </details>
     </div>
     <div class="filters" id="reviewFilters">
       <button data-status="pending" class="active">Pending</button>
@@ -327,7 +330,7 @@ async function loadTikTok() {
     $('tiktokPill').classList.toggle('on', !!s.connected);
     $('tiktokPillText').textContent = s.connected ? (s.display_name ? `TikTok: ${s.display_name}` : 'TikTok connected') : 'TikTok not connected';
     $('tiktokPill').title = s.message || '';
-    $('tiktokDetail').textContent = s.message + (s.redirect_uri && !s.connected ? ` (redirect URI: ${s.redirect_uri})` : '');
+    $('tiktokDetail').textContent = s.message + (s.redirect_uri && !s.connected ? ` (redirect URI: ${s.redirect_uri})` : '') + (s.quota ? ` · ${s.quota.message}` : '');
     $('tiktokConnectLink').hidden = !s.configured || s.connected;
     $('tiktokDisconnectBtn').hidden = !s.connected;
     return s;
@@ -466,9 +469,28 @@ async function refreshReviewCount() {
     const n = d.items.length; $('reviewCount').hidden = !n; $('reviewCount').textContent = n;
   } catch (e) {}
 }
-const UPLOAD_LABEL = { none: '', not_connected: 'TikTok not connected', uploading: 'Uploading', processing: 'Processing', in_inbox: 'In TikTok inbox', posted: 'Posted', failed: 'Upload failed' };
+const UPLOAD_LABEL = { none: '', not_connected: 'TikTok not connected', uploading: 'Uploading', processing: 'Processing', in_inbox: 'In TikTok drafts', posted: 'Posted', failed: 'Upload failed', blocked: 'Not sent' };
+async function loadSendLog() {
+  if (!$('sendLogBox').open) return;
+  let d; try { d = await api('/api/tiktok/sends'); } catch (e) { return; }
+  const tb = $('sendLogBody'); tb.innerHTML = '';
+  d.sends.slice(0, 30).forEach(r => tb.appendChild(el('tr', {}, [
+    el('td', { class: 'meta', text: fmtTime(r.started) }),
+    el('td', { text: (r.video || '').split('/').pop() }),
+    el('td', { class: 'meta', text: r.video_type || '' }),
+    el('td', {}, [el('span', { class: `status-tag ${r.state}`, text: UPLOAD_LABEL[r.state] || r.state || '?' }), el('div', { class: 'meta', text: r.message || '' })]),
+  ])));
+  if (!d.sends.length) tb.appendChild(el('tr', {}, [el('td', { colspan: '4', class: 'meta', text: 'Nothing sent yet.' })]));
+}
+$('sendLogBox').addEventListener('toggle', loadSendLog);
+function pasteText(item, captionText) {
+  const tags = (item.hashtags || []).map(t => '#' + String(t).replace(/^#/, '').replace(/[^\w]/g, '')).filter(t => t.length > 1);
+  const inCap = new Set((captionText.match(/#\w+/g) || []).map(t => t.toLowerCase()));
+  const extra = tags.filter(t => !inCap.has(t.toLowerCase())).slice(0, Math.max(0, 5 - inCap.size));
+  return [captionText.trim(), ...extra].filter(Boolean).join(' ');
+}
 async function loadReview() {
-  loadTikTok();
+  loadTikTok(); loadSendLog();
   let d;
   try { d = await api('/api/review' + (reviewFilter ? `?status=${reviewFilter}` : '')); } catch (e) { return; }
   const list = $('reviewList');
@@ -499,12 +521,13 @@ function reviewCard(item) {
   const head = el('div', { class: 'clip-card-footer' }, [
     el('span', { class: `status-tag ${item.status}`, text: item.status }),
     up.state && up.state !== 'none' ? el('span', { class: `status-tag ${up.state}`, text: UPLOAD_LABEL[up.state] || up.state, title: up.message || '' }) : null,
+    item.ai_generated ? el('span', { class: 'status-tag failed', text: 'AI label needed', title: 'Turn on "AI-generated content" in TikTok before posting' }) : null,
     item.ranking != null ? el('span', { class: 'hook-badge', text: `${item.ranking}%`, title: 'Hook strength relative to the other clips from the same video' }) : null,
   ]);
   const meta = el('div', { class: 'meta', text: `${item.source_label || ''} · ${fmtTime(item.created)}` });
   const actions = el('div', { class: 'actions' });
   const copyBtn = el('button', { class: 'secondary', text: 'Copy caption', onclick: async () => {
-    try { await navigator.clipboard.writeText(caption.value); copyBtn.textContent = 'Copied'; } catch (e) { caption.select(); copyBtn.textContent = 'Press ⌘C'; }
+    try { await navigator.clipboard.writeText(pasteText(item, caption.value)); copyBtn.textContent = 'Copied'; } catch (e) { caption.select(); copyBtn.textContent = 'Press ⌘C'; }
     setTimeout(() => copyBtn.textContent = 'Copy caption', 1800);
   } });
   const act = (path) => async (ev) => {
@@ -519,8 +542,8 @@ function reviewCard(item) {
   if (item.status === 'pending') {
     actions.appendChild(el('button', { class: 'good', text: 'Approve', onclick: act('approve') }));
     actions.appendChild(el('button', { class: 'bad', text: 'Reject', onclick: act('reject') }));
-  } else if (item.status === 'approved' && ['none', 'not_connected', 'failed'].includes(up.state || 'none')) {
-    actions.appendChild(el('button', { class: 'good', text: up.state === 'failed' ? 'Retry upload' : 'Upload to TikTok', onclick: act('upload') }));
+  } else if (item.status === 'approved' && ['none', 'not_connected', 'failed', 'blocked'].includes(up.state || 'none')) {
+    actions.appendChild(el('button', { class: 'good', text: ['failed', 'blocked'].includes(up.state) ? 'Retry upload' : 'Upload to TikTok', onclick: act('upload') }));
   } else if (item.status === 'rejected') {
     actions.appendChild(el('button', { class: 'secondary', text: 'Approve instead', onclick: act('approve') }));
   }
@@ -542,7 +565,7 @@ function reviewCard(item) {
 
   return el('div', { class: 'clip-card' }, [
     video, head, meta, caption, el('div', { class: 'chat-row' }, [chatInput, chatBtn]), saveMsg,
-    up.message && up.state !== 'none' ? el('div', { class: up.state === 'failed' ? 'error' : 'meta', text: up.message }) : null,
+    up.message && up.state !== 'none' ? el('div', { class: ['failed', 'blocked'].includes(up.state) ? 'error' : 'meta', text: up.message }) : null,
     actions,
   ]);
 }
