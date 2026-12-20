@@ -16,3 +16,4 @@ scipy>=1.11.0
 pypdf>=4.0.0
 # gdown: only used once to fetch the Light-ASD weights during setup
 gdown>=5.0.0
+librosa>=0.10

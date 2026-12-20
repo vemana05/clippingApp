@@ -1934,7 +1934,8 @@ def _process_highlight(idx: int, total: int, video_path: Path, highlight: tuple,
 
 
 def _process_moment(idx: int, total: int, video_path: Path, moment: dict, words: list, args, stem: str,
-                    n_workers: int, campaign: dict | None, video_title: str, out_dir: Path, credit: str | None):
+                    n_workers: int, campaign: dict | None, video_title: str, out_dir: Path, credit: str | None,
+                    info: dict | None = None):
     """v2: renders one selected moment (render.render_clip) in its own process."""
     import cv2 as _cv2
     import torch as _torch
@@ -1947,16 +1948,67 @@ def _process_moment(idx: int, total: int, video_path: Path, moment: dict, words:
     suffix = f"_{idx}" if total > 1 else ""
     final_path = out_dir / f"{stem}_final{suffix}.mp4"
     print(f"\n--- Clip {idx}/{total}: {moment['start']:.1f}s -> {moment['end']:.1f}s ---")
-    info = render.render_clip(video_path, moment, words, final_path, layout=args.layout, credit=credit,
-                              keep_temp=args.keep_temp, captions=args.subtitles)
-    print(f"Clip {idx}/{total}: {info['duration']:.1f}s, teaser={'yes' if info['teaser'] else 'no'}, "
+    info_ = render.render_clip(video_path, moment, words, final_path, layout=args.layout, credit=credit,
+                               keep_temp=args.keep_temp, captions=args.subtitles)
+    print(f"Clip {idx}/{total}: {info_['duration']:.1f}s, teaser={'yes' if info_['teaser'] else 'no'}, "
           f"title={moment.get('title')!r}")
     caption = ""
     if args.captions:
         caption = generate_caption(moment["words"], campaign, video_title)
         final_path.with_suffix(".txt").write_text(caption, encoding="utf-8")
+    _write_clip_meta(final_path, moment, info or {}, args, caption, info_.get("duration"))
     print(f"=== Clip {idx}/{total} rendered ===")
     return idx, final_path, caption
+
+
+def _source_url(info: dict) -> str | None:
+    if info.get("webpage_url"):
+        return info["webpage_url"]
+    vid = info.get("id")
+    return f"https://www.youtube.com/watch?v={vid}" if vid and len(str(vid)) == 11 else None
+
+
+def _write_clip_meta(final_path: Path, moment: dict, info: dict, args, caption: str, duration):
+    """<clip>.meta.json for the tracker (format: hooks/metadata.py)."""
+    try:
+        import hooks
+        hooks.write_metadata(
+            final_path, video_type=getattr(args, "video_type", "streamer_clip"), source_url=_source_url(info),
+            source_title=info.get("title"), source_channel=info.get("channel") or info.get("uploader"),
+            start=round(moment["start"], 2), end=round(moment["end"], 2), peak=moment.get("peak"),
+            duration=duration, hook_text=moment.get("title"), hook_version=moment.get("hook_version", "A"),
+            hook_variant=moment.get("hook_variant", "default"),
+            group_id=f"{info.get('id') or final_path.stem}-{int(moment['start'])}",
+            caption=caption, hashtags=re.findall(r"#\w+", caption or ""), ai_generated=False,
+            picked_by={"method": moment.get("picked_by") or f"engine {moment.get('engine')}",
+                       "score": moment.get("score"), "scores": moment.get("scores") or moment.get("judge"),
+                       "reason": moment.get("summary") or (moment.get("judge") or {}).get("summary")},
+            extra={"kind": moment.get("kind"), "first_sentence": moment.get("first_sentence"),
+                   "engine": moment.get("engine")})
+    except Exception as e:  # metadata must never cost the clip
+        print(f"(couldn't write clip metadata: {e})")
+
+
+def _select_v3(args, video_path: Path, info: dict, words: list, required_keywords) -> tuple:
+    """hooks.find_moments -> the clip dicts render.render_clip expects."""
+    import hooks
+    found = hooks.find_moments(words, video_path, info, num=args.num_clips,
+                               video_type=args.video_type.replace("_", " "))
+    if required_keywords:
+        pat = re.compile("|".join(re.escape(k) for k in required_keywords if k.strip()), re.I)
+        keep = [m for m in found if pat.search(m["text"])]
+        if keep or not found:
+            found = keep
+        else:
+            print("No picked moment mentions the campaign keyword - keeping the picks without it")
+    selected = []
+    for m in found:
+        selected.append({**m, "words": words[m["w0"]:m["w1"] + 1], "teaser": None,
+                         "title": m.get("hook_text") if args.hook_text else None,
+                         "score": round(m["score"] * 10, 2), "engine": "v3"})
+        print(f"Clip {len(selected)}: {m['start']:.1f}-{m['end']:.1f}s peak {m['peak']:.1f}s "
+              f"score {m['score']:.2f} | opens: \"{m['first_sentence'][:70]}\" | hook: {m.get('hook_text')!r}")
+    return selected, {"engine": "v3", "candidates": found}
 
 
 def _run_v2(args, video_path: Path, info: dict, words: list, out_dir: Path, campaign: dict | None,
@@ -1967,9 +2019,14 @@ def _run_v2(args, video_path: Path, info: dict, words: list, out_dir: Path, camp
     credit = info.get("channel") or info.get("uploader")
     required_keywords = campaign.get("required_keywords") if campaign else None
     print(f"== 4/5 Finding top {args.num_clips} highlight(s) ==")
-    selected, report = moments.select_clips(words, info, args.num_clips, comment_scores=comment_scores,
-                                            required_keywords=required_keywords, want_teaser=args.hook,
-                                            want_title=args.hook_text, cache_dir=str(video_path.parent))
+    if args.engine == "v3":
+        selected, report = _select_v3(args, video_path, info, words, required_keywords)
+    else:
+        selected, report = moments.select_clips(words, info, args.num_clips, comment_scores=comment_scores,
+                                                required_keywords=required_keywords, want_teaser=args.hook,
+                                                want_title=args.hook_text, cache_dir=str(video_path.parent))
+    for m in selected:
+        m.setdefault("engine", args.engine)
     stem = video_path.stem
     try:
         (out_dir / f"{stem}_selection.json").write_text(
@@ -2004,7 +2061,7 @@ def _run_v2(args, video_path: Path, info: dict, words: list, out_dir: Path, camp
 
     with ProcessPoolExecutor(max_workers=n_workers) as executor:
         futs = {executor.submit(_process_moment, i, len(selected), video_path, m, words, args, stem, n_workers,
-                                campaign, video_title, out_dir, credit): i
+                                campaign, video_title, out_dir, credit, info): i
                 for i, m in enumerate(selected, 1)}
         for fut in as_completed(futs):
             i = futs[fut]
@@ -2092,9 +2149,13 @@ def main():
     parser.add_argument("--max-height", type=int, default=1080,
                          help="Max video resolution to download (e.g. 1080, 1440). Higher = bigger download, "
                               "slower to decode/encode")
-    parser.add_argument("--engine", default="v2", choices=["v2", "legacy"],
-                         help="v2 (default): sentence-based moment picker + judge (moments.py) and the "
-                              "renderer in render.py. legacy: the old loudness/heatmap window picker")
+    parser.add_argument("--engine", default="v3", choices=["v3", "v2", "legacy"],
+                         help="v3 (default): multi-signal picker in hooks/ (audio excitement + YouTube Most "
+                              "Replayed + transcript cues, then an LLM judge that picks word numbers) and the "
+                              "renderer in render.py. v2: the podcast-tuned transcript scan (moments.py). "
+                              "legacy: the old loudness/heatmap window picker")
+    parser.add_argument("--video-type", default="streamer_clip",
+                        help="Label saved in each clip's .meta.json (default streamer_clip)")
     parser.add_argument("--layout", default="full", choices=["full", "podcast", "letterbox"],
                          help="v2 vertical layout. full: face-tracked 9:16 crop, text below the face "
                               "(default). podcast: speaker panel with the headline in a band above it. "
@@ -2138,7 +2199,7 @@ def main():
     print(f"Source resolution: {src_w}x{src_h}")
     if src_h < LOW_RES_THRESHOLD:
         msg = f"Source video is only {src_h}p (under {LOW_RES_THRESHOLD}p)."
-        if args.engine == "v2" and args.layout != "letterbox":
+        if args.engine in ("v2", "v3") and args.layout != "letterbox":
             msg += f" Using the letterbox layout instead of '{args.layout}' (a crop would be a blurry upscale)."
             args.layout = "letterbox"
         elif args.vertical and args.vertical_mode != "blur":
@@ -2169,7 +2230,7 @@ def main():
             (out_dir / f"{video_path.stem}_campaign.json").write_text(
                 json.dumps(campaign, indent=2), encoding="utf-8")
 
-    if args.engine == "v2":
+    if args.engine in ("v2", "v3"):
         comment_scores = comment_timestamp_scores(info, n_seconds) if args.comments else None  # type: ignore[arg-type]
         _run_v2(args, video_path, info, words, out_dir, campaign, comment_scores)
         return
