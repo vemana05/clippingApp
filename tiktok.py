@@ -66,7 +66,13 @@ _token_lock = threading.Lock()
 
 
 class TikTokError(Exception):
-    pass
+    """`code` is TikTok's machine-readable error code when there is one
+    (e.g. "spam_risk_too_many_pending_share"), so callers can explain it."""
+
+    def __init__(self, message: str, code: str | None = None, http_status: int | None = None):
+        super().__init__(message)
+        self.code = code
+        self.http_status = http_status
 
 
 # ---------------------------------------------------------------- config
@@ -153,13 +159,32 @@ def _json_call(method: str, url: str, headers: dict, payload, form: bool = False
     err = data.get("error")
     if isinstance(err, dict) and err.get("code") not in (None, "ok"):
         raise TikTokError(f"{err.get('code')}: {err.get('message', '')} (HTTP {code}, log id "
-                          f"{err.get('log_id') or err.get('logid') or '-'})")
+                          f"{err.get('log_id') or err.get('logid') or '-'})", code=err.get("code"), http_status=code)
     # OAuth endpoint: {"error": "invalid_grant", "error_description": ...}
     if isinstance(err, str) and err:
-        raise TikTokError(f"{err}: {data.get('error_description', '')} (HTTP {code})")
+        raise TikTokError(f"{err}: {data.get('error_description', '')} (HTTP {code})", code=err, http_status=code)
     if code >= 400:
-        raise TikTokError(f"TikTok returned HTTP {code}: {str(data)[:300]}")
+        raise TikTokError(f"TikTok returned HTTP {code}: {str(data)[:300]}", http_status=code)
     return data
+
+
+def _authed_call(method: str, url: str, payload) -> dict:
+    """A Content Posting API call with the user's token. If TikTok says the
+    token is invalid (e.g. revoked early or clock skew), refresh once and
+    retry; on rate limits or TikTok server errors, wait and retry twice."""
+    for attempt in range(3):
+        try:
+            return _json_call(method, url, {"Authorization": f"Bearer {access_token()}"}, payload)
+        except TikTokError as e:
+            if e.code == "access_token_invalid" and attempt == 0:
+                with _token_lock:
+                    refresh()
+                continue
+            if (e.code in ("rate_limit_exceeded", "internal_error") or (e.http_status or 0) >= 500) and attempt < 2:
+                time.sleep(15 * (attempt + 1))
+                continue
+            raise
+    raise TikTokError("TikTok call failed after retries")
 
 
 # ----------------------------------------------------------------- oauth
@@ -293,8 +318,7 @@ def upload_to_inbox(video_path: Path, on_progress=None) -> str:
     video_path = Path(video_path)
     size = video_path.stat().st_size
     chunk_size, total, ranges = plan_chunks(size)
-    token = access_token()
-    data = _json_call("POST", INBOX_INIT_URL, {"Authorization": f"Bearer {token}"}, {
+    data = _authed_call("POST", INBOX_INIT_URL, {
         "source_info": {"source": "FILE_UPLOAD", "video_size": size,
                         "chunk_size": chunk_size, "total_chunk_count": total},
     })
@@ -328,8 +352,7 @@ def upload_to_inbox(video_path: Path, on_progress=None) -> str:
 def fetch_status(publish_id: str) -> dict:
     """Returns TikTok's status dict: {"status": PROCESSING_UPLOAD |
     SEND_TO_USER_INBOX | PUBLISH_COMPLETE | FAILED, "fail_reason": ...}."""
-    data = _json_call("POST", STATUS_URL, {"Authorization": f"Bearer {access_token()}"},
-                      {"publish_id": publish_id})
+    data = _authed_call("POST", STATUS_URL, {"publish_id": publish_id})
     return data.get("data") or {}
 
 
