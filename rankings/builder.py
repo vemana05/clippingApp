@@ -121,8 +121,57 @@ def _blur_crop(src: Path, a: float, dur: float, w: int, h: int) -> tuple | None:
     e = filler_edges(np.abs(np.diff(f, axis=2)).mean(axis=(0, 1)))
     if not e:
         return None
-    cw = int(w * (e[1] - e[0])) // 2 * 2
-    return cw, h // 2 * 2, int(w * e[0]) // 2 * 2, 0
+    inset = 0.012                         # a hair inside the edge, so no strip of the side panel shows
+    f0, f1 = e[0] + inset, e[1] - inset
+    cw = int(w * (f1 - f0)) // 2 * 2
+    return cw, h // 2 * 2, int(w * f0) // 2 * 2, 0
+
+
+WIDE_ASPECT = 4 / 3     # a wide clip is zoomed to this shape so it isn't a thin strip on a tall phone
+
+
+def action_center(motion_cols, keep: float) -> float:
+    """Where (0-1 across the frame) to center a crop that keeps `keep` of
+    the width: the window holding the most movement, so the person doing
+    the thing stays in the picture. Middle when nothing moves."""
+    import numpy as np
+    m = np.asarray(motion_cols, dtype=float)
+    n = len(m)
+    k = max(1, int(round(n * keep)))
+    if n == 0 or k >= n or m.sum() <= 0:
+        return 0.5
+    sums = np.convolve(m, np.ones(k), mode="valid")          # movement inside each possible window
+    best = sums.max()
+    # among near-best windows prefer the one closest to the middle (steadier, less surprising)
+    good = np.flatnonzero(sums >= best * 0.97)
+    mid = (n - k) / 2
+    x = int(good[np.argmin(np.abs(good - mid))])
+    return (x + k / 2) / n
+
+
+def _wide_crop(src: Path, a: float, dur: float, w: int, h: int, base: tuple | None) -> tuple | None:
+    """For a wide picture (after any bar / filler crop), a 4:3 window that
+    follows the action. Returns (cw, ch, x, y) or `base` unchanged."""
+    import numpy as np
+    cw0, ch0, x0, y0 = base if base else (w, h, 0, 0)
+    if cw0 / ch0 <= WIDE_ASPECT * 1.08:
+        return base
+    S = 160
+    sh = max(2, int(S * ch0 / cw0) // 2 * 2)
+    try:
+        p = subprocess.run([core.FFMPEG_BIN, "-loglevel", "error", "-ss", f"{a:.2f}", "-t", f"{max(1.0, dur):.2f}",
+                            "-i", str(src), "-vf", f"crop={cw0}:{ch0}:{x0}:{y0},fps=4,scale={S}:{sh},format=gray",
+                            "-frames:v", "120", "-f", "rawvideo", "-"], capture_output=True, timeout=120)
+        raw = np.frombuffer(p.stdout, dtype=np.uint8)
+        k = len(raw) // (S * sh)
+        f = raw[:k * S * sh].reshape(k, sh, S).astype(np.float32)
+        cols = np.abs(np.diff(f, axis=0)).mean(axis=(0, 1)) if k >= 2 else np.zeros(S)
+    except Exception:
+        cols = np.zeros(S)
+    cw = int(ch0 * WIDE_ASPECT) // 2 * 2
+    c = action_center(cols, cw / cw0)
+    x = int(min(max(0, c * cw0 - cw / 2), cw0 - cw)) // 2 * 2
+    return cw, ch0 // 2 * 2, x0 + x, y0
 
 
 def _fit_box(w: int, h: int) -> tuple:
@@ -147,7 +196,7 @@ def render_segment(src: Path, a: float, b: float, overlay_png: Path, out: Path, 
                    tease_until: float = 0.0, mute: bool = False) -> Path:
     info = _probe(src)
     dur = max(0.3, b - a)
-    crop = _bars_crop(src, a, dur, info["w"], info["h"])
+    crop = _wide_crop(src, a, dur, info["w"], info["h"], _bars_crop(src, a, dur, info["w"], info["h"]))
     pre = f"crop={crop[0]}:{crop[1]}:{crop[2]}:{crop[3]}," if crop else ""
     fw, fh, x, y = _fit_box(*(crop[:2] if crop else (info["w"], info["h"])))
     inputs = ["-ss", f"{a:.3f}", "-t", f"{dur:.3f}", "-i", str(src),

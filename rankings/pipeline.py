@@ -155,9 +155,59 @@ def play_entries(plan: dict) -> list:
     return out
 
 
+MAX_TOTAL_S = 60.0                     # a Top 5 TikTok that runs past a minute loses people
+RANK_CAP_S = {1: 16.0, 2: 13.0}        # #1 gets the most time; the rest get OTHER_CAP_S
+OTHER_CAP_S = 11.0
+MIN_CAP_S = 7.0
+AFTER_PAYOFF_S = 4.5                   # keep this much of the reaction after the loudest second
+LEAD_S = 3.0                           # keep this much before the moment starts going wrong
+
+
+def trim_window(a: float, b: float, peak: float, cap: float, moment: float | None = None) -> tuple:
+    """The best `cap` seconds of [a, b]. With `moment` (when the AI saw it
+    start going wrong): from a few seconds before it onward. Otherwise
+    around the loudest second plus the reaction after it. What's cut is
+    setup at the start and a long tail of nothing at the end."""
+    if b - a <= cap:
+        return a, b
+    if moment is not None:
+        start = max(a, min(moment, b) - LEAD_S)
+    else:
+        start = max(a, min(max(peak, a), b) + AFTER_PAYOFF_S - cap)
+    end = min(b, start + cap)
+    start = max(a, end - cap)
+    return round(start, 2), round(end, 2)
+
+
+def fit_length(entries: list, max_total: float = MAX_TOTAL_S, log=print) -> list:
+    """Trims entries so the whole video stays around max_total. Only clips
+    timed from the picture (fails, stunts) are trimmed; talking clips keep
+    their sentences whole."""
+    caps = {id(e): RANK_CAP_S.get(e["rank"], OTHER_CAP_S) for e in entries}
+    fixed = sum(e["end"] - e["start"] for e in entries if not e.get("action"))
+    act = [e for e in entries if e.get("action")]
+    want = sum(min(e["end"] - e["start"], caps[id(e)]) for e in act)
+    room = max_total - fixed
+    if act and want > room > 0:
+        scale = room / want
+        for e in act:
+            caps[id(e)] = max(MIN_CAP_S, caps[id(e)] * scale)
+    out = []
+    for orig in entries:
+        e = dict(orig)
+        if e.get("action"):
+            a, b = trim_window(float(e["start"]), float(e["end"]), float(e.get("peak", e["end"] - 2)), caps[id(orig)],
+                               e.get("moment"))
+            if b - a < e["end"] - e["start"] - 0.2:
+                log(f"  #{e['rank']}: trimmed {e['end'] - e['start']:.1f}s to {b - a:.1f}s (kept the moment + reaction)")
+                e["start"], e["end"] = a, b
+        out.append(e)
+    return out
+
+
 def render(plan: dict, versions: str = "ABC", log=print, progress=None) -> list:
     job_dir = Path(plan["job_dir"])
-    entries = play_entries(plan)
+    entries = fit_length(play_entries(plan), float(plan.get("max_total") or MAX_TOTAL_S), log)
     spec = {"title": plan["title"], "n": len(entries), "entries": entries, "captions": plan.get("captions"),
             "tease": plan.get("tease"), "topic": plan.get("topic"), "caption": plan.get("caption"),
             "hashtags": plan.get("hashtags")}

@@ -104,13 +104,35 @@ shots = [(0.0, 7.0), (7.05, 12.0), (12.05, 19.95), (20.0, 29.95), (30.0, 40.0)]
 clips = picker.compilation_clips(shots, colors, [])
 ok(clips[0] == (0.0, 19.95), f"same colors across cuts = one whole clip (the whole water slide): {clips[0]}")
 ok(len(clips) == 3, f"a real change of picture starts a new clip: {clips}")
-talk = [{"start": 28.0, "end": 32.0, "text": "and then he"}]
+talk = [{"word": "then", "start": 29.7, "end": 30.3}]
 ok(picker.compilation_clips(shots, colors, talk)[-1] == (20.0, 40.0), "someone talking across a cut keeps it one clip")
+stretched = [{"word": "I", "start": 26.0, "end": 30.4}]
+ok(picker.compilation_clips(shots, colors, stretched)[-1] == (30.0, 40.0),
+   "a word the speech-to-text stretched over seconds doesn't join two clips")
 ok(picker.compilation_clips([(0, 20), (20.05, 40)], [blue] * (40 * FPS), [], max_len=30) == [(0, 20), (20.05, 40)],
    "a clip never grows past 30s")
 a = {"source_index": 0, "start": 10, "end": 20, "action": True, "text": "", "label": "x"}
 b = {"source_index": 0, "start": 20.1, "end": 30, "action": True, "text": "", "label": "y"}
 ok(not ranker.near_duplicate(a, b), "two clips back to back in a compilation are different moments")
+
+print("Video length")
+from rankings import builder, pipeline  # noqa: E402
+ok(pipeline.trim_window(100, 123, 0, 11, moment=110) == (107.0, 118.0),
+   "a long clip keeps from 3s before it goes wrong onward")
+ok(pipeline.trim_window(100, 123, 0, 11, moment=122) == (112.0, 123.0), "a moment near the end keeps the end")
+ok(pipeline.trim_window(100, 108, 0, 11, moment=104) == (100, 108), "a short clip is never trimmed")
+ok(pipeline.trim_window(100, 123, 115, 11) == (108.5, 119.5), "without the AI: around the loudest second + reaction")
+ents = [{"rank": 5 - i, "start": 0, "end": 25, "peak": 10, "action": True} for i in range(5)]
+fit = pipeline.fit_length(ents, 60, log=lambda *a: None)
+total = sum(e["end"] - e["start"] for e in fit)
+ok(total <= 60.5, f"five 25s clips fit in about a minute: {total:.1f}s")
+ok(fit[-1]["end"] - fit[-1]["start"] >= fit[0]["end"] - fit[0]["start"], "#1 gets at least as long as #5")
+talk = [{"rank": 1, "start": 0, "end": 40, "peak": 10, "action": False}]
+ok(pipeline.fit_length(talk, 30, log=lambda *a: None)[0]["end"] == 40, "talking clips keep their sentences whole")
+cols = [0.0] * 100
+cols[85:95] = [5.0] * 10
+ok(builder.action_center(cols, 0.75) > 0.55, "a wide clip's zoom follows where things move")
+ok(builder.action_center([0.0] * 100, 0.75) == 0.5, "nothing moving: zoom in the middle")
 
 print("Blurred side filler")
 from rankings import builder  # noqa: E402

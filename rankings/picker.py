@@ -498,16 +498,21 @@ _CLIP_SCHEMA = {
         "standalone": {"type": "integer"},
         "fits_title": {"type": "integer"},
         "label": {"type": "string"},
+        "goes_wrong_frame": {"type": "integer"},
     },
-    "required": ["what_happens", "payoff_visible", "funny", "wild", "standalone", "fits_title", "label"],
+    "required": ["what_happens", "payoff_visible", "funny", "wild", "standalone", "fits_title", "label",
+                 "goes_wrong_frame"],
 }
 
 
-def compilation_clips(shots: list, colors: list, sents: list, max_len: float = CLIP_MAX_S,
+MAX_WORD_S = 1.2            # speech-to-text sometimes stretches one word over seconds: not real talk
+
+
+def compilation_clips(shots: list, colors: list, words: list, max_len: float = CLIP_MAX_S,
                       same_color: float = SAME_CLIP_COLOR) -> list:
     """Joins the pieces between cuts back into whole clips: across a cut that
     keeps the colors (the water slide stays blue through a shaky camera
-    move) or that someone keeps talking across. A clip only ends where the
+    move) or that a word is being spoken across. A clip only ends where the
     picture really changes to something else."""
     if not shots:
         return []
@@ -515,7 +520,8 @@ def compilation_clips(shots: list, colors: list, sents: list, max_len: float = C
     for a, b in shots[1:]:
         pa, pb = clips[-1]
         if a - pb < 1.0 and b - pa <= max_len:
-            talk_across = any(s["start"] < pb - 0.2 and s["end"] > a + 0.2 for s in sents)
+            talk_across = any(w["end"] - w["start"] <= MAX_WORD_S and w["start"] < pb - 0.1 and w["end"] > a + 0.1
+                              for w in words)
             if talk_across or color_similarity(colors, pb - 0.1, a + 0.2) >= same_color:
                 clips[-1][1] = b
                 continue
@@ -535,6 +541,10 @@ def _grid_b64(video: Path, a: float, b: float, n: int = 8) -> str | None:
         return None
     h = min(i.shape[0] for i in ims)
     ims = [cv2.resize(i, (max(1, int(i.shape[1] * h / i.shape[0])), h)) for i in ims]
+    for k, im in enumerate(ims):          # numbered, so the AI can say WHICH frame the moment is in
+        sz = max(1.0, h / 180)
+        cv2.putText(im, str(k + 1), (int(8 * sz), int(34 * sz)), cv2.FONT_HERSHEY_SIMPLEX, sz, (0, 0, 0), int(6 * sz))
+        cv2.putText(im, str(k + 1), (int(8 * sz), int(34 * sz)), cv2.FONT_HERSHEY_SIMPLEX, sz, (0, 255, 255), int(2 * sz))
     half = n // 2
     w = min(sum(i.shape[1] for i in ims[:half]), sum(i.shape[1] for i in ims[half:]))
     rows = [cv2.resize(np.hstack(r), (w, h)) for r in (ims[:half], ims[half:])]
@@ -549,8 +559,8 @@ def _judge_clip(video: Path, a: float, b: float, topic: str, text: str, model: s
     if not img:
         return None
     prompt = (
-        f"This image is 8 frames from ONE short video clip ({b - a:.0f}s), in reading order (top row left to "
-        f"right, then bottom row). It's a candidate for a TikTok countdown titled \"{topic}\".\n"
+        f"This image is 8 numbered frames from ONE short video clip ({b - a:.0f}s), in order 1-8 (top row left "
+        f"to right, then bottom row). It's a candidate for a TikTok countdown titled \"{topic}\".\n"
         f"What's said in the clip: {text or '(nothing)'}\n\n"
         "what_happens: one plain sentence.\n"
         "payoff_visible: is the funny / crazy moment itself shown (not just a setup)?\n"
@@ -560,7 +570,9 @@ def _judge_clip(video: Path, a: float, b: float, topic: str, text: str, model: s
         "- standalone: instantly clear with no context?\n"
         "- fits_title: does it fit the title?\n"
         "label: a 2-4 word name for THIS clip, like \"NOW PULL\", \"Is he dead?\", \"Slide said no\" - "
-        "specific, never generic like \"Epic Fail\". No swear words. May end with ONE emoji (😭 💀 😂 🔥 😳 🥀)."
+        "specific, never generic like \"Epic Fail\". No swear words. May end with ONE emoji (😭 💀 😂 🔥 😳 🥀).\n"
+        "goes_wrong_frame: the number (1-8) of the FIRST frame where the funny / crazy thing starts happening "
+        "(the slip, the fall, the hit) - not the aftermath."
     )
     return _vision_json(prompt, [img], _CLIP_SCHEMA, model)
 
@@ -569,7 +581,7 @@ def _compilation_candidates(video: Path, topic: str, title: str, shots: list, pr
                             sents: list, words: list, judge_cap: int, model: str | None, log) -> list:
     """Every whole clip of a compilation is a candidate; the AI rates the
     most promising ones (up to judge_cap) on how funny / wild they are."""
-    clips = [c for c in compilation_clips(shots, prof.get("colors") or [], sents)
+    clips = [c for c in compilation_clips(shots, prof.get("colors") or [], words)
              if ACTION_MIN_SHOT_S <= c[1] - c[0] <= CLIP_MAX_S]
     motion = np.asarray(prof.get("motion") or [0.0])
     mref = float(np.percentile(motion, 90)) or 1.0
@@ -595,7 +607,11 @@ def _compilation_candidates(video: Path, topic: str, title: str, shots: list, pr
         ent = max(int(j.get("funny", 0)), int(j.get("wild", 0)))
         if not j.get("payoff_visible") or ent < ACTION_MIN_INTENSITY:
             continue
-        out.append((a, b, p, {"intensity": ent, "topic_fit": j.get("fits_title", 5),
+        info = {}
+        gw = j.get("goes_wrong_frame")
+        if isinstance(gw, (int, float)) and 1 <= gw <= 8:     # when it starts going wrong: trims keep from just before
+            info["moment"] = round(a + (b - a) * (gw - 0.5) / 8, 2)
+        out.append((a, b, p, {**info, "intensity": ent, "topic_fit": j.get("fits_title", 5),
                               "standalone": j.get("standalone", 5), "label": j.get("label", ""),
                               "summary": j.get("what_happens", "")}))
     log(f"  {len(out)} clips worth considering")
@@ -691,7 +707,7 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
         text = _text_in(words, a, b)
         c = {"source_index": source_index, "start": a, "end": b, "peak": p, "text": text, "action": bool(action),
              "label": "", "summary": "",
-             "signals": {"spike": round(float(spike[min(p, n - 1)]) if n else 0.0, 3),
+             "signals": {"spike": round(float(spike[min(int(p), n - 1)]) if n else 0.0, 3),
                          "audience": round(moments.span_audience(curve, a, b), 3) if curve is not None else None}}
         j = looks.get((a, b))
         if j is None and model:
@@ -705,6 +721,8 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
                 sig[key] = int(max(0, min(10, j.get(key, 0))))
             sig["llm"] = round((0.5 * sig["intensity"] + 0.3 * sig["topic_fit"] + 0.2 * sig["standalone"]) / 10, 3)
             c["label"] = _clean_label(j.get("label", ""))
+            if j.get("moment") is not None:
+                c["moment"] = j["moment"]
             c["summary"] = (j.get("summary") or "").strip()[:200]
         c["fp"] = fingerprint(video, a, b)
         if action:
