@@ -51,6 +51,23 @@ def _probe(path: Path) -> dict:
     return {"w": w, "h": h, "audio": "Audio:" in p.stderr}
 
 
+def _bars_crop(src: Path, a: float, dur: float, w: int, h: int) -> tuple | None:
+    """Finds black bars baked into the source (e.g. a vertical phone clip
+    saved inside a wide frame) so the real picture can fill the space.
+    Returns (cw, ch, x, y) or None."""
+    p = subprocess.run([core.FFMPEG_BIN, "-hide_banner", "-ss", f"{a:.2f}", "-t", f"{min(dur, 4):.2f}", "-i", str(src),
+                        "-vf", "cropdetect=24:2:0", "-f", "null", "-"], capture_output=True, text=True)
+    found = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", p.stderr)
+    if not found:
+        return None
+    cw, ch, x, y = map(int, found[-1])
+    if cw < w * 0.2 or ch < h * 0.2:          # nearly black shot - don't trust it
+        return None
+    if cw <= w * 0.92 or ch <= h * 0.92:
+        return cw // 2 * 2, ch // 2 * 2, x, y
+    return None
+
+
 def _fit_box(w: int, h: int) -> tuple:
     """Scale the whole frame into the clip box: full width for landscape,
     as big as fits for vertical. Returns (fw, fh, x, y)."""
@@ -73,10 +90,12 @@ def render_segment(src: Path, a: float, b: float, overlay_png: Path, out: Path, 
                    tease_until: float = 0.0, mute: bool = False) -> Path:
     info = _probe(src)
     dur = max(0.3, b - a)
-    fw, fh, x, y = _fit_box(info["w"], info["h"])
+    crop = _bars_crop(src, a, dur, info["w"], info["h"])
+    pre = f"crop={crop[0]}:{crop[1]}:{crop[2]}:{crop[3]}," if crop else ""
+    fw, fh, x, y = _fit_box(*(crop[:2] if crop else (info["w"], info["h"])))
     inputs = ["-ss", f"{a:.3f}", "-t", f"{dur:.3f}", "-i", str(src),
               "-loop", "1", "-t", f"{dur:.3f}", "-i", str(overlay_png)]
-    vf = (f"[0:v]fps={FPS},setsar=1,split=2[s1][s2];"
+    vf = (f"[0:v]{pre}fps={FPS},setsar=1,split=2[s1][s2];"
           f"[s1]scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,crop={W // 4}:{H // 4},boxblur=8:2,"
           f"eq=brightness=-0.12:saturation=1.05,scale={W}:{H}[bg];"   # blur small, then enlarge: same look, far cheaper
           f"[s2]scale={fw}:{fh}:flags=lanczos[fg];"
@@ -92,7 +111,8 @@ def render_segment(src: Path, a: float, b: float, overlay_png: Path, out: Path, 
         inputs += ["-f", "concat", "-safe", "0", "-i", str(lst)]
         vf += f";[{idx}:v]format=rgba[cp];[{last}][cp]overlay=0:0:shortest=1[v3]"
         last, idx = "v3", idx + 1
-    vf += f";[{last}]format=yuv420p[vout]"
+    vf += (f";[{last}]setsar=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,"
+           f"setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv[vout]")   # same shape in every part, or players stutter at joins
     if info["audio"] and not mute:
         af = (f"[0:a]aresample=44100,aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11,"
               f"afade=t=in:d=0.03,afade=t=out:st={max(0, dur - 0.05):.3f}:d=0.05[aout]")
