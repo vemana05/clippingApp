@@ -109,6 +109,8 @@ ok(finder.usual_views(OLDER_A + NEW_A, 3, NOW) == 100_000, "usual views = median
 
 # ------------------------------------------------------------------- check
 print("Check + picking")
+ok(settings.DEFAULTS["lookback_days"] == 5, "default look-back window is 5 days")
+settings.save({"lookback_days": 3})  # the fake videos below are dated for a 3-day window
 r = runner.run_check("manual")
 by_id = {f["video_id"]: f for f in r["found"]}
 ok(r["ok"] and not r["errors"], "check succeeds")

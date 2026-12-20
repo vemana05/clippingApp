@@ -8,7 +8,7 @@ from . import storage
 DEFAULTS = {
     "daily_check_on": True,   # run a check automatically every day while the app is open
     "daily_time": "09:00",    # local time, 24-hour clock
-    "lookback_days": 3,       # only consider videos posted in the last N days
+    "lookback_days": 5,       # only consider videos posted in the last N days
     "min_minutes": 8,         # skip videos shorter than this (too little to clip from)
     "max_hours": 3.0,         # skip very long videos (multi-hour streams are slow to process)
     "videos_per_day": 2,      # source videos picked per day; each gives up to 5 clips

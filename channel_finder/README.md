@@ -11,7 +11,7 @@ It lives at the top of the **Automation** tab.
 For every channel that's switched on, it lists the newest ~30 uploads (no
 downloading) and drops anything that is:
 
-- older than the look-back window (default **3 days**)
+- older than the look-back window (default **5 days**)
 - already clipped or picked before
 - a YouTube Short, under **8 minutes**, or over **3 hours**
 - a live stream that hasn't finished
@@ -29,8 +29,8 @@ TikTok allows about 5 drafts a day per account). That limit counts every check
 on the same day, so pressing "Check now" again won't pick more.
 
 **Note:** YouTube only shows the Most Replayed graph once a video is about 3–4
-days old, so with a 3-day window it's usually not there yet. A 5-day window
-lets it count more often, at the cost of picking slightly older videos.
+days old, so the window defaults to 5 days to let it count. A shorter window
+picks fresher videos but usually without that signal.
 
 ## When it runs
 
