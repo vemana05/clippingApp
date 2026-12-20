@@ -35,3 +35,6 @@ eval/
 # Example videos are other creators' work - keep them local, commit only links.txt
 examples/**/*.mp4
 examples/**/*.info.json
+
+# Channel finder per-computer data (channel list, settings, queue, log)
+channel_finder/data/
