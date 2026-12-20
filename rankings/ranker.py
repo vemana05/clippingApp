@@ -53,12 +53,22 @@ def near_duplicate(a: dict, b: dict) -> bool:
     return same_picture(a.get("fp"), b.get("fp"))
 
 
+MIN_INTENSITY = 4   # the AI scored it as nothing much happening: better a Top 4 than filler
+
+
 def choose(cands: list, n: int = 5) -> list:
-    """Best n non-duplicate candidates, strongest first."""
+    """Best n non-duplicate candidates, strongest first. Skips ones the AI
+    judged as nothing happening, even if that leaves fewer than n."""
     picked = []
+    n_sources = len({c["source_index"] for c in cands})
+    per_source = 2 if n_sources >= 3 else n          # variety: one compilation can't fill the whole list
     for c in sorted(cands, key=lambda c: -c.get("score", 0)):
         if len(picked) >= n:
             break
+        if c.get("signals", {}).get("intensity", 10) < MIN_INTENSITY:
+            continue
+        if sum(p["source_index"] == c["source_index"] for p in picked) >= per_source:
+            continue
         if any(near_duplicate(c, p) for p in picked):
             continue
         picked.append(c)

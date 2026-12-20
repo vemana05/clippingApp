@@ -91,6 +91,10 @@ def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log
     model = moments._pick_model(picker.JUDGE_MODELS)
     if not model:
         log("Local AI (Ollama) isn't available - ranking on loudness / Most Replayed only")
+    # judge the whole job one way: if most sources are action (little talking), look at all of them
+    fracs = [picker.speech_fraction(json.loads(Path(s["words_file"]).read_text()), float(s.get("duration") or 0))
+             for s in srcs]
+    action = sum(f < picker.ACTION_SPEECH_FRAC for f in fracs) * 2 > len(fracs)
     cands = []
     for i, s in enumerate(srcs):
         if progress:
@@ -101,7 +105,7 @@ def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log
         # with few sources, look deeper in each so there are enough to choose from
         per = max(6, min(12, (n * 4) // max(1, len(srcs)) + 2))
         cands += picker.find_candidates(Path(s["file"]), info, words, topic, i, max_candidates=per,
-                                        log=log, model=model)
+                                        log=log, model=model, action=action)
     for k, c in enumerate(cands):
         c["id"] = f"c{k}"
     best = ranker.choose(cands, n)

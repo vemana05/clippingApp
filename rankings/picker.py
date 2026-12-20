@@ -20,6 +20,12 @@ How a candidate is found:
      intense / funny / shocking it is, how well it fits the topic, and
      whether it makes sense alone. It also writes the 1-4 word board label.
   4. Final score = LLM judgment + loudness spike + Most Replayed.
+
+Action videos (little talking, e.g. sports fails) work differently, because
+the moment is what you see: the source is split at its real cuts (looking
+only at the picture area), and the vision AI looks at ~1 frame a second of
+each clip to say where the build-up starts, where the fail happens and when
+it has settled. Clips where nothing happens are dropped.
 """
 from __future__ import annotations
 
@@ -131,23 +137,98 @@ def _window(peak: int, sents: list, words: list, duration: float) -> tuple:
     return extend_to_answer(round(start, 2), round(end, 2), sents, duration)
 
 
-def clip_cuts(video: Path) -> list:
-    """Hard cuts in the source (where one clip of a compilation ends and the
-    next begins), cached next to the video. Reuses render.scene_cuts."""
+VIS_FPS = 10
+CUT_GAP_S = 0.7            # cuts closer than this are one transition (a wipe / graphic), not separate clips
+
+
+def _active_crop(video: Path) -> str:
+    """ffmpeg crop for the part of the frame that's actually video: drops the
+    black side/top bars a vertical clip gets inside a 16:9 upload. Uses the
+    median over time, so a full-width transition graphic doesn't count."""
+    import subprocess
+    p = subprocess.run([core.FFMPEG_BIN, "-loglevel", "error", "-i", str(video), "-vf",
+                        "fps=2,scale=160:90,format=gray", "-f", "rawvideo", "-"], capture_output=True, timeout=600)
+    a = np.frombuffer(p.stdout, dtype=np.uint8)
+    k = len(a) // (160 * 90)
+    if k == 0:
+        return ""
+    a = a[:k * 160 * 90].reshape(k, 90, 160)
+    colmax = np.median(a.max(axis=1), axis=0)
+    rowmax = np.median(a.max(axis=2), axis=0)
+    cols, rows = np.where(colmax > 30)[0], np.where(rowmax > 30)[0]
+    if len(cols) < 16 or len(rows) < 9:
+        return ""
+    x0, x1, y0, y1 = cols[0] / 160, (cols[-1] + 1) / 160, rows[0] / 90, (rows[-1] + 1) / 90
+    if x1 - x0 > 0.95 and y1 - y0 > 0.95:
+        return ""
+    return f"crop=iw*{x1 - x0:.4f}:ih*{y1 - y0:.4f}:iw*{x0:.4f}:ih*{y0:.4f},"
+
+
+def merge_cuts(times: list, gap: float = CUT_GAP_S) -> list:
+    """Groups cut times that sit close together (a transition graphic flashes
+    several 'cuts' in a row) into (first, last) zones."""
+    zones = []
+    for t in sorted(times):
+        if zones and t - zones[-1][1] <= gap:
+            zones[-1][1] = t
+        else:
+            zones.append([t, t])
+    return [(round(a, 2), round(b, 2)) for a, b in zones]
+
+
+def shots_from_zones(zones: list, duration: float, min_len: float = 2.0) -> list:
+    """The pieces of video between cut zones, as (start, end). A zone longer
+    than a single cut is a transition graphic and belongs to no shot."""
+    out, a = [], 0.0
+    for z0, z1 in zones:
+        if z0 - a >= min_len:
+            out.append((round(a, 2), round(z0 - 0.05, 2)))
+        a = z1 + (0.15 if z1 > z0 else 0.0)
+    if duration - a >= min_len:
+        out.append((round(a, 2), round(duration, 2)))
+    return out
+
+
+def visual_profile(video: Path) -> dict:
+    """Cuts and motion, looking only at the real picture area (black bars
+    and fixed overlay text otherwise hide cuts: a soccer compilation with ~12
+    clips showed just 1 cut). Cached next to the video.
+        cuts:   cut times (s)
+        motion: picture change per 1/VIS_FPS s"""
     import json
-    import render
-    cache = video.with_name(video.stem + ".cuts.json")
+    import subprocess
+    cache = video.with_name(video.stem + ".vis.json")
     if cache.exists():
         try:
             return json.loads(cache.read_text())
         except Exception:
             pass
-    cuts = render.scene_cuts(video, threshold=0.4)
+    S = 96
+    p = subprocess.run([core.FFMPEG_BIN, "-loglevel", "error", "-i", str(video), "-vf",
+                        f"fps={VIS_FPS},{_active_crop(video)}scale={S}:{S},format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=1800)
+    raw = np.frombuffer(p.stdout, dtype=np.uint8)
+    k = len(raw) // (S * S)
+    out = {"cuts": [], "motion": []}
+    if k >= 3:
+        f = raw[:k * S * S].reshape(k, S, S)
+        d = np.array([np.abs(f[i + 1].astype(np.int16) - f[i]).mean() for i in range(k - 1)])
+        hist = np.array([np.bincount(x.ravel() >> 4, minlength=16) / x.size for x in f])
+        hd = np.abs(np.diff(hist, axis=0)).sum(axis=1)
+        med = np.array([np.median(d[max(0, i - 10):i + 10]) for i in range(len(d))])
+        cuts = [(i + 1) / VIS_FPS for i in range(len(d)) if (d[i] / (med[i] + 1) > 3 and d[i] > 12) or hd[i] > 0.5]
+        out = {"cuts": [round(c, 2) for c in cuts], "motion": [round(float(x), 2) for x in d]}
     try:
-        cache.write_text(json.dumps(cuts))
+        cache.write_text(json.dumps(out))
     except OSError:
         pass
-    return cuts
+    return out
+
+
+def clip_cuts(video: Path) -> list:
+    """Hard cuts in the source (where one clip of a compilation ends and the
+    next begins): one time per cut zone, at its start."""
+    return [z0 for z0, _ in merge_cuts(visual_profile(video)["cuts"])]
 
 
 def inside_one_clip(a: float, b: float, peak: float, cuts: list) -> tuple:
@@ -240,6 +321,141 @@ def _judge(topic: str, title: str, before: str, text: str, after: str, model: st
     return moments._llm_json(prompt, _JUDGE_SCHEMA, model, max_tokens=300, temperature=0.2, timeout=180)
 
 
+ACTION_SPEECH_FRAC = 0.25   # sources talking less than this are judged by what you SEE (fails, stunts)
+SHOT_AS_IS_S = 8.0          # a compilation shot this short is already edited tight: use all of it
+ACTION_MIN_SHOT_S = 3.0     # a compilation clip shorter than this is over before you see it
+LONG_TAKE_LEAD_S = 5.0      # in a long single take, show at least this much before the fail
+AFTER_PEAK_MAX_S = 4.0      # end at most this long after the fail: the reaction, not a minute of lying there
+ACTION_MIN_INTENSITY = 4    # below this the AI saw nothing happen (an empty trail before the crash)
+
+_ACTION_SCHEMA = {   # summary first: the AI describes what it sees, then judges it
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+        "has_moment": {"type": "boolean"},
+        "buildup_frame": {"type": "integer"},
+        "peak_frame": {"type": "integer"},
+        "settled_frame": {"type": "integer"},
+        "intensity": {"type": "integer"},
+        "topic_fit": {"type": "integer"},
+        "standalone": {"type": "integer"},
+        "label": {"type": "string"},
+    },
+    "required": ["summary", "has_moment", "buildup_frame", "peak_frame", "settled_frame", "intensity",
+                 "topic_fit", "standalone", "label"],
+}
+
+
+def speech_fraction(words: list, duration: float) -> float:
+    if not words or duration <= 0:
+        return 0.0
+    return sum(min(w["end"] - w["start"], 1.5) for w in words) / duration
+
+
+def window_from_frames(j: dict, times: list, step: float, shot: tuple) -> tuple | None:
+    """Turns the AI's frame numbers into a cut: from the build-up a beat
+    before, through the fail, to once it has settled. Keeps the build-up
+    and at least ~2s after the fail; MIN_S..MAX_S where the shot allows."""
+    n = len(times)
+    def t(key, default):
+        k = j.get(key)
+        return times[k - 1] if isinstance(k, int) and 1 <= k <= n else default
+    sa, sb = shot
+    peak = t("peak_frame", None)
+    if peak is None:
+        return None
+    # a long single take needs the ride-up / run-up shown; a tight compilation clip already starts on it
+    lead = LONG_TAKE_LEAD_S if sb - sa > SHOT_AS_IS_S else 1.5
+    a = min(t("buildup_frame", peak - 4), peak - lead) - step / 2 - 0.3
+    b = min(max(t("settled_frame", peak + 2.5), peak + 2.0) + step / 2, peak + AFTER_PEAK_MAX_S)
+    a, b = max(sa, a), min(sb, b)
+    if b - a > MAX_S:                       # too long: keep ~4s of build-up, the rest after the peak
+        a = max(a, peak - max(4.5, lead + 0.5))
+        b = min(b, a + MAX_S)
+    if b - a < MIN_S:                       # too short: grow around the peak inside the shot
+        need = MIN_S - (b - a)
+        a = max(sa, a - need * 0.6)
+        b = min(sb, max(b, a + MIN_S))
+    return round(a, 2), round(b, 2), peak
+
+
+def _action_look(video: Path, topic: str, title: str, seg: tuple, model: str) -> tuple | None:
+    """One AI look at a stretch of frames: is there a moment, where does it
+    start/peak/settle, and how good is it. Returns (window, judgment)."""
+    a, b = seg
+    n = int(max(6, min(12, round((b - a) / 0.8))))
+    step = (b - a) / n
+    times = [a + step * (i + 0.5) for i in range(n)]
+    imgs = _frames_b64(video, times)
+    if len(imgs) < n:
+        return None
+    prompt = (
+        f"These {n} frames are in time order, numbered 1 to {n}, {step:.1f}s apart, from a clip for a TikTok "
+        f"countdown titled \"{topic}\" (source: \"{title}\").\n"
+        "summary: first, one plain sentence saying what visibly happens.\n"
+        "has_moment: does something happen that fits the title (a fail, crash, fall, wild or funny moment)? "
+        "False only for a setup with no payoff, scenery, a title card or nothing happening.\n"
+        "buildup_frame: the first frame where the person is doing the thing that leads to it.\n"
+        "peak_frame: the frame where it happens (the fall, the impact, the miss).\n"
+        "settled_frame: the first frame after the reaction is over.\n"
+        "Score 0-10: intensity (how crazy/funny/painful/shocking; someone clearly falling, tripping, crashing "
+        "or failing badly is at least 6, a wild wipeout people would replay is 9-10, nothing happening is 0-2), "
+        "topic_fit, standalone (instantly clear with no context).\n"
+        "label: a 2-4 word name for THIS clip, like \"NOW PULL\", \"Is he dead?\", \"Goalpost said no\". "
+        "Name what's specific here - never generic like \"Epic Fail\" or \"Fail\". No swear words. "
+        "You may end it with ONE fitting emoji (😭 💀 😂 🔥 😳 🥀).\n"
+    )
+    j = _vision_json(prompt, imgs, _ACTION_SCHEMA, model)
+    if not j:
+        return None
+    w = window_from_frames(j, times, step, seg)
+    return w, j
+
+
+def _action_candidates(video: Path, duration: float, topic: str, title: str, mix: np.ndarray,
+                       k: int, model: str | None, log) -> list:
+    """Candidates for a low-talk source: one per clip of a compilation (or
+    per strong peak in a long single shot), timed by looking at the frames.
+    Returns [(a, b, peak, judgment)]; judgment is None when there's no AI."""
+    shots = shots_from_zones(merge_cuts(visual_profile(video)["cuts"]), duration, min_len=ACTION_MIN_SHOT_S)
+    if not shots:
+        shots = [(0.0, round(duration, 2))]
+    segs = []
+    for sa, sb in shots:
+        if sb - sa <= 30:
+            segs.append((sa, sb))
+        else:                               # a long single shot: look around its strongest peaks
+            sub = mix[int(sa):int(sb)]
+            for p in _peaks(sub, 3, 20):
+                p += int(sa)
+                segs.append((max(sa, p - 12.0), min(sb, p + 10.0)))
+    # strongest-sounding segments first, so the cap keeps the best ones
+    segs.sort(key=lambda s: -float(mix[int(s[0]):max(int(s[0]) + 1, int(s[1]))].max()))
+    segs = segs[:max(k, 6)]
+    out = []
+    for seg in segs:
+        sa, sb = seg
+        if model is None or not model.startswith(VISION_MODELS) or _vision_failures["n"] >= 2:
+            # no eyes: whole short shot, or ~9s ending a beat after the loudest second
+            p = int(sa + np.argmax(mix[int(sa):max(int(sa) + 1, int(sb))]))
+            a, b = (sa, sb) if sb - sa <= MAX_S else (max(sa, p - 6.0), min(sb, p + 3.0))
+            out.append((round(a, 2), round(b, 2), p, None))
+            continue
+        r = _action_look(video, topic, title, seg, model)
+        if r is None:
+            continue
+        w, j = r
+        weak = int(j.get("intensity", 0)) < ACTION_MIN_INTENSITY or (not j.get("has_moment") and int(j.get("intensity", 0)) < 6)
+        if w is None or weak:
+            log(f"  {sa:7.1f}-{sb:6.1f}s  skipped: nothing happens ({(j.get('summary') or '')[:60]})")
+            continue
+        a, b, peak = w
+        if sb - sa <= SHOT_AS_IS_S:       # already edited tight
+            a, b = sa, sb
+        out.append((a, b, int(peak), j))
+    return out
+
+
 _SWEAR_RE = re.compile(r"(?i)\b(fuck\w*|shit\w*|bitch\w*|nigg\w*|cunt\w*|dick\w*|pussy|whore|slut|fag\w*)\b")
 
 
@@ -273,7 +489,8 @@ def _clean_label(s: str) -> str:
 
 
 def find_candidates(video: Path, info: dict, words: list, topic: str, source_index: int,
-                    max_candidates: int | None = None, log=print, model: str | None = None) -> list:
+                    max_candidates: int | None = None, log=print, model: str | None = None,
+                    action: bool | None = None) -> list:
     """Returns candidate dicts (unsorted):
         source_index, start, end, text, label, summary,
         signals: {spike, audience, intensity, topic_fit, standalone, llm}, score (0..1)
@@ -290,7 +507,21 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
     curve = moments.audience_curve(info, duration)
     sents = moments.build_sentences(words) if words else []
 
-    if duration <= SHORT_SOURCE_S:
+    mix = spike if curve is None else 0.6 * spike + 0.4 * np.interp(np.arange(n), np.arange(len(curve)), curve)
+    k = max_candidates or int(min(14, max(4, duration / 25)))
+    if model is None:
+        model = moments._pick_model(JUDGE_MODELS)
+    if action is None:
+        action = speech_fraction(words, duration) < ACTION_SPEECH_FRAC
+    looks = {}
+    if action:
+        # fails, stunts, sports: the moment is what you SEE, so time it from the frames
+        log(f"  (action video: little talking, timing moments from the picture)")
+        windows = []
+        for a, b, p, j in _action_candidates(video, duration, topic, title, mix, k, model, log):
+            windows.append((a, b, p))
+            looks[(a, b)] = j
+    elif duration <= SHORT_SOURCE_S:
         # an uploaded short clip: the whole thing is the moment (minus dead air at the start)
         start = 0.0
         loud = np.where(energy > 0.25)[0]
@@ -298,8 +529,6 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
             start = float(max(0, loud[0] - 0.4))
         windows = [(round(start, 2), round(duration, 2), int(np.argmax(spike)) if len(spike) else 0)]
     else:
-        mix = spike if curve is None else 0.6 * spike + 0.4 * np.interp(np.arange(n), np.arange(len(curve)), curve)
-        k = max_candidates or int(min(14, max(4, duration / 25)))
         cuts = clip_cuts(video)
         windows = []
         for p in _peaks(mix, k + 4, PEAK_GAP_S):
@@ -310,8 +539,6 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
             if len(windows) >= k:
                 break
 
-    if model is None:
-        model = moments._pick_model(JUDGE_MODELS)
     cands = []
     for a, b, p in windows:
         text = _text_in(words, a, b)
@@ -319,8 +546,8 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
              "label": "", "summary": "",
              "signals": {"spike": round(float(spike[min(p, n - 1)]) if n else 0.0, 3),
                          "audience": round(moments.span_audience(curve, a, b), 3) if curve is not None else None}}
-        j = None
-        if model:
+        j = looks.get((a, b))
+        if j is None and model:
             imgs = None
             if model.startswith(VISION_MODELS) and _vision_failures["n"] < 2:
                 imgs = _frames_b64(video, [a + 0.6, min(max(p + 0.5, a + 1), b - 0.5), b - 0.4])
@@ -333,7 +560,13 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
             c["label"] = _clean_label(j.get("label", ""))
             c["summary"] = (j.get("summary") or "").strip()[:200]
         c["fp"] = fingerprint(video, a, b)
-        c["score"] = combined_score(c["signals"])
+        if action:
+            c["signals"]["spike"] = round(float(spike[int(a):max(int(a) + 1, int(np.ceil(b)))].max()) if n else 0.0, 3)
+            sig = c["signals"]
+            c["score"] = round(0.8 * sig["llm"] + 0.2 * sig["spike"], 3) if sig.get("llm") is not None \
+                else combined_score(sig)
+        else:
+            c["score"] = combined_score(c["signals"])
         if not c["label"]:
             c["label"] = _clean_label(" ".join(text.split()[:3])) or f"Moment {len(cands) + 1}"
         cands.append(c)

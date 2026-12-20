@@ -1,0 +1,57 @@
+"""
+Rankings: how action moments (sports fails etc.) are cut and chosen.
+No video files and no AI needed.
+
+Run:  ./venv/bin/python tests/test_rankings_timing.py
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from rankings import picker, ranker  # noqa: E402
+
+fails = 0
+
+
+def ok(cond, what):
+    global fails
+    print(f"  {'ok ' if cond else 'FAIL'}  {what}")
+    fails += 0 if cond else 1
+
+
+print("Cuts and shots")
+z = picker.merge_cuts([2.1, 2.2, 2.3, 2.5, 6.6, 6.7, 11.1])
+ok(z == [(2.1, 2.5), (6.6, 6.7), (11.1, 11.1)], f"a flashing transition counts as one cut zone: {z}")
+shots = picker.shots_from_zones(z, 15.0)
+ok(shots[0] == (0.0, 2.05), f"first clip ends before the transition: {shots[0]}")
+ok(all(not (2.1 <= a < 2.5) for a, _ in shots), "no clip starts inside the transition graphic")
+ok(picker.shots_from_zones([(1.0, 1.0)], 10.0, min_len=3.0) == [(1.0, 10.0)], "clips shorter than the minimum are dropped")
+ok(picker.shots_from_zones([], 20.0) == [(0.0, 20.0)], "no cuts = one long take")
+
+print("Timing from the AI's frames")
+times = [i + 0.5 for i in range(25)]          # 25 frames, 1s apart, over a 25s single take
+j = {"buildup_frame": 12, "peak_frame": 15, "settled_frame": 25}
+a, b, peak = picker.window_from_frames(j, times, 1.0, (0.0, 25.0))
+ok(peak - a >= picker.LONG_TAKE_LEAD_S, f"long take: at least {picker.LONG_TAKE_LEAD_S}s of run-up before the fail ({a}-{b}, fail at {peak})")
+ok(b - peak <= picker.AFTER_PEAK_MAX_S + 0.01, f"ends soon after the fail, not a long lie on the ground ({b})")
+ok(picker.MIN_S <= b - a <= picker.MAX_S, f"length within {picker.MIN_S}-{picker.MAX_S}s ({b - a:.1f}s)")
+short = [3.0 + 0.5 * i for i in range(7)]       # a 3.5s compilation clip
+a, b, _ = picker.window_from_frames({"buildup_frame": 1, "peak_frame": 5, "settled_frame": 7}, short, 0.5, (3.0, 6.5))
+ok(3.0 <= a and b <= 6.5, f"never runs past the clip's own cuts ({a}-{b})")
+ok(picker.window_from_frames({"peak_frame": 0}, short, 0.5, (3.0, 6.5)) is None, "no fail frame = no window")
+
+print("Choosing")
+def cand(src, start, score, intensity=7):
+    return {"source_index": src, "start": start, "end": start + 5, "score": score, "text": "",
+            "label": f"L{src}{start}", "signals": {"intensity": intensity}}
+cs = [cand(0, 0, .9), cand(0, 20, .89), cand(0, 40, .88), cand(1, 0, .5), cand(2, 0, .4), cand(3, 0, .95, intensity=2)]
+best = ranker.choose(cs, 5)
+ok(sum(c["source_index"] == 0 for c in best) == 2, "one source gives at most 2 entries when there are 3+ sources")
+ok(all(c["source_index"] != 3 for c in best), "a moment the AI saw as nothing happening is left out even with a high score")
+ok(len(best) == 4, "better a Top 4 than filler")
+ok(picker.speech_fraction([{"start": 0, "end": 1}], 10) == 0.1, "speech share = talking time / length")
+
+print(f"\n{'All checks passed.' if not fails else f'{fails} check(s) FAILED.'}")
+sys.exit(1 if fails else 0)
