@@ -27,12 +27,19 @@
   root.appendChild(el('p', { class: 'sub', text: 'Make a Top 5 countdown video: give a topic and some YouTube links or clips. The app finds the strongest moments, you check and edit them, then it renders 3 hook versions (A, B, C).' }));
   const quick = el('div', { class: 'card' }, [
     el('h2', { text: 'Make one from my channels' }),
-    el('p', { class: 'sub', text: 'One click: the app picks a recent video from your approved channels (Sources tab) that it hasn\'t used yet, finds the best moments and makes all 3 versions. Takes about 10-20 minutes.' }),
+    el('p', { class: 'sub', text: 'One click: the app picks a recent video from your ranking channels (the list below - separate from the Sources tab, which the other clip types use) that it hasn\'t used yet, finds the best moments and makes all 3 versions. Takes about 10-20 minutes.' }),
     el('div', { class: 'row' }, [
       el('select', { id: 'rkAutoChannel', style: 'background:#0c0e12;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;flex:1' },
-        [el('option', { value: '', text: 'Any approved channel' })]),
+        [el('option', { value: '', text: 'Any ranking channel' })]),
       el('input', { id: 'rkAutoTopic', type: 'text', placeholder: 'Topic (optional - made from the video title)', style: 'flex:2' }),
       el('button', { id: 'rkAuto', text: 'Generate video' }),
+    ]),
+    el('div', { class: 'meta', style: 'margin-top:14px', text: 'Ranking channels (compilation channels work best):' }),
+    el('div', { id: 'rkChanList', style: 'display:flex;flex-wrap:wrap;gap:8px;margin-top:6px' }),
+    el('div', { class: 'row', style: 'margin-top:8px' }, [
+      el('input', { id: 'rkChanAdd', type: 'text', placeholder: 'Add a channel: link or @handle', style: 'flex:2' }),
+      el('input', { id: 'rkChanNotes', type: 'text', placeholder: 'Note (optional, e.g. why you may use it)', style: 'flex:2' }),
+      el('button', { id: 'rkChanAddBtn', class: 'secondary', text: 'Add channel' }),
     ]),
   ]);
   const form = el('div', { class: 'card' }, [
@@ -67,14 +74,36 @@
 
   // ------------------------------------------------------------ one click
   async function loadChannels() {
-    try {
-      const r = await api('/api/rankings/channels');
-      const sel = $('rkAutoChannel');
-      sel.querySelectorAll('option[data-ch]').forEach(o => o.remove());
-      for (const c of r.channels) sel.appendChild(el('option', { value: c.channel_id || '', text: c.name || c.channel_id, 'data-ch': '1' }));
-    } catch (e) { /* the list just stays at "Any" */ }
+    let r;
+    try { r = await api('/api/rankings/channels'); } catch (e) { return; }
+    const sel = $('rkAutoChannel'), list = $('rkChanList');
+    sel.querySelectorAll('option[data-ch]').forEach(o => o.remove());
+    list.innerHTML = '';
+    for (const c of r.channels) {
+      sel.appendChild(el('option', { value: c.channel_id || '', text: c.name || c.channel_id, 'data-ch': '1' }));
+      const rm = el('button', { class: 'secondary', text: '×', title: `Remove ${c.name}`, style: 'padding:0 8px;margin-left:6px' });
+      rm.addEventListener('click', async () => {
+        if (!confirm(`Remove ${c.name} from the ranking channels?`)) return;
+        try { await api(`/api/rankings/channels/${encodeURIComponent(c.channel_id)}`, { method: 'DELETE' }); loadChannels(); }
+        catch (e) { flash('err', e.message); }
+      });
+      list.appendChild(el('span', { class: 'meta', title: c.notes || '', style: 'border:1px solid var(--border);border-radius:999px;padding:4px 6px 4px 12px;display:inline-flex;align-items:center' },
+        [el('span', { text: c.name || c.channel_id }), rm]));
+    }
+    if (!r.channels.length) list.appendChild(el('span', { class: 'empty', text: 'None yet - add a compilation channel below.' }));
+    $('rkAuto').disabled = !r.channels.length;
   }
   loadChannels();
+  $('rkChanAddBtn').addEventListener('click', async () => {
+    const b = $('rkChanAddBtn'); b.disabled = true; b.textContent = 'Looking it up...';
+    try {
+      const r = await postJSON('/api/rankings/channels', { channel: $('rkChanAdd').value, notes: $('rkChanNotes').value });
+      flash('ok', `Added ${r.channel.name}`);
+      $('rkChanAdd').value = ''; $('rkChanNotes').value = '';
+      loadChannels();
+    } catch (e) { flash('err', e.message); }
+    finally { b.disabled = false; b.textContent = 'Add channel'; }
+  });
   $('rkAuto').addEventListener('click', async () => {
     $('rkAuto').disabled = true;
     try {

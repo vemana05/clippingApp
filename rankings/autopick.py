@@ -1,6 +1,7 @@
 """
-One-click ranking videos: picks a recent video from your approved channels
-(sources.json, the Sources tab) to turn into a Top 5.
+One-click ranking videos: picks a recent video from the ranking channel list
+(rankings/channels.json, managed in the Rankings tab - separate from the
+Sources tab list the other clip types use) to turn into a Top 5.
 
 Which video: from the chosen channel (or all approved channels), the recent
 uploads that aren't live, are 1-40 minutes long and haven't been used for a
@@ -15,9 +16,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import sources  # noqa: E402
 import store  # noqa: E402
 import watcher  # noqa: E402
+from rankings import channels as rk_channels  # noqa: E402
 
 RECENT_PER_CHANNEL = 20
 MIN_S, MAX_S = 60, 40 * 60        # shorter has too few moments; longer takes ages to download and transcribe
@@ -40,10 +41,10 @@ def choose_video(channel_id: str | None, log=print, lister=None, now: float | No
     """The best unused recent video, or raises NoVideo with a plain reason."""
     lister = lister or (lambda ch: watcher.list_recent(ch, RECENT_PER_CHANNEL))
     now = now or time.time()
-    chans = [c for c in sources.channels() if not channel_id or c.get("channel_id") == channel_id]
+    chans = [c for c in rk_channels.channels() if not channel_id or c.get("channel_id") == channel_id]
     if not chans:
-        raise NoVideo("No approved channels yet - add one in the Sources tab first"
-                         if not channel_id else "That channel isn't on your approved list anymore")
+        raise NoVideo("No ranking channels yet - add one in the Rankings tab first"
+                         if not channel_id else "That channel isn't on your ranking channel list anymore")
     done = used()
     best, reasons = None, []
     for ch in chans:
@@ -64,7 +65,7 @@ def choose_video(channel_id: str | None, log=print, lister=None, now: float | No
             if best is None or v["views_per_hour"] > best["views_per_hour"]:
                 best = v
     if best is None:
-        raise NoVideo("No usable video found on " + (chans[0].get("name") if channel_id else "your approved channels")
+        raise NoVideo("No usable video found on " + (chans[0].get("name") if channel_id else "your ranking channels")
                          + " (every recent one is too short, too long, live, or already used)"
                          + (". " + "; ".join(reasons) if reasons else ""))
     log(f"Picked: {best['title']} ({best.get('channel_name')}, {round((best.get('duration') or 0) / 60)} min)")

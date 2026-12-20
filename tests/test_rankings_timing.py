@@ -55,7 +55,7 @@ ok(picker.speech_fraction([{"start": 0, "end": 1}], 10) == 0.1, "speech share = 
 
 print("One-click: choosing a video")
 from rankings import autopick  # noqa: E402
-autopick.sources.channels = lambda: [{"name": "Fails Co", "channel_id": "UC1", "url": "x"},
+autopick.rk_channels.channels = lambda: [{"name": "Fails Co", "channel_id": "UC1", "url": "x"},
                                      {"name": "Other", "channel_id": "UC2", "url": "y"}]
 autopick.used = lambda: {"usedVid0001": {}}
 NOW = 2_000_000_000
@@ -82,7 +82,7 @@ try:
     autopick.choose_video("UC9", log=quiet, lister=fake, now=NOW)
     ok(False, "unknown channel refused")
 except autopick.NoVideo as e:
-    ok("approved" in str(e), "a channel not on the approved list is refused: " + str(e))
+    ok("ranking channel list" in str(e), "a channel not on the ranking list is refused: " + str(e))
 t = autopick.topic_from_title("Funniest Sports Fails Compilation 2024 | Part 3")
 ok(t == "Top 5 Funniest Sports Fails", f"topic made from the title: {t!r}")
 t = autopick.topic_from_title("Top 10 Craziest Saves (HD)")

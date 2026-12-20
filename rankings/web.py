@@ -138,15 +138,39 @@ def create_job():
 
 @bp.get("/api/rankings/channels")
 def channels():
-    import sources
-    return jsonify(channels=[{"channel_id": c.get("channel_id"), "name": c.get("name")} for c in sources.channels()])
+    """The ranking channel list (separate from the Sources tab's list)."""
+    from rankings import channels as rk
+    return jsonify(channels=[{k: c.get(k) for k in ("channel_id", "name", "handle", "url", "notes")}
+                             for c in rk.channels()])
+
+
+@bp.post("/api/rankings/channels")
+def add_channel():
+    from rankings import channels as rk
+    body = request.get_json(silent=True) or {}
+    try:
+        entry = rk.add(body.get("channel") or "", body.get("notes") or "")
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(channel={k: entry.get(k) for k in ("channel_id", "name", "handle", "url", "notes")})
+
+
+@bp.delete("/api/rankings/channels/<channel_id>")
+def remove_channel(channel_id):
+    from rankings import channels as rk
+    if not _ID_RE.match(channel_id) or not rk.remove(channel_id):
+        return jsonify(error="That channel isn't in the list"), 404
+    return jsonify(ok=True)
 
 
 @bp.post("/api/rankings/auto")
 def auto_job():
-    """One click: pick a video from an approved channel, find the moments and
+    """One click: pick a video from a ranking channel, find the moments and
     render all 3 versions with no stops in between."""
+    from rankings import channels as rk
     body = request.get_json(silent=True) or {}
+    if not rk.channels():
+        return jsonify(error="No ranking channels yet - add a compilation channel to the list first"), 400
     try:
         n = max(3, min(10, int(body.get("n") or 5)))
     except (TypeError, ValueError):
