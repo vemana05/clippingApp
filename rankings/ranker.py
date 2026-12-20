@@ -40,7 +40,10 @@ def near_duplicate(a: dict, b: dict) -> bool:
     """Same source and overlapping/near in time, or (across sources) the
     same speech - e.g. the same clip re-uploaded by two channels."""
     if a["source_index"] == b["source_index"]:
-        if a["start"] < b["end"] + 6 and b["start"] < a["end"] + 6:
+        # talk moments: too close in time = the same bit; action clips are whole
+        # compilation clips, so only an actual overlap is a repeat
+        margin = -0.3 if a.get("action") and b.get("action") else 6
+        if a["start"] < b["end"] + margin and b["start"] < a["end"] + margin:
             return True
     ta, tb = _tokens(a.get("text")), _tokens(b.get("text"))
     if len(ta) >= 5 and len(tb) >= 5:

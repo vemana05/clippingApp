@@ -65,7 +65,64 @@ def _bars_crop(src: Path, a: float, dur: float, w: int, h: int) -> tuple | None:
         return None
     if cw <= w * 0.92 or ch <= h * 0.92:
         return cw // 2 * 2, ch // 2 * 2, x, y
-    return None
+    return _blur_crop(src, a, dur, w, h)
+
+
+def filler_edges(profile, side_frac: float = 0.15, max_ratio: float = 0.35):
+    """For a per-column sharpness profile, the (left, right) fractions of the
+    real picture when both sides are blurred filler, else None. Filler only
+    counts when BOTH outer bands are far less sharp than the middle, so a
+    normal full-frame video is never cropped."""
+    import numpy as np
+    p = np.convolve(np.asarray(profile, dtype=float), np.ones(8) / 8, mode="same")
+    n = len(p)
+    if n < 40:
+        return None
+    k = max(2, int(n * side_frac))
+    left, right = float(np.median(p[2:k])), float(np.median(p[n - k:n - 2]))
+    mid = float(np.median(p[int(n * 0.35):int(n * 0.65)]))
+    if mid <= 0 or left > max_ratio * mid or right > max_ratio * mid:
+        return None
+    c = n // 2
+    tl, tr = left + 0.25 * (mid - left), right + 0.25 * (mid - right)
+    x0 = c
+    while x0 > 0 and p[x0 - 1] >= tl:
+        x0 -= 1
+    x1 = c
+    while x1 < n and p[x1] >= tr:
+        x1 += 1
+    f0, f1 = x0 / n, x1 / n
+    if abs(f0 - (1 - f1)) > 0.08:        # these layouts are centered: lopsided means a mis-read
+        f0 = min(f0, 1 - f1)
+        f1 = 1 - f0
+    if f1 - f0 < 0.2 or f1 - f0 > 0.9:
+        return None
+    return f0, f1
+
+
+def _blur_crop(src: Path, a: float, dur: float, w: int, h: int) -> tuple | None:
+    """Finds blurred filler baked into the source (a vertical phone clip
+    shown over a blurred copy of itself inside a wide frame) so the real
+    picture can fill the space. Returns (cw, ch, x, y) or None."""
+    import numpy as np
+    S = 320
+    sh = max(2, int(S * h / w) // 2 * 2)
+    try:
+        p = subprocess.run([core.FFMPEG_BIN, "-loglevel", "error", "-ss", f"{a:.2f}", "-t", f"{max(1.0, dur):.2f}",
+                            "-i", str(src), "-vf", f"fps={min(4.0, 6.0 / max(1.0, dur)):.3f},scale={S}:{sh},format=gray",
+                            "-frames:v", "6", "-f", "rawvideo", "-"], capture_output=True, timeout=120)
+    except Exception:
+        return None
+    raw = np.frombuffer(p.stdout, dtype=np.uint8)
+    k = len(raw) // (S * sh)
+    if k == 0:
+        return None
+    f = raw[:k * S * sh].reshape(k, sh, S).astype(np.float32)
+    e = filler_edges(np.abs(np.diff(f, axis=2)).mean(axis=(0, 1)))
+    if not e:
+        return None
+    cw = int(w * (e[1] - e[0])) // 2 * 2
+    return cw, h // 2 * 2, int(w * e[0]) // 2 * 2, 0
 
 
 def _fit_box(w: int, h: int) -> tuple:

@@ -88,5 +88,49 @@ ok(t == "Top 5 Funniest Sports Fails", f"topic made from the title: {t!r}")
 t = autopick.topic_from_title("Top 10 Craziest Saves (HD)")
 ok(t == "Top 5 Craziest Saves", f"an existing 'Top 10' and junk dropped: {t!r}")
 
+print("Compilations: whole clips")
+import numpy as np  # noqa: E402
+FPS = picker.VIS_FPS
+def mix_of(r, g, b):          # a frame's color mix: one bright level per channel (R, G, B)
+    v = [0.0] * 24
+    v[r], v[8 + g], v[16 + b] = 1.0, 1.0, 1.0
+    return v
+
+
+blue, sand, red = mix_of(1, 4, 7), mix_of(6, 5, 3), mix_of(7, 1, 1)
+colors = [blue] * (20 * FPS) + [sand] * (10 * FPS) + [red] * (10 * FPS)
+# a water slide (0-20s) split by two shaky-camera "cuts", then a new clip on sand, then one in red
+shots = [(0.0, 7.0), (7.05, 12.0), (12.05, 19.95), (20.0, 29.95), (30.0, 40.0)]
+clips = picker.compilation_clips(shots, colors, [])
+ok(clips[0] == (0.0, 19.95), f"same colors across cuts = one whole clip (the whole water slide): {clips[0]}")
+ok(len(clips) == 3, f"a real change of picture starts a new clip: {clips}")
+talk = [{"start": 28.0, "end": 32.0, "text": "and then he"}]
+ok(picker.compilation_clips(shots, colors, talk)[-1] == (20.0, 40.0), "someone talking across a cut keeps it one clip")
+ok(picker.compilation_clips([(0, 20), (20.05, 40)], [blue] * (40 * FPS), [], max_len=30) == [(0, 20), (20.05, 40)],
+   "a clip never grows past 30s")
+a = {"source_index": 0, "start": 10, "end": 20, "action": True, "text": "", "label": "x"}
+b = {"source_index": 0, "start": 20.1, "end": 30, "action": True, "text": "", "label": "y"}
+ok(not ranker.near_duplicate(a, b), "two clips back to back in a compilation are different moments")
+
+print("Blurred side filler")
+from rankings import builder  # noqa: E402
+filler = [0.1] * 100 + [6.0] * 120 + [0.1] * 100        # sharp phone clip in the middle, blur on both sides
+e = builder.filler_edges(filler)
+ok(e is not None and abs(e[0] - 100 / 320) < 0.03 and abs(e[1] - 220 / 320) < 0.03, f"finds the real picture's edges: {e}")
+normal = [5 + (i % 7) for i in range(320)]                  # an ordinary full-frame video
+ok(builder.filler_edges(normal) is None, "a normal video is never cropped")
+one_side = [0.1] * 100 + [6.0] * 220
+ok(builder.filler_edges(one_side) is None, "blur on only one side isn't filler")
+
+print("One-click: several channels")
+def fake3(ch):
+    base = {"duration": 600, "timestamp": NOW - 3600, "channel_name": ch["name"]}
+    return [{**base, "video_id": ch["channel_id"] + "_a", "title": "a", "views": 9000},
+            {**base, "video_id": ch["channel_id"] + "_b", "title": "b", "views": 100}]
+vs = autopick.choose_videos(None, log=quiet, lister=fake3, now=NOW)
+ok({v["channel_name"] for v in vs} == {"Fails Co", "Other"}, "any channel: one video from each channel")
+vs = autopick.choose_videos("UC1", log=quiet, lister=fake3, now=NOW)
+ok([v["video_id"] for v in vs] == ["UC1_a", "UC1_b"], "one chosen channel: its best 2 videos")
+
 print(f"\n{'All checks passed.' if not fails else f'{fails} check(s) FAILED.'}")
 sys.exit(1 if fails else 0)

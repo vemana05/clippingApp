@@ -37,39 +37,58 @@ def mark_used(video_id: str, job_id: str):
     store.update(_USED, {}, lambda d: d.__setitem__(video_id, {"job": job_id, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}))
 
 
-def choose_video(channel_id: str | None, log=print, lister=None, now: float | None = None) -> dict:
-    """The best unused recent video, or raises NoVideo with a plain reason."""
+def _usable(vids: list, done: dict, now: float) -> list:
+    out = []
+    for v in vids:
+        d = v.get("duration") or 0
+        if v["video_id"] in done or v.get("live_status") in ("is_live", "is_upcoming", "post_live"):
+            continue
+        if not (MIN_S <= d <= MAX_S):
+            continue
+        age_h = max(6.0, (now - v["timestamp"]) / 3600) if v.get("timestamp") else 24 * 30.0
+        out.append({**v, "views_per_hour": (v.get("views") or 0) / age_h})
+    return sorted(out, key=lambda v: -v["views_per_hour"])
+
+
+def choose_videos(channel_id: str | None, log=print, lister=None, now: float | None = None,
+                  max_videos: int = 3) -> list:
+    """Videos to take clips from, best first. Any channel: the best unused
+    video from each of up to max_videos channels, so one ranking mixes
+    channels. One chosen channel: its best 2 unused videos."""
     lister = lister or (lambda ch: watcher.list_recent(ch, RECENT_PER_CHANNEL))
     now = now or time.time()
     chans = [c for c in rk_channels.channels() if not channel_id or c.get("channel_id") == channel_id]
     if not chans:
         raise NoVideo("No ranking channels yet - add one in the Rankings tab first"
-                         if not channel_id else "That channel isn't on your ranking channel list anymore")
+                      if not channel_id else "That channel isn't on your ranking channel list anymore")
     done = used()
-    best, reasons = None, []
+    per_channel, reasons = [], []
     for ch in chans:
-        log(f"Checking {ch.get('name')} for a video...")
+        log(f"Checking {ch.get('name')} for videos...")
         try:
-            vids = lister(ch)
+            vids = _usable(lister(ch), done, now)
         except Exception as e:
             reasons.append(f"{ch.get('name')}: couldn't load its videos ({str(e)[:120]})")
             continue
-        for v in vids:
-            d = v.get("duration") or 0
-            if v["video_id"] in done or v.get("live_status") in ("is_live", "is_upcoming", "post_live"):
-                continue
-            if not (MIN_S <= d <= MAX_S):
-                continue
-            age_h = max(6.0, (now - v["timestamp"]) / 3600) if v.get("timestamp") else 24 * 30.0
-            v["views_per_hour"] = (v.get("views") or 0) / age_h
-            if best is None or v["views_per_hour"] > best["views_per_hour"]:
-                best = v
-    if best is None:
+        if vids:
+            per_channel.append(vids)
+    if not per_channel:
         raise NoVideo("No usable video found on " + (chans[0].get("name") if channel_id else "your ranking channels")
-                         + " (every recent one is too short, too long, live, or already used)"
-                         + (". " + "; ".join(reasons) if reasons else ""))
-    log(f"Picked: {best['title']} ({best.get('channel_name')}, {round((best.get('duration') or 0) / 60)} min)")
-    return best
+                      + " (every recent one is too short, too long, live, or already used)"
+                      + (". " + "; ".join(reasons) if reasons else ""))
+    if channel_id:
+        picked = per_channel[0][:2]
+    else:
+        per_channel.sort(key=lambda vs: -vs[0]["views_per_hour"])
+        picked = [vs[0] for vs in per_channel[:max_videos]]
+    for v in picked:
+        log(f"Picked: {v['title']} ({v.get('channel_name')}, {round((v.get('duration') or 0) / 60)} min)")
+    return picked
+
+
+def choose_video(channel_id: str | None, log=print, lister=None, now: float | None = None) -> dict:
+    """The single best unused recent video."""
+    return choose_videos(channel_id, log, lister, now, max_videos=1)[0]
 
 
 _NOISE = re.compile(r"(?i)\b(compilation|part\s*\d+|pt\.?\s*\d+|vol\.?\s*\d+|episode\s*\d+|ep\.?\s*\d+|20\d\d|"

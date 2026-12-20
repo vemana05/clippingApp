@@ -190,39 +190,61 @@ def shots_from_zones(zones: list, duration: float, min_len: float = 2.0) -> list
 
 
 def visual_profile(video: Path) -> dict:
-    """Cuts and motion, looking only at the real picture area (black bars
-    and fixed overlay text otherwise hide cuts: a soccer compilation with ~12
-    clips showed just 1 cut). Cached next to the video.
+    """Cuts, motion and colors, looking only at the real picture area (black
+    bars and fixed overlay text otherwise hide cuts: a soccer compilation with
+    ~12 clips showed just 1 cut). Cached next to the video.
         cuts:   cut times (s)
-        motion: picture change per 1/VIS_FPS s"""
+        motion: picture change per 1/VIS_FPS s
+        colors: per 1/VIS_FPS s, a 24-number color mix (8 levels each of R, G, B)"""
     import json
     import subprocess
-    cache = video.with_name(video.stem + ".vis.json")
+    cache = video.with_name(video.stem + ".vis2.json")
     if cache.exists():
         try:
             return json.loads(cache.read_text())
         except Exception:
             pass
-    S = 96
+    S = 64
     p = subprocess.run([core.FFMPEG_BIN, "-loglevel", "error", "-i", str(video), "-vf",
-                        f"fps={VIS_FPS},{_active_crop(video)}scale={S}:{S},format=gray", "-f", "rawvideo", "-"],
-                       capture_output=True, timeout=1800)
+                        f"fps={VIS_FPS},{_active_crop(video)}scale={S}:{S}", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=3600)
     raw = np.frombuffer(p.stdout, dtype=np.uint8)
-    k = len(raw) // (S * S)
-    out = {"cuts": [], "motion": []}
+    k = len(raw) // (S * S * 3)
+    out = {"cuts": [], "motion": [], "colors": []}
     if k >= 3:
-        f = raw[:k * S * S].reshape(k, S, S)
-        d = np.array([np.abs(f[i + 1].astype(np.int16) - f[i]).mean() for i in range(k - 1)])
-        hist = np.array([np.bincount(x.ravel() >> 4, minlength=16) / x.size for x in f])
+        rgb = raw[:k * S * S * 3].reshape(k, S, S, 3)
+        f = rgb.mean(axis=3).astype(np.int16)
+        d = np.abs(np.diff(f, axis=0)).mean(axis=(1, 2))
+        hist = np.array([np.bincount(x.ravel() >> 4, minlength=16) / x.size for x in f.astype(np.uint8)])
         hd = np.abs(np.diff(hist, axis=0)).sum(axis=1)
         med = np.array([np.median(d[max(0, i - 10):i + 10]) for i in range(len(d))])
         cuts = [(i + 1) / VIS_FPS for i in range(len(d)) if (d[i] / (med[i] + 1) > 3 and d[i] > 12) or hd[i] > 0.5]
-        out = {"cuts": [round(c, 2) for c in cuts], "motion": [round(float(x), 2) for x in d]}
+        colors = np.concatenate([np.stack([np.bincount(fr[..., c].ravel() >> 5, minlength=8) for fr in rgb]) / (S * S)
+                                 for c in range(3)], axis=1)
+        out = {"cuts": [round(c, 2) for c in cuts], "motion": [round(float(x), 2) for x in d],
+               "colors": np.round(colors, 3).tolist()}
     try:
         cache.write_text(json.dumps(out))
     except OSError:
         pass
     return out
+
+
+def color_similarity(colors: list, t_end: float, t_start: float, span: float = 0.5) -> float:
+    """0..1: how alike the colors are just before t_end and just after t_start
+    (1 = same scene). Same camera angle or the same place keeps its colors;
+    the next clip of a compilation almost never does."""
+    if not colors:
+        return 0.0
+    c = np.asarray(colors)
+    i0, i1 = int(t_end * VIS_FPS), int(t_start * VIS_FPS)
+    n = max(1, int(span * VIS_FPS))
+    a = c[max(0, i0 - n):max(1, i0)]
+    b = c[min(len(c) - 1, i1):min(len(c), i1 + n)]
+    if len(a) == 0 or len(b) == 0:
+        return 0.0
+    a, b = a.mean(axis=0), b.mean(axis=0)
+    return float(np.minimum(a, b).sum() / 3.0)
 
 
 def clip_cuts(video: Path) -> list:
@@ -413,11 +435,17 @@ def _action_look(video: Path, topic: str, title: str, seg: tuple, model: str) ->
 
 
 def _action_candidates(video: Path, duration: float, topic: str, title: str, mix: np.ndarray,
-                       k: int, model: str | None, log) -> list:
+                       k: int, model: str | None, log, sents: list | None = None, words: list | None = None,
+                       judge_cap: int = 60) -> list:
     """Candidates for a low-talk source: one per clip of a compilation (or
     per strong peak in a long single shot), timed by looking at the frames.
     Returns [(a, b, peak, judgment)]; judgment is None when there's no AI."""
-    shots = shots_from_zones(merge_cuts(visual_profile(video)["cuts"]), duration, min_len=ACTION_MIN_SHOT_S)
+    prof = visual_profile(video)
+    all_shots = shots_from_zones(merge_cuts(prof["cuts"]), duration, min_len=0.0)
+    if len(all_shots) >= COMPILATION_MIN_SHOTS:
+        return _compilation_candidates(video, topic, title, all_shots, prof, mix, sents or [], words or [],
+                                       judge_cap, model, log)
+    shots = shots_from_zones(merge_cuts(prof["cuts"]), duration, min_len=ACTION_MIN_SHOT_S)
     if not shots:
         shots = [(0.0, round(duration, 2))]
     segs = []
@@ -456,6 +484,124 @@ def _action_candidates(video: Path, duration: float, topic: str, title: str, mix
     return out
 
 
+COMPILATION_MIN_SHOTS = 6   # a source with this many separate clips is a compilation
+CLIP_MAX_S = 30.0           # a compilation clip is kept whole up to this long
+SAME_CLIP_COLOR = 0.8       # colors this alike across a cut = same clip (a camera move, zoom or angle change)
+
+_CLIP_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "what_happens": {"type": "string"},
+        "payoff_visible": {"type": "boolean"},
+        "funny": {"type": "integer"},
+        "wild": {"type": "integer"},
+        "standalone": {"type": "integer"},
+        "fits_title": {"type": "integer"},
+        "label": {"type": "string"},
+    },
+    "required": ["what_happens", "payoff_visible", "funny", "wild", "standalone", "fits_title", "label"],
+}
+
+
+def compilation_clips(shots: list, colors: list, sents: list, max_len: float = CLIP_MAX_S,
+                      same_color: float = SAME_CLIP_COLOR) -> list:
+    """Joins the pieces between cuts back into whole clips: across a cut that
+    keeps the colors (the water slide stays blue through a shaky camera
+    move) or that someone keeps talking across. A clip only ends where the
+    picture really changes to something else."""
+    if not shots:
+        return []
+    clips = [list(shots[0])]
+    for a, b in shots[1:]:
+        pa, pb = clips[-1]
+        if a - pb < 1.0 and b - pa <= max_len:
+            talk_across = any(s["start"] < pb - 0.2 and s["end"] > a + 0.2 for s in sents)
+            if talk_across or color_similarity(colors, pb - 0.1, a + 0.2) >= same_color:
+                clips[-1][1] = b
+                continue
+        clips.append([a, b])
+    return [(round(a, 2), round(b, 2)) for a, b in clips]
+
+
+def _grid_b64(video: Path, a: float, b: float, n: int = 8) -> str | None:
+    """n frames spread over [a, b] in one image (2 rows), so the AI judges a
+    whole clip in one quick look (~4s instead of ~30s for separate frames)."""
+    import base64
+    import cv2
+    times = [a + (b - a) * (i + 0.5) / n for i in range(n)]
+    ims = [cv2.imdecode(np.frombuffer(base64.b64decode(x), np.uint8), 1) for x in _frames_b64(video, times)]
+    ims = [i for i in ims if i is not None]
+    if len(ims) < n:
+        return None
+    h = min(i.shape[0] for i in ims)
+    ims = [cv2.resize(i, (max(1, int(i.shape[1] * h / i.shape[0])), h)) for i in ims]
+    half = n // 2
+    w = min(sum(i.shape[1] for i in ims[:half]), sum(i.shape[1] for i in ims[half:]))
+    rows = [cv2.resize(np.hstack(r), (w, h)) for r in (ims[:half], ims[half:])]
+    g = np.vstack(rows)
+    g = cv2.resize(g, (1024, max(1, int(g.shape[0] * 1024 / g.shape[1]))))
+    ok, buf = cv2.imencode(".jpg", g, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    return base64.b64encode(buf).decode() if ok else None
+
+
+def _judge_clip(video: Path, a: float, b: float, topic: str, text: str, model: str) -> dict | None:
+    img = _grid_b64(video, a, b)
+    if not img:
+        return None
+    prompt = (
+        f"This image is 8 frames from ONE short video clip ({b - a:.0f}s), in reading order (top row left to "
+        f"right, then bottom row). It's a candidate for a TikTok countdown titled \"{topic}\".\n"
+        f"What's said in the clip: {text or '(nothing)'}\n\n"
+        "what_happens: one plain sentence.\n"
+        "payoff_visible: is the funny / crazy moment itself shown (not just a setup)?\n"
+        "Score 0-10, strictly - most clips are ordinary (2-4), only real standouts get 8+:\n"
+        "- funny: would people laugh out loud?\n"
+        "- wild: how shocking, crazy, painful or unbelievable is it?\n"
+        "- standalone: instantly clear with no context?\n"
+        "- fits_title: does it fit the title?\n"
+        "label: a 2-4 word name for THIS clip, like \"NOW PULL\", \"Is he dead?\", \"Slide said no\" - "
+        "specific, never generic like \"Epic Fail\". No swear words. May end with ONE emoji (😭 💀 😂 🔥 😳 🥀)."
+    )
+    return _vision_json(prompt, [img], _CLIP_SCHEMA, model)
+
+
+def _compilation_candidates(video: Path, topic: str, title: str, shots: list, prof: dict, mix: np.ndarray,
+                            sents: list, words: list, judge_cap: int, model: str | None, log) -> list:
+    """Every whole clip of a compilation is a candidate; the AI rates the
+    most promising ones (up to judge_cap) on how funny / wild they are."""
+    clips = [c for c in compilation_clips(shots, prof.get("colors") or [], sents)
+             if ACTION_MIN_SHOT_S <= c[1] - c[0] <= CLIP_MAX_S]
+    motion = np.asarray(prof.get("motion") or [0.0])
+    mref = float(np.percentile(motion, 90)) or 1.0
+
+    def promise(c):          # cheap pre-sort: loud reactions + sudden action + some length to it
+        a, b = c
+        loud = float(mix[int(a):max(int(a) + 1, int(b))].max()) if len(mix) else 0.0
+        mov = float(motion[int(a * VIS_FPS):max(int(a * VIS_FPS) + 1, int(b * VIS_FPS))].max()) / mref
+        return 0.6 * loud + 0.3 * min(1.5, mov) + 0.1 * min(1.0, (b - a) / 10)
+    log(f"  compilation: {len(shots)} shots joined into {len(clips)} whole clips; "
+        f"rating {min(len(clips), judge_cap)} of them")
+    clips.sort(key=lambda c: -promise(c))
+    clips = clips[:judge_cap]
+    out = []
+    for a, b in clips:
+        p = int(a + np.argmax(mix[int(a):max(int(a) + 1, int(b))])) if len(mix) else int(a)
+        if model is None or not model.startswith(VISION_MODELS) or _vision_failures["n"] >= 2:
+            out.append((a, b, p, None))
+            continue
+        j = _judge_clip(video, a, b, topic, _text_in(words, a, b), model)
+        if not j:
+            continue
+        ent = max(int(j.get("funny", 0)), int(j.get("wild", 0)))
+        if not j.get("payoff_visible") or ent < ACTION_MIN_INTENSITY:
+            continue
+        out.append((a, b, p, {"intensity": ent, "topic_fit": j.get("fits_title", 5),
+                              "standalone": j.get("standalone", 5), "label": j.get("label", ""),
+                              "summary": j.get("what_happens", "")}))
+    log(f"  {len(out)} clips worth considering")
+    return out
+
+
 _SWEAR_RE = re.compile(r"(?i)\b(fuck\w*|shit\w*|bitch\w*|nigg\w*|cunt\w*|dick\w*|pussy|whore|slut|fag\w*)\b")
 
 
@@ -490,7 +636,7 @@ def _clean_label(s: str) -> str:
 
 def find_candidates(video: Path, info: dict, words: list, topic: str, source_index: int,
                     max_candidates: int | None = None, log=print, model: str | None = None,
-                    action: bool | None = None) -> list:
+                    action: bool | None = None, judge_cap: int = 60) -> list:
     """Returns candidate dicts (unsorted):
         source_index, start, end, text, label, summary,
         signals: {spike, audience, intensity, topic_fit, standalone, llm}, score (0..1)
@@ -518,7 +664,8 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
         # fails, stunts, sports: the moment is what you SEE, so time it from the frames
         log(f"  (action video: little talking, timing moments from the picture)")
         windows = []
-        for a, b, p, j in _action_candidates(video, duration, topic, title, mix, k, model, log):
+        for a, b, p, j in _action_candidates(video, duration, topic, title, mix, k, model, log,
+                                             sents=sents, words=words, judge_cap=judge_cap):
             windows.append((a, b, p))
             looks[(a, b)] = j
     elif duration <= SHORT_SOURCE_S:
@@ -542,7 +689,7 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
     cands = []
     for a, b, p in windows:
         text = _text_in(words, a, b)
-        c = {"source_index": source_index, "start": a, "end": b, "peak": p, "text": text,
+        c = {"source_index": source_index, "start": a, "end": b, "peak": p, "text": text, "action": bool(action),
              "label": "", "summary": "",
              "signals": {"spike": round(float(spike[min(p, n - 1)]) if n else 0.0, 3),
                          "audience": round(moments.span_audience(curve, a, b), 3) if curve is not None else None}}

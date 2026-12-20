@@ -27,7 +27,7 @@
   root.appendChild(el('p', { class: 'sub', text: 'Make a Top 5 countdown video: give a topic and some YouTube links or clips. The app finds the strongest moments, you check and edit them, then it renders 3 hook versions (A, B, C).' }));
   const quick = el('div', { class: 'card' }, [
     el('h2', { text: 'Make one from my channels' }),
-    el('p', { class: 'sub', text: 'One click: the app picks a recent video from your ranking channels (the list below - separate from the Sources tab, which the other clip types use) that it hasn\'t used yet, finds the best moments and makes all 3 versions. Takes about 10-20 minutes.' }),
+    el('p', { class: 'sub', text: 'One click: the app picks a recent video from your ranking channels (the list below - separate from the Sources tab, which the other clip types use) that it hasn\'t used yet, (one from each of up to 3 channels, so clips come from different channels), rates every clip on how funny or wild it is, keeps the best ones whole and makes all 3 versions. Takes about 15-40 minutes.' }),
     el('div', { class: 'row' }, [
       el('select', { id: 'rkAutoChannel', style: 'background:#0c0e12;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;flex:1' },
         [el('option', { value: '', text: 'Any ranking channel' })]),

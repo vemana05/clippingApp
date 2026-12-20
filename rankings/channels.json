@@ -1,3 +1,44 @@
 {
-  "channels": []
+  "channels": [
+    {
+      "name": "BRAIN TIME",
+      "url": "https://www.youtube.com/channel/UC1Cp5caGwHvJZxHoevGoDdA",
+      "channel_id": "UC1Cp5caGwHvJZxHoevGoDdA",
+      "handle": "@brain__time",
+      "added": "2026-12-19T23:13:04",
+      "notes": ""
+    },
+    {
+      "name": "America's Funniest Home Videos",
+      "url": "https://www.youtube.com/channel/UC_zEzzq54Rm0iy7lmmZbCIg",
+      "channel_id": "UC_zEzzq54Rm0iy7lmmZbCIg",
+      "handle": "@afv",
+      "added": "2026-12-19T23:27:53",
+      "notes": ""
+    },
+    {
+      "name": "FailArmy",
+      "url": "https://www.youtube.com/channel/UCPDis9pjXuqyI7RYLJ-TTSA",
+      "channel_id": "UCPDis9pjXuqyI7RYLJ-TTSA",
+      "handle": "@failarmy",
+      "added": "2026-12-19T23:28:27",
+      "notes": ""
+    },
+    {
+      "name": "FailArmy Network",
+      "url": "https://www.youtube.com/channel/UC38EdoY4Ky_IsVJ3dEzVxAQ",
+      "channel_id": "UC38EdoY4Ky_IsVJ3dEzVxAQ",
+      "handle": "@FailArmyNetwork",
+      "added": "2026-12-19T23:29:20",
+      "notes": ""
+    },
+    {
+      "name": "This Is Happening",
+      "url": "https://www.youtube.com/channel/UCsVXjNRWJMyXViNLM2pyMfg",
+      "channel_id": "UCsVXjNRWJMyXViNLM2pyMfg",
+      "handle": "@ThisIsHappening",
+      "added": "2026-12-19T23:29:41",
+      "notes": ""
+    }
+  ]
 }

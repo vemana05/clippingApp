@@ -105,7 +105,8 @@ def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log
         # with few sources, look deeper in each so there are enough to choose from
         per = max(6, min(12, (n * 4) // max(1, len(srcs)) + 2))
         cands += picker.find_candidates(Path(s["file"]), info, words, topic, i, max_candidates=per,
-                                        log=log, model=model, action=action)
+                                        log=log, model=model, action=action,
+                                        judge_cap=max(30, 90 // max(1, len(srcs))))
     for k, c in enumerate(cands):
         c["id"] = f"c{k}"
     best = ranker.choose(cands, n)
@@ -213,15 +214,18 @@ def web_run(job_dir: Path, kind: str, versions: str = "ABC"):
             if auto:      # one-click: find the video on the approved channels first
                 from rankings import autopick
                 prog("Looking for a video on your channels", 2)
-                v = autopick.choose_video(auto.get("channel_id"), log)
-                req["sources"] = [{"url": v["url"]}]
-                req["topic"] = req.get("topic") or autopick.topic_for(v["title"], v.get("channel_name") or "", req.get("n", 5))
-                auto["video"] = {k: v.get(k) for k in ("video_id", "title", "url", "channel_name")}
+                vids = autopick.choose_videos(auto.get("channel_id"), log)
+                req["sources"] = [{"url": v["url"]} for v in vids]
+                req["topic"] = req.get("topic") or autopick.topic_for(
+                    " / ".join(v["title"] for v in vids), ", ".join(sorted({v.get("channel_name") or "" for v in vids})),
+                    req.get("n", 5))
+                auto["videos"] = [{k: v.get(k) for k in ("video_id", "title", "url", "channel_name")} for v in vids]
                 (job_dir / "request.json").write_text(json.dumps(req), encoding="utf-8")
                 write(topic=req["topic"])
             pick(req["topic"], req["sources"], req.get("n", 5), job_dir, log, prog)
             if auto:
-                autopick.mark_used(auto["video"]["video_id"], job_dir.name)
+                for v in auto["videos"]:
+                    autopick.mark_used(v["video_id"], job_dir.name)
                 write(state="rendering", stage="Making the video", pct=0)
                 render(load_plan(job_dir), versions, log, prog)
                 write(state="rendered", error=None, pid=None)
