@@ -246,6 +246,8 @@
 
   <!-- =========================== AUTOMATION =========================== -->
   <section id="tab-automation" hidden>
+    <div id="channelFinder"></div>  <!-- filled by channel_finder/panel.js -->
+    <details style="margin-top:8px;"><summary class="meta" style="cursor:pointer;margin-bottom:12px;">Older tool: clip one video every few hours (replaced by the channel finder above; leave it off)</summary>
     <div class="card">
       <h2>Scheduler</h2>
       <div class="row" style="align-items:center;gap:22px;">
@@ -271,6 +273,7 @@
       <div class="table-scroll"><table id="candTable"><thead><tr><th>#</th><th>Video</th><th class="num">Views/hour</th><th class="num">Views</th><th class="num">Age</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="candEmpty">No candidates yet. Add source channels, then click "Check sources now".</div>
     </div>
+    </details>
   </section>
 </div>
 
@@ -634,5 +637,6 @@ setInterval(() => { if (!$('tab-automation').hidden) loadScheduler(); }, 5000);
   showTab(location.hash.slice(1) || 'generate');
 })();
 </script>
+<script src="/channel-finder/panel.js"></script>
 </body>
 </html>

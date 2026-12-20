@@ -43,6 +43,7 @@ import sources  # noqa: E402
 import store  # noqa: E402
 import tiktok  # noqa: E402
 import watcher  # noqa: E402
+import channel_finder  # noqa: E402 - daily channel check -> clipping queue (channel_finder/)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024  # 4GB - covers a campaign PDF or an uploaded video file
@@ -834,6 +835,25 @@ def _scheduler_loop():
             print(f"[scheduler] error: {e}", flush=True)
 
 
+# =========================================================== channel finder
+def _finder_clip(video: dict) -> dict | None:
+    """Clips one video picked by the channel finder through the normal
+    pipeline (same as the Generate tab). Returns the finished job, or None
+    if another job is running (the finder then tries again later)."""
+    job = _new_job("channel_finder", video["url"], f"{video.get('nickname') or video.get('channel_name')}: "
+                   f"{video['title']}", video)
+    if not _claim_runner(job["id"]):
+        with jobs_lock:
+            jobs.pop(job["id"], None)
+        return None
+    _clear_downloads()
+    return run_job_blocking(job, None, None)
+
+
+app.register_blueprint(channel_finder.blueprint)
+channel_finder.configure(clip_one=_finder_clip, is_busy=lambda: _busy() or _sched_run_lock.locked())
+
+
 # ================================================================== tiktok
 @app.get("/api/tiktok/status")
 def api_tiktok_status():
@@ -893,6 +913,7 @@ def _recover_interrupted_jobs():
 def start_background():
     _recover_interrupted_jobs()
     threading.Thread(target=_scheduler_loop, daemon=True).start()
+    channel_finder.start()
 
 
 if __name__ == "__main__":
