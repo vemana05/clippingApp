@@ -28,11 +28,13 @@ JUDGE_MODELS = ["gemma3:12b", "qwen3:14b", "llama3.2:3b"]
 
 CONTEXT_BEFORE_S = 45.0     # transcript the judge sees before the candidate peak...
 CONTEXT_AFTER_S = 30.0      # ...and after it
-MIN_CLIP_S = 12.0
-MAX_CLIP_S = 60.0
-MAX_LEAD_S = 25.0           # the strongest moment must come within this many seconds of the start
+MIN_CLIP_S = 20.0           # finished length (after dead air is cut) - shorter can't carry a story
+HARD_MIN_CLIP_S = 15.0      # below this, drop the moment rather than pad it with unrelated talk
+MAX_CLIP_S = 50.0           # finished length
+MAX_LEAD_S = 15.0           # the strongest moment must come within this many seconds of the start
 MIN_JUDGE = 5.0             # overall judge score (0-10) a moment needs to be kept
 WEIGHTS = {"llm": 0.50, "audio": 0.30, "replay": 0.20}
+FINAL_RANK_MAX = 10         # how many top candidates the judge ranks side by side
 
 _CUE_RE = re.compile(
     r"\b(oh my god|omg|no way|what the|wtf|holy|bro+|yo+|let'?s go+|run+|dude|wait wait|stop|"
@@ -110,13 +112,13 @@ def _judge_prompt(numbered: str, video_title: str, video_type: str) -> str:
 Below is part of the transcript. Every word has its number in brackets. Words marked (LOUD) were shouted or said with a burst of energy - the transcript can't show tone, so trust those marks.
 
 Find the single strongest moment in this passage: a big reaction, yelling, a shocking or controversial line, a punchline, a confrontation, or a clear payoff. Then choose the clip around it:
-- start_word: the first word of the clip. Start as LATE as possible while a stranger still understands what's happening - no slow build-up, no greetings, no "so anyway". It must be the FIRST word of a sentence. The peak should come within about 10 seconds of the start.
+- start_word: the first word of the clip: the FIRST word of the sentence where this little story starts, so a stranger understands what's happening. Include only the setup that's needed - no greetings, no "so anyway", no slow build-up. The peak should come within about 10 seconds of the start.
 - peak_word: the exact word where the strongest moment hits (the scream, the punchline, the shocking line).
-- end_word: the last word, right after the reaction or payoff lands. Don't trail on.
+- end_word: the last word, once the reaction and its aftermath have played out (people reacting, the result, the punchline landing). Aim for a clip of 20-45 seconds in total; don't trail into a new topic.
 Copy the numbers exactly as shown in the brackets.
 
 Score 0-10 each: question (an open question or mystery that pulls you in), shocking (controversial / shocking / bold statement), punchline (funny), reaction (big emotional or physical reaction), conflict (argument, confrontation, tension), payoff (a clear resolution or result), standalone (makes sense with zero context).
-overall (0-10): how likely a random TikTok viewer is to stop scrolling and watch to the end. Be strict: ordinary talking is 2-4; only genuinely gripping moments get 7+.
+overall (0-10): how likely a random TikTok viewer is to stop scrolling and watch to the end. Be strict and use the whole scale: in a typical video most passages are 3-6 even when people are loud; 7-8 is a clearly great clip; 9-10 is reserved for the single best moment of the whole video.
 kind: one or two words (e.g. "reaction", "confrontation", "punchline", "reveal").
 summary: one sentence, what happens.
 hook_text: 3-7 words of on-screen text for the first 2 seconds that makes people need to see what happens - a question, bold claim or tease. It must be true to the clip; no emoji, no hashtags, no quotes.
@@ -229,7 +231,10 @@ def find_moments(words: list, video_path: Path, info: dict | None = None, num: i
         m["peak"] = haudio.loudest_near(ac, m["peak"]) if loud_at(m["peak"] - 1.5, m["peak"] + 2.5) else m["peak"]
         m["peak"] = min(max(m["peak"], m["start"]), m["end"] - 0.5)
         a_score = haudio.value_at(ac, m["peak"], radius=1.5)
-        r_score = float(rc[min(len(rc) - 1, int(m["peak"]))]) if rc is not None else None
+        # replay: the most-rewatched point anywhere in the clip (viewers rewatch the payoff,
+        # which can sit a few seconds from where the judge put the peak)
+        r_score = (float(rc[int(m["start"]):max(int(m["start"]) + 1, int(m["end"]))].max())
+                   if rc is not None else None)
         w = dict(WEIGHTS)
         if r_score is None:
             w = {"llm": 0.62, "audio": 0.38, "replay": 0.0}
@@ -246,6 +251,7 @@ def find_moments(words: list, video_path: Path, info: dict | None = None, num: i
             f"{'' if r_score is None else f', replay {r_score:.2f}'})  {m['start']:.0f}-{m['end']:.0f}s "
             f"peak {m['peak']:.1f}s  {m['summary'][:70]}")
 
+    _rank_side_by_side(judged, title, video_type, model, log)
     chosen = []
     for m in sorted(judged, key=lambda m: -m["score"]):
         if len(chosen) >= num:
@@ -255,6 +261,50 @@ def find_moments(words: list, video_path: Path, info: dict | None = None, num: i
         chosen.append(m)
     log(f"Picked {len(chosen)} of {len(judged)} judged moments in {time.time() - t0:.0f}s")
     return chosen
+
+
+_RANK_SCHEMA = {"type": "object", "properties": {"ranking": {"type": "array", "items": {"type": "integer"}}},
+                "required": ["ranking"]}
+
+
+def _rank_side_by_side(judged: list, title: str, video_type: str, model: str, log=print):
+    """One-at-a-time scores bunch up (everything is an 8 or 9), so the top
+    candidates are also ranked against each other in a single call. The
+    judge part of the score becomes half absolute score, half relative rank."""
+    top = sorted(judged, key=lambda m: -m["score"])[:FINAL_RANK_MAX]
+    if len(top) < 3:
+        return
+    listing = "\n\n".join(f"CLIP {i}: ({m['kind']}) {m['summary']}\nTranscript: {m['text'][:600]}"
+                           for i, m in enumerate(top, 1))
+    prompt = (f"These are {len(top)} candidate TikTok clips from the {video_type} video \"{title}\". Rank ALL of "
+              "them from best to worst by how likely a random viewer is to stop scrolling in the first 2 seconds "
+              "and watch to the end. Prefer clips that make sense on their own and have a real payoff; loud is "
+              "not enough. Return the clip numbers in order, best first, each exactly once.\n\n" + listing)
+    j = _llm_json(prompt, _RANK_SCHEMA, model, max_tokens=200) or {}
+    order = []
+    for k in j.get("ranking") or []:
+        if isinstance(k, int) and 1 <= k <= len(top) and k not in order:
+            order.append(k)
+    if len(order) < len(top) // 2:
+        log("  (side-by-side ranking failed - keeping the individual scores)")
+        return
+    order += [k for k in range(1, len(top) + 1) if k not in order]
+    n = len(top)
+    for pos, k in enumerate(order):
+        m = top[k - 1]
+        rel = 1 - pos / (n - 1)
+        llm_part = 0.5 * m["scores"]["llm"] / 10 + 0.5 * rel
+        w = WEIGHTS if m["scores"]["replay"] is not None else {"llm": 0.62, "audio": 0.38, "replay": 0.0}
+        m["scores"]["rank"] = pos + 1
+        m["score"] = round(w["llm"] * llm_part + w["audio"] * m["scores"]["audio"]
+                           + w["replay"] * (m["scores"]["replay"] or 0), 3)
+    log("  side-by-side ranking: " + ", ".join(f"{top[k - 1]['start']:.0f}s" for k in order))
+
+
+def finished_length(words: list, start: float, end: float) -> float:
+    """How long the clip will be once render.py shortens the long pauses."""
+    import render
+    return sum(e - s for s, e in render.keep_intervals(words, start, end))
 
 
 def _validate(j: dict, words: list, sents: list, w0: int, w1: int, excluded: list) -> dict | None:
@@ -277,17 +327,27 @@ def _validate(j: dict, words: list, sents: list, w0: int, w1: int, excluded: lis
         si += 1
         s = sents[si]["w0"]
         start = words[s]["start"]
-    while end - start > MAX_CLIP_S and ei > si:
+    def flen():
+        return finished_length(words, start, end)
+
+    while flen() > MAX_CLIP_S and ei > _sentence_of(sents, p):
         ei -= 1
         e = sents[ei]["w1"]
         end = words[e]["end"]
-    if end - start < MIN_CLIP_S:
-        # grow the end by whole sentences (reactions often continue)
-        while end - start < MIN_CLIP_S and ei + 1 < len(sents) and not excluded[ei + 1]:
-            ei += 1
-            e = sents[ei]["w1"]
-            end = words[e]["end"]
-    if end - start < MIN_CLIP_S or end - start > MAX_CLIP_S or peak > end:
+    # too short: first let the aftermath play out (up to 4 more sentences), then add
+    # setup before the start as long as the peak stays within MAX_LEAD_S
+    added = 0
+    while flen() < MIN_CLIP_S and added < 4 and ei + 1 < len(sents) and not excluded[ei + 1] \
+            and sents[ei + 1]["start"] - words[e]["end"] < 3.0:
+        ei += 1
+        added += 1
+        e = sents[ei]["w1"]
+        end = words[e]["end"]
+    while flen() < MIN_CLIP_S and si > 0 and not excluded[si - 1] and peak - sents[si - 1]["start"] <= MAX_LEAD_S:
+        si -= 1
+        s = sents[si]["w0"]
+        start = words[s]["start"]
+    if flen() < HARD_MIN_CLIP_S or flen() > MAX_CLIP_S + 10 or peak > end:
         return None
     nxt = words[e + 1]["start"] if e + 1 < len(words) else end + 1.0
     return {"start": round(max(0.0, start - 0.08), 3), "end": round(min(nxt - 0.03, end + 0.6), 3),

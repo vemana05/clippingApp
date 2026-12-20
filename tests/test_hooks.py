@@ -38,7 +38,8 @@ def test_validate():
     # start mid-sentence (word 63 = sentence 10, word 3) snaps back to the sentence start (word 60)
     m = picker._validate({"start_word": 63, "peak_word": 70, "end_word": 95}, words, sents, 0, 239, exc)
     assert m and m["w0"] == 60 and words[m["w0"]]["word"].startswith("W10"), m
-    assert m["w1"] == 95 and m["start"] < m["peak"] < m["end"]
+    assert m["w1"] >= 95 and words[m["w1"]]["word"].endswith(".") and m["start"] < m["peak"] < m["end"]
+    assert picker.finished_length(words, m["start"], m["end"]) >= picker.MIN_CLIP_S
     # numbers outside the passage are rejected
     assert picker._validate({"start_word": 5, "peak_word": 6, "end_word": 400}, words, sents, 0, 239, exc) is None
     # a peak far after the start pulls the start forward (max lead)
@@ -46,7 +47,8 @@ def test_validate():
     assert m["peak"] - words[m["w0"]]["start"] <= picker.MAX_LEAD_S, m
     # too short grows by whole sentences
     m = picker._validate({"start_word": 60, "peak_word": 61, "end_word": 62}, words, sents, 0, 239, exc)
-    assert m["end"] - m["start"] >= picker.MIN_CLIP_S and words[m["w1"]]["word"].endswith("."), m
+    assert picker.finished_length(words, m["start"], m["end"]) >= picker.MIN_CLIP_S, m
+    assert words[m["w1"]]["word"].endswith(".") and m["peak"] - m["start"] <= picker.MAX_LEAD_S + 0.5, m
     # excluded zone (sponsor read) rejected
     exc2 = [i == 11 for i in range(len(sents))]
     assert picker._validate({"start_word": 60, "peak_word": 70, "end_word": 80}, words, sents, 0, 239, exc2) is None
