@@ -77,8 +77,8 @@ def render_segment(src: Path, a: float, b: float, overlay_png: Path, out: Path, 
     inputs = ["-ss", f"{a:.3f}", "-t", f"{dur:.3f}", "-i", str(src),
               "-loop", "1", "-t", f"{dur:.3f}", "-i", str(overlay_png)]
     vf = (f"[0:v]fps={FPS},setsar=1,split=2[s1][s2];"
-          f"[s1]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=28:2,"
-          f"eq=brightness=-0.12:saturation=1.05[bg];"
+          f"[s1]scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,crop={W // 4}:{H // 4},boxblur=8:2,"
+          f"eq=brightness=-0.12:saturation=1.05,scale={W}:{H}[bg];"   # blur small, then enlarge: same look, far cheaper
           f"[s2]scale={fw}:{fh}:flags=lanczos[fg];"
           f"[bg][fg]overlay={x}:{y}[v0];[1:v]format=rgba[ov];[v0][ov]overlay=0:0[v1]")
     last, idx = "v1", 2
@@ -90,7 +90,7 @@ def render_segment(src: Path, a: float, b: float, overlay_png: Path, out: Path, 
         lst = render.overlay_frames(captions_words, dur, None, None, "full", tmp / f"cap_{out.stem}",
                                     caption_y=min(1560, y + fh + 90) if fh < 700 else 1500)
         inputs += ["-f", "concat", "-safe", "0", "-i", str(lst)]
-        vf += f";[{idx}:v]format=rgba[cp];[{last}][cp]overlay=0:0[v3]"
+        vf += f";[{idx}:v]format=rgba[cp];[{last}][cp]overlay=0:0:shortest=1[v3]"
         last, idx = "v3", idx + 1
     vf += f";[{last}]format=yuv420p[vout]"
     if info["audio"] and not mute:
@@ -100,7 +100,7 @@ def render_segment(src: Path, a: float, b: float, overlay_png: Path, out: Path, 
         af = f"anullsrc=r=44100:cl=stereo,atrim=0:{dur:.3f}[aout]"
     cmd = [core.FFMPEG_BIN, "-y", "-loglevel", "error", *inputs,
            "-filter_complex", vf + ";" + af, "-map", "[vout]", "-map", "[aout]",
-           "-t", f"{dur:.3f}", "-r", str(FPS), "-c:v", "libx264", "-preset", "medium", "-crf", "19",
+           "-t", f"{dur:.3f}", "-frames:v", str(max(1, round(dur * FPS))), "-r", str(FPS), "-c:v", "libx264", "-preset", "medium", "-crf", "19",
            "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
            "-ac", "2", str(out)]
     subprocess.run(cmd, check=True)
