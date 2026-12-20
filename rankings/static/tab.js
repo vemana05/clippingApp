@@ -25,8 +25,18 @@
 
   // ------------------------------------------------------------ layout
   root.appendChild(el('p', { class: 'sub', text: 'Make a Top 5 countdown video: give a topic and some YouTube links or clips. The app finds the strongest moments, you check and edit them, then it renders 3 hook versions (A, B, C).' }));
+  const quick = el('div', { class: 'card' }, [
+    el('h2', { text: 'Make one from my channels' }),
+    el('p', { class: 'sub', text: 'One click: the app picks a recent video from your approved channels (Sources tab) that it hasn\'t used yet, finds the best moments and makes all 3 versions. Takes about 10-20 minutes.' }),
+    el('div', { class: 'row' }, [
+      el('select', { id: 'rkAutoChannel', style: 'background:#0c0e12;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;flex:1' },
+        [el('option', { value: '', text: 'Any approved channel' })]),
+      el('input', { id: 'rkAutoTopic', type: 'text', placeholder: 'Topic (optional - made from the video title)', style: 'flex:2' }),
+      el('button', { id: 'rkAuto', text: 'Generate video' }),
+    ]),
+  ]);
   const form = el('div', { class: 'card' }, [
-    el('h2', { text: 'New ranking video' }),
+    el('h2', { text: 'New ranking video (choose the videos yourself)' }),
     el('div', { class: 'row' }, [
       el('input', { id: 'rkTopic', type: 'text', placeholder: 'Topic, e.g. Top 5 craziest Speed moments' }),
       el('input', { id: 'rkN', type: 'number', min: '3', max: '10', value: '5', style: 'flex:0 0 80px', title: 'How many entries' }),
@@ -53,7 +63,27 @@
       el('tbody')])]),
     el('div', { class: 'empty', id: 'rkJobsEmpty', text: 'None yet.' }),
   ]);
-  [form, progress, editor, results, history].forEach(n => root.appendChild(n));
+  [quick, form, progress, editor, results, history].forEach(n => root.appendChild(n));
+
+  // ------------------------------------------------------------ one click
+  async function loadChannels() {
+    try {
+      const r = await api('/api/rankings/channels');
+      const sel = $('rkAutoChannel');
+      sel.querySelectorAll('option[data-ch]').forEach(o => o.remove());
+      for (const c of r.channels) sel.appendChild(el('option', { value: c.channel_id || '', text: c.name || c.channel_id, 'data-ch': '1' }));
+    } catch (e) { /* the list just stays at "Any" */ }
+  }
+  loadChannels();
+  $('rkAuto').addEventListener('click', async () => {
+    $('rkAuto').disabled = true;
+    try {
+      const r = await postJSON('/api/rankings/auto', { channel_id: $('rkAutoChannel').value, topic: $('rkAutoTopic').value, n: 5 });
+      open(r.job_id);
+      loadJobs();
+    } catch (e) { flash('err', e.message); }
+    finally { $('rkAuto').disabled = false; }
+  });
 
   // ------------------------------------------------------------ start
   $('rkStart').addEventListener('click', async () => {

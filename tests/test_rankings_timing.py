@@ -53,5 +53,40 @@ ok(all(c["source_index"] != 3 for c in best), "a moment the AI saw as nothing ha
 ok(len(best) == 4, "better a Top 4 than filler")
 ok(picker.speech_fraction([{"start": 0, "end": 1}], 10) == 0.1, "speech share = talking time / length")
 
+print("One-click: choosing a video")
+from rankings import autopick  # noqa: E402
+autopick.sources.channels = lambda: [{"name": "Fails Co", "channel_id": "UC1", "url": "x"},
+                                     {"name": "Other", "channel_id": "UC2", "url": "y"}]
+autopick.used = lambda: {"usedVid0001": {}}
+NOW = 2_000_000_000
+
+
+def fake(ch):
+    if ch["channel_id"] == "UC1":
+        return [{"video_id": "usedVid0001", "title": "used", "duration": 600, "views": 10**9, "timestamp": NOW - 3600},
+                {"video_id": "shortVid001", "title": "short", "duration": 40, "views": 10**8, "timestamp": NOW - 3600},
+                {"video_id": "liveVid0001", "title": "live", "duration": 600, "views": 10**8, "timestamp": NOW - 3600,
+                 "live_status": "is_live"},
+                {"video_id": "goodVid0001", "title": "Funniest Sports Fails Compilation 2024 | Part 3", "duration": 600,
+                 "views": 50_000, "timestamp": NOW - 10 * 3600, "channel_name": "Fails Co"}]
+    return [{"video_id": "slowVid0001", "title": "slow", "duration": 600, "views": 1000, "timestamp": NOW - 100 * 3600,
+             "channel_name": "Other"}]
+
+
+quiet = lambda m: None  # noqa: E731
+v = autopick.choose_video(None, log=quiet, lister=fake, now=NOW)
+ok(v["video_id"] == "goodVid0001", f"skips used, too-short and live videos; most views per hour wins ({v['video_id']})")
+ok(autopick.choose_video("UC2", log=quiet, lister=fake, now=NOW)["video_id"] == "slowVid0001",
+   "a chosen channel only looks at that channel")
+try:
+    autopick.choose_video("UC9", log=quiet, lister=fake, now=NOW)
+    ok(False, "unknown channel refused")
+except autopick.NoVideo as e:
+    ok("approved" in str(e), "a channel not on the approved list is refused: " + str(e))
+t = autopick.topic_from_title("Funniest Sports Fails Compilation 2024 | Part 3")
+ok(t == "Top 5 Funniest Sports Fails", f"topic made from the title: {t!r}")
+t = autopick.topic_from_title("Top 10 Craziest Saves (HD)")
+ok(t == "Top 5 Craziest Saves", f"an existing 'Top 10' and junk dropped: {t!r}")
+
 print(f"\n{'All checks passed.' if not fails else f'{fails} check(s) FAILED.'}")
 sys.exit(1 if fails else 0)

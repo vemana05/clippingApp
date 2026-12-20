@@ -209,8 +209,24 @@ def web_run(job_dir: Path, kind: str, versions: str = "ABC"):
     try:
         if kind == "pick":
             req = json.loads((job_dir / "request.json").read_text(encoding="utf-8"))
+            auto = req.get("auto")
+            if auto:      # one-click: find the video on the approved channels first
+                from rankings import autopick
+                prog("Looking for a video on your channels", 2)
+                v = autopick.choose_video(auto.get("channel_id"), log)
+                req["sources"] = [{"url": v["url"]}]
+                req["topic"] = req.get("topic") or autopick.topic_for(v["title"], v.get("channel_name") or "", req.get("n", 5))
+                auto["video"] = {k: v.get(k) for k in ("video_id", "title", "url", "channel_name")}
+                (job_dir / "request.json").write_text(json.dumps(req), encoding="utf-8")
+                write(topic=req["topic"])
             pick(req["topic"], req["sources"], req.get("n", 5), job_dir, log, prog)
-            write(state="picked", error=None, pid=None)
+            if auto:
+                autopick.mark_used(auto["video"]["video_id"], job_dir.name)
+                write(state="rendering", stage="Making the video", pct=0)
+                render(load_plan(job_dir), versions, log, prog)
+                write(state="rendered", error=None, pid=None)
+            else:
+                write(state="picked", error=None, pid=None)
         else:
             render(load_plan(job_dir), versions, log, prog)
             write(state="rendered", error=None, pid=None)
@@ -220,7 +236,7 @@ def web_run(job_dir: Path, kind: str, versions: str = "ABC"):
         s = str(e)
         if "Private video" in s or "unavailable" in s.lower():
             msg = f"One of the YouTube links can't be downloaded (private or removed): {s[:200]}"
-        elif isinstance(e, NotImplementedError):
+        elif isinstance(e, NotImplementedError) or type(e).__name__ == "NoVideo":
             msg = s
         else:
             msg = f"{type(e).__name__}: {s[:300]}"

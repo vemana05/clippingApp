@@ -136,6 +136,36 @@ def create_job():
     return jsonify(job_id=job_id)
 
 
+@bp.get("/api/rankings/channels")
+def channels():
+    import sources
+    return jsonify(channels=[{"channel_id": c.get("channel_id"), "name": c.get("name")} for c in sources.channels()])
+
+
+@bp.post("/api/rankings/auto")
+def auto_job():
+    """One click: pick a video from an approved channel, find the moments and
+    render all 3 versions with no stops in between."""
+    body = request.get_json(silent=True) or {}
+    try:
+        n = max(3, min(10, int(body.get("n") or 5)))
+    except (TypeError, ValueError):
+        n = 5
+    job_id = time.strftime("%Y%m%d-%H%M%S")
+    if not _claim(job_id):
+        return jsonify(error="Another ranking video is being made right now - wait for it to finish"), 409
+    d = JOBS / job_id
+    d.mkdir(parents=True, exist_ok=True)
+    topic = (body.get("topic") or "").strip()
+    (d / "request.json").write_text(json.dumps({"topic": topic, "n": n, "sources": [],
+                                                "auto": {"channel_id": body.get("channel_id") or None}}),
+                                    encoding="utf-8")
+    _write_status(job_id, state="picking", stage="Looking for a video on your channels", pct=0,
+                  topic=topic or "(from the video's title)", error=None, log=[])
+    _spawn(job_id, ["--web-pick", str(d)])
+    return jsonify(job_id=job_id)
+
+
 @bp.get("/api/rankings/jobs")
 def list_jobs():
     out = []
