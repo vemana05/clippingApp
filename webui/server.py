@@ -41,10 +41,14 @@ sys.path.insert(0, str(PROJECT_DIR))
 import clip  # noqa: E402 - reuses clip.py's Ollama helpers for the caption chatbox
 import sources  # noqa: E402
 import store  # noqa: E402
+import publisher  # noqa: E402
 import tiktok  # noqa: E402
 import watcher  # noqa: E402
+import channel_finder  # noqa: E402 - daily channel check -> clipping queue (channel_finder/)
 
 app = Flask(__name__)
+from rankings.web import bp as rankings_bp  # noqa: E402 - Rankings tab (rankings/)
+app.register_blueprint(rankings_bp)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024  # 4GB - covers a campaign PDF or an uploaded video file
 
 _VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
@@ -556,7 +560,12 @@ def api_review_list():
     counts: dict = {}
     for i in store.load("review", _REVIEW_DEFAULT)["items"]:
         counts[i["status"]] = counts.get(i["status"], 0) + 1
-    return jsonify({"items": items, "counts": counts, "tiktok": tiktok.status()})
+    tt = tiktok.status()
+    if tt.get("connected"):
+        tt["quota"] = publisher.quota()
+    for i in items:
+        i["post_text"] = publisher.post_text(i.get("caption") or "", i.get("hashtags"))
+    return jsonify({"items": items, "counts": counts, "tiktok": tt})
 
 
 @app.post("/api/review/<path:item_id>/caption")
@@ -624,53 +633,44 @@ UPLOAD_POLL_MAX_SECS = 15 * 60
 
 
 def _upload_worker(item_id: str, poll_secs: float | None = None, poll_max: float | None = None):
-    poll_secs = UPLOAD_POLL_SECS if poll_secs is None else poll_secs
-    poll_max = UPLOAD_POLL_MAX_SECS if poll_max is None else poll_max
+    """Sends one review item to TikTok drafts through publisher.py (daily
+    limit, retries, plain-English errors, send log) and mirrors progress
+    onto the review card."""
     try:
         item = _review_item(item_id)
         job = _get_job(item["job_id"]) if item else None
         if not item or not job:
-            raise tiktok.TikTokError("Clip not found")
-        path = _job_dir(job) / item["filename"]
-        _update_review_item(item_id, upload={"state": "uploading", "message": "Uploading to TikTok...",
+            _update_review_item(item_id, upload={"state": "failed", "message": "Clip not found",
+                                                 "updated": _now()})
+            return
+        _update_review_item(item_id, upload={"state": "uploading", "message": "Starting upload...",
                                              "error": None, "updated": _now()})
 
-        def progress(i, n):
-            _update_review_item(item_id, upload={"message": f"Uploading to TikTok ({i}/{n} parts)...",
-                                                 "updated": _now()})
-        publish_id = tiktok.upload_to_inbox(path, on_progress=progress)
-        _update_review_item(item_id, upload={"state": "processing", "publish_id": publish_id,
-                                             "message": "Uploaded - TikTok is processing it", "updated": _now()})
-        deadline = time.time() + poll_max
-        while time.time() < deadline:
-            st = tiktok.fetch_status(publish_id)
-            s = st.get("status")
-            msg = tiktok.FRIENDLY_STATUS.get(s, s or "unknown")
-            if s == "SEND_TO_USER_INBOX":
-                _update_review_item(item_id, upload={"state": "in_inbox", "tiktok_status": s, "message": msg,
-                                                     "updated": _now()})
-                return
-            if s == "PUBLISH_COMPLETE":
-                _update_review_item(item_id, upload={"state": "posted", "tiktok_status": s, "message": msg,
-                                                     "updated": _now()})
-                return
-            if s == "FAILED":
-                reason = st.get("fail_reason") or "unknown reason"
-                _update_review_item(item_id, upload={"state": "failed", "tiktok_status": s,
-                                                     "message": f"{msg}: {reason}", "error": reason,
-                                                     "updated": _now()})
-                return
-            _update_review_item(item_id, upload={"tiktok_status": s, "message": msg, "updated": _now()})
-            time.sleep(poll_secs)
-        _update_review_item(item_id, upload={"state": "processing",
-                                             "message": "Still processing on TikTok's side - check your TikTok "
-                                                        "inbox", "updated": _now()})
+        def mirror(rec):
+            up = {"state": rec.get("state"), "message": rec.get("message"), "error": rec.get("error"),
+                  "updated": _now(), "send_id": rec.get("send_id")}
+            for k in ("publish_id", "tiktok_status"):
+                if rec.get(k):
+                    up[k] = rec[k]
+            _update_review_item(item_id, upload=up)
+        publisher.send_to_drafts(
+            _job_dir(job) / item["filename"], caption=item.get("caption") or "",
+            hashtags=item.get("hashtags") or [], ai_generated=bool(item.get("ai_generated")),
+            video_type=item.get("video_type") or "streamer_clip", source=item.get("source_url"), ref=item_id,
+            on_update=mirror, poll_secs=UPLOAD_POLL_SECS if poll_secs is None else poll_secs,
+            poll_max=UPLOAD_POLL_MAX_SECS if poll_max is None else poll_max)
     except Exception as e:
         _update_review_item(item_id, upload={"state": "failed", "message": f"Upload failed: {e}",
                                              "error": str(e), "updated": _now()})
     finally:
         with _uploads_lock:
             _uploads_running.discard(item_id)
+
+
+@app.get("/api/tiktok/sends")
+def api_tiktok_sends():
+    """The send log (newest first) and today's draft quota."""
+    return jsonify({"quota": publisher.quota(), "sends": publisher.sends()[:100]})
 
 
 # ================================================================= sources
@@ -834,10 +834,32 @@ def _scheduler_loop():
             print(f"[scheduler] error: {e}", flush=True)
 
 
+# =========================================================== channel finder
+def _finder_clip(video: dict) -> dict | None:
+    """Clips one video picked by the channel finder through the normal
+    pipeline (same as the Generate tab). Returns the finished job, or None
+    if another job is running (the finder then tries again later)."""
+    job = _new_job("channel_finder", video["url"], f"{video.get('nickname') or video.get('channel_name')}: "
+                   f"{video['title']}", video)
+    if not _claim_runner(job["id"]):
+        with jobs_lock:
+            jobs.pop(job["id"], None)
+        return None
+    _clear_downloads()
+    return run_job_blocking(job, None, None)
+
+
+app.register_blueprint(channel_finder.blueprint)
+channel_finder.configure(clip_one=_finder_clip, is_busy=lambda: _busy() or _sched_run_lock.locked())
+
+
 # ================================================================== tiktok
 @app.get("/api/tiktok/status")
 def api_tiktok_status():
-    return jsonify(tiktok.status())
+    st = tiktok.status()
+    if st.get("connected"):
+        st["quota"] = publisher.quota()
+    return jsonify(st)
 
 
 @app.get("/tiktok/connect")
@@ -893,6 +915,7 @@ def _recover_interrupted_jobs():
 def start_background():
     _recover_interrupted_jobs()
     threading.Thread(target=_scheduler_loop, daemon=True).start()
+    channel_finder.start()
 
 
 if __name__ == "__main__":
