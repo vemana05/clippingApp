@@ -113,17 +113,34 @@ ok(picker.compilation_clips(shots, colors, stretched)[-1] == (30.0, 40.0),
    "a word the speech-to-text stretched over seconds doesn't join two clips")
 ok(picker.compilation_clips([(0, 20), (20.05, 40)], [blue] * (40 * FPS), [], max_len=30) == [(0, 20), (20.05, 40)],
    "a clip never grows past 30s")
+beige1, beige2 = mix_of(5, 5, 4), mix_of(5, 5, 4)
+beige2[5], beige2[6] = 0.5, 0.5            # nearly the same colors (two beige living rooms)
+two_rooms = [beige1] * (10 * FPS) + [beige2] * (10 * FPS)
+sim = picker.color_similarity(two_rooms, 9.9, 10.2)
+ok(picker.SAME_CLIP_COLOR <= sim < picker.SURE_SAME_COLOR, f"test setup: colors only somewhat alike ({sim:.2f})")
+ok(picker.compilation_clips([(0, 9.95), (10.0, 20.0)], two_rooms, [], looks_same=lambda a, b: False)
+   == [(0, 9.95), (10.0, 20.0)], "similar colors but a different picture = two different clips")
+ok(picker.compilation_clips([(0, 9.95), (10.0, 20.0)], two_rooms, [], looks_same=lambda a, b: True)
+   == [(0, 20.0)], "similar colors and the same picture = one clip")
 a = {"source_index": 0, "start": 10, "end": 20, "action": True, "text": "", "label": "x"}
 b = {"source_index": 0, "start": 20.1, "end": 30, "action": True, "text": "", "label": "y"}
 ok(not ranker.near_duplicate(a, b), "two clips back to back in a compilation are different moments")
 
 print("Video length")
 from rankings import builder, pipeline  # noqa: E402
-ok(pipeline.trim_window(100, 123, 0, 11, moment=110) == (107.0, 118.0),
-   "a long clip keeps from 3s before it goes wrong onward")
+ok(pipeline.trim_window(100, 140, 0, 11, moment=135) == (129.0, 140.0),
+   "a long setup is cut from the start; the ending (payoff + reaction) is kept")
+ok(pipeline.trim_window(100, 123, 0, 11, moment=110) == (107.0, 123.0),
+   "it may run past its share rather than start after it goes wrong, and keeps the ending")
+ok(pipeline.trim_window(100, 140, 0, 11, moment=105) == (102.0, 118.5),
+   "only a clip far past its share loses its end")
 ok(pipeline.trim_window(100, 123, 0, 11, moment=122) == (112.0, 123.0), "a moment near the end keeps the end")
 ok(pipeline.trim_window(100, 108, 0, 11, moment=104) == (100, 108), "a short clip is never trimmed")
-ok(pipeline.trim_window(100, 123, 115, 11) == (108.5, 119.5), "without the AI: around the loudest second + reaction")
+ok(pipeline.trim_window(100, 123, 115, 11) == (109.0, 123.0), "without the AI: from before the loudest second to the end")
+said = [{"word": w, "start": t, "end": t + 0.4} for w, t in
+        [("who", 126.0), ("did", 126.5), ("this?", 127.0), ("Pluto,", 128.2), ("was", 128.7), ("it", 129.2), ("you?", 129.6)]]
+ok(pipeline.trim_window(100, 140, 0, 11, moment=135, words=said) == (128.1, 140.0),
+   "a cut-in point moves back to the start of the sentence, not mid-sentence")
 ents = [{"rank": 5 - i, "start": 0, "end": 25, "peak": 10, "action": True} for i in range(5)]
 fit = pipeline.fit_length(ents, 60, log=lambda *a: None)
 total = sum(e["end"] - e["start"] for e in fit)

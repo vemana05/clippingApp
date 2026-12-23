@@ -486,7 +486,32 @@ def _action_candidates(video: Path, duration: float, topic: str, title: str, mix
 
 COMPILATION_MIN_SHOTS = 6   # a source with this many separate clips is a compilation
 CLIP_MAX_S = 30.0           # a compilation clip is kept whole up to this long
-SAME_CLIP_COLOR = 0.8       # colors this alike across a cut = same clip (a camera move, zoom or angle change)
+SAME_CLIP_COLOR = 0.8       # colors this alike across a cut MAY be the same clip (a camera move, zoom or angle change)...
+SURE_SAME_COLOR = 0.9       # ...this alike is (the water slide stays blue); in between, the picture must match too
+SAME_PICTURE_DIFF = 30.0    # average brightness change (0-255) across a cut below which the picture is the same scene
+
+
+def picture_alike(video: Path, t_end: float, t_start: float) -> bool:
+    """True when the frame just before t_end and just after t_start show
+    the same scene (same camera, same room layout). Two different home
+    videos shot in similar beige living rooms match on colors alone, but
+    not on where things are in the picture: on 17 real cuts every pair of
+    different videos changed by 32+ and most continuations by under 30."""
+    import subprocess
+
+    def thumb(t):
+        p = subprocess.run([core.FFMPEG_BIN, "-loglevel", "error", "-ss", f"{max(0.0, t):.2f}", "-i", str(video),
+                            "-frames:v", "1", "-vf", "scale=32:18,format=gray", "-f", "rawvideo", "-"],
+                           capture_output=True, timeout=60)
+        a = np.frombuffer(p.stdout, dtype=np.uint8)
+        return a[:32 * 18].astype(np.float32) if len(a) >= 32 * 18 else None
+    try:
+        x, y = thumb(t_end - 0.25), thumb(t_start + 0.35)
+    except Exception:
+        return True               # can't tell: fall back to the colors alone
+    if x is None or y is None:
+        return True
+    return float(np.abs(x - y).mean()) < SAME_PICTURE_DIFF
 
 _CLIP_SCHEMA = {
     "type": "object",
@@ -510,11 +535,12 @@ MAX_WORD_S = 1.2            # speech-to-text sometimes stretches one word over s
 
 
 def compilation_clips(shots: list, colors: list, words: list, max_len: float = CLIP_MAX_S,
-                      same_color: float = SAME_CLIP_COLOR) -> list:
+                      same_color: float = SAME_CLIP_COLOR, looks_same=None) -> list:
     """Joins the pieces between cuts back into whole clips: across a cut that
     keeps the colors (the water slide stays blue through a shaky camera
     move) or that a word is being spoken across. A clip only ends where the
-    picture really changes to something else."""
+    picture really changes to something else. looks_same(t_end, t_start)
+    double-checks joins whose colors are only somewhat alike."""
     if not shots:
         return []
     clips = [list(shots[0])]
@@ -523,7 +549,9 @@ def compilation_clips(shots: list, colors: list, words: list, max_len: float = C
         if a - pb < 1.0 and b - pa <= max_len:
             talk_across = any(w["end"] - w["start"] <= MAX_WORD_S and w["start"] < pb - 0.1 and w["end"] > a + 0.1
                               for w in words)
-            if talk_across or color_similarity(colors, pb - 0.1, a + 0.2) >= same_color:
+            sim = color_similarity(colors, pb - 0.1, a + 0.2)
+            if talk_across or sim >= max(same_color, SURE_SAME_COLOR) or (
+                    sim >= same_color and (looks_same is None or looks_same(pb, a))):
                 clips[-1][1] = b
                 continue
         clips.append([a, b])
@@ -624,7 +652,8 @@ def _compilation_candidates(video: Path, topic: str, title: str, shots: list, pr
                             sents: list, words: list, judge_cap: int, model: str | None, log) -> list:
     """Every whole clip of a compilation is a candidate; the AI rates the
     most promising ones (up to judge_cap) on how funny / wild they are."""
-    clips = [c for c in compilation_clips(shots, prof.get("colors") or [], words)
+    clips = [c for c in compilation_clips(shots, prof.get("colors") or [], words,
+                                          looks_same=lambda t0, t1: picture_alike(video, t0, t1))
              if ACTION_MIN_SHOT_S <= c[1] - c[0] <= CLIP_MAX_S]
     motion = np.asarray(prof.get("motion") or [0.0])
     mref = float(np.percentile(motion, 90)) or 1.0
