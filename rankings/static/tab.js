@@ -176,12 +176,17 @@
 
     const list = el('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-top:14px' });
     const n = draft.entries.length;
+    const previews = [];
     draft.entries.forEach((id, i) => {
       const c = cands[id]; if (!c) return;
       const rank = n - i;
       const label = draft.labels[id] ?? c.label;
+      // Plays exactly the part the final video will use (long clips get their setup trimmed).
+      const win = { start: c.start, end: c.end };
       const vid = el('video', { src: `/api/rankings/source/${current}/${c.source_index}#t=${c.start},${c.end}`, controls: '', preload: 'metadata', style: 'width:220px;aspect-ratio:16/9;border-radius:8px;background:#000;flex:0 0 auto' });
-      vid.addEventListener('timeupdate', () => { if (vid.currentTime > c.end) { vid.pause(); vid.currentTime = c.start; } });
+      vid.addEventListener('timeupdate', () => { if (vid.currentTime > win.end) { vid.pause(); vid.currentTime = win.start; } });
+      const trimNote = el('div', { class: 'meta', style: 'color:var(--warn)' });
+      previews.push({ id, c, win, vid, trimNote });
       const labelIn = el('input', { type: 'text', value: label, maxlength: '40', style: 'padding:8px 10px;font-size:14px' });
       labelIn.addEventListener('input', () => { draft.labels[id] = labelIn.value; });
       const swap = el('select', { style: 'background:#0c0e12;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px;max-width:100%' });
@@ -200,11 +205,26 @@
             (c.comment_votes ? ` · viewers mention it in comments` : '') }),
           el('div', { class: 'meta', text: c.summary || c.text || '' }),
           el('div', { class: 'meta', text: srcLabel(c) }),
+          trimNote,
           el('div', { class: 'actions' }, [up, down, swap]),
         ]),
       ]));
     });
     editor.appendChild(list);
+    // Ask the server how the render will trim each clip in this order, then
+    // point each preview at those exact times.
+    const order = draft.entries.slice();
+    postJSON(`/api/rankings/jobs/${current}/final_times`, { entries: order }).then(r => {
+      if (draft.entries.join() !== order.join()) return;           // order changed meanwhile
+      for (const pv of previews) {
+        const t = (r.times || {})[pv.id]; if (!t) continue;
+        const [a, b] = t;
+        if (Math.abs(a - pv.c.start) < 0.05 && Math.abs(b - pv.c.end) < 0.05) continue;
+        pv.win.start = a; pv.win.end = b;
+        pv.vid.src = `/api/rankings/source/${current}/${pv.c.source_index}#t=${a},${b}`;
+        pv.trimNote.textContent = `Final video uses ${fmtS(a)}–${fmtS(b)} (${(b - a).toFixed(1)}s of ${(pv.c.end - pv.c.start).toFixed(1)}s): the setup is trimmed to keep the whole video near a minute. The preview plays exactly this part.`;
+      }
+    }).catch(() => {});
 
     const capSwitch = el('label', { class: 'switch', style: 'margin-top:14px' }, [
       el('input', { type: 'checkbox', id: 'rkCaps' }), el('span', { class: 'track' }), el('span', { text: 'Speech captions (the examples mostly skip them)' })]);
@@ -235,11 +255,24 @@
     editor.appendChild(renderBtn);
   }
 
+  // "Post to" dropdown: which connected TikTok account Send to drafts uses.
+  // Kept across re-renders so a pick isn't lost when the page refreshes.
+  const rkAccount = el('select');
+  function loadAccounts() {
+    api('/api/tiktok/status').then(s => window.fillAccountSelect && window.fillAccountSelect(rkAccount, 'rankings', s)).catch(() => {});
+  }
+  window.addEventListener('tiktok-status', (e) => window.fillAccountSelect(rkAccount, 'rankings', e.detail));
+
   function renderResults() {
     const vids = job.plan.videos || [];
     results.hidden = !vids.length; results.innerHTML = '';
     if (!vids.length) return;
     results.appendChild(el('h2', { text: 'Finished videos' }));
+    if (!rkAccount.options.length) loadAccounts();
+    results.appendChild(el('div', { class: 'row', style: 'align-items:center;gap:8px;margin-bottom:10px;' }, [
+      el('b', { text: 'Post to:' }), rkAccount,
+      el('span', { class: 'meta', text: 'Connect more TikTok accounts on the Review tab.' }),
+    ]));
     const gal = el('div', { class: 'gallery' });
     for (const v of vids) {
       const send = (job.plan.sends || {})[v.file];
@@ -247,7 +280,7 @@
       if (send && ['uploading', 'processing', 'in_inbox', 'posted'].includes(send.state)) btn.disabled = true;
       btn.addEventListener('click', async () => {
         btn.disabled = true;
-        try { await postJSON(`/api/rankings/jobs/${current}/send/${encodeURIComponent(v.file)}`); refresh(); }
+        try { await postJSON(`/api/rankings/jobs/${current}/send/${encodeURIComponent(v.file)}`, { account: rkAccount.value || null }); refresh(); loadAccounts(); }
         catch (e) { flash('err', e.message); btn.disabled = false; }
       });
       gal.appendChild(el('div', { class: 'clip-card' }, [
@@ -261,7 +294,7 @@
           el('a', { class: 'dl', href: `/api/rankings/media/${current}/${encodeURIComponent(v.file)}?dl=1` }, [el('button', { class: 'secondary', text: 'Download' })]),
           btn,
         ]),
-        send ? el('div', { class: 'meta', text: `${send.state}: ${send.message || ''}` }) : null,
+        send ? el('div', { class: 'meta', text: `${send.state}${send.account ? ` (${send.account})` : ''}: ${send.message || ''}` }) : null,
       ]));
     }
     results.appendChild(gal);

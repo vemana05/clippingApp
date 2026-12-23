@@ -209,9 +209,13 @@
         </div>
         <div class="actions">
           <a href="/tiktok/connect" id="tiktokConnectLink"><button class="secondary" id="tiktokConnectBtn">Connect TikTok</button></a>
-          <button class="secondary" id="tiktokDisconnectBtn" hidden>Disconnect</button>
         </div>
       </div>
+      <div id="tiktokAccounts" style="margin-top:10px;"></div>
+      <div class="row" id="reviewAccountRow" style="align-items:center;gap:8px;margin-top:10px;" hidden>
+        <b>Post approved clips to:</b> <select id="reviewAccount"></select>
+      </div>
+      <div class="meta" id="tiktokAddHint" style="margin-top:6px;" hidden>To add another account: log into that account on tiktok.com first (or open this app in a private window and log in there), then click <b>Add another account</b>. TikTok connects whichever account the browser is logged into. If your TikTok app is in Sandbox mode, add the new account as a <i>Target user</i> on developers.tiktok.com first.</div>
       <div class="meta" style="margin-top:10px;">Approve sends the clip to your TikTok <b>inbox/drafts</b>, not straight to your profile. TikTok doesn't let apps attach a caption, hashtags or the AI-generated label in this mode, so use <b>Copy caption</b>, then open the TikTok notification and paste it there. If a clip says <b>AI label needed</b>, turn on <i>AI-generated content</i> under "More options" before posting. TikTok allows about 5 unposted drafts per 24 hours.</div>
       <details style="margin-top:10px;" id="sendLogBox"><summary class="meta" style="cursor:pointer;">Send log (everything sent to TikTok)</summary>
         <table style="margin-top:8px;"><thead><tr><th>Sent</th><th>Video</th><th>Type</th><th>Result</th></tr></thead><tbody id="sendLogBody"></tbody></table>
@@ -335,18 +339,41 @@ async function loadTikTok() {
   try {
     const s = await api('/api/tiktok/status');
     $('tiktokPill').classList.toggle('on', !!s.connected);
-    $('tiktokPillText').textContent = s.connected ? (s.display_name ? `TikTok: ${s.display_name}` : 'TikTok connected') : 'TikTok not connected';
+    const live = (s.accounts || []).filter(a => a.connected);
+    $('tiktokPillText').textContent = !s.connected ? 'TikTok not connected' : live.length > 1 ? `TikTok: ${live.length} accounts` : (s.display_name ? `TikTok: ${s.display_name}` : 'TikTok connected');
     $('tiktokPill').title = s.message || '';
-    $('tiktokDetail').textContent = s.message + (s.redirect_uri && !s.connected ? ` (redirect URI: ${s.redirect_uri})` : '') + (s.quota ? ` · ${s.quota.message}` : '');
-    $('tiktokConnectLink').hidden = !s.configured || s.connected;
-    $('tiktokDisconnectBtn').hidden = !s.connected;
+    $('tiktokDetail').textContent = s.message + (s.redirect_uri && !s.connected ? ` (redirect URI: ${s.redirect_uri})` : '');
+    $('tiktokConnectLink').hidden = !s.configured;
+    $('tiktokConnectBtn').textContent = (s.accounts || []).length ? 'Add another account' : 'Connect TikTok';
+    $('tiktokAddHint').hidden = !s.configured || !(s.accounts || []).length;
+    const list = $('tiktokAccounts'); list.innerHTML = '';
+    (s.accounts || []).forEach(a => list.appendChild(el('div', { class: 'row', style: 'align-items:center;gap:8px;margin:4px 0;' }, [
+      el('b', { text: a.display_name }),
+      el('span', { class: 'meta', text: a.connected ? (a.quota ? a.quota.message : 'connected') : 'login expired - log into this account on tiktok.com and click Add another account' }),
+      el('button', { class: 'secondary', text: 'Disconnect', onclick: async () => {
+        if (!confirm(`Disconnect the TikTok account ${a.display_name}? You can reconnect any time.`)) return;
+        await postJSON('/api/tiktok/disconnect', { account: a.id }); loadTikTok();
+      } }),
+    ])));
+    $('reviewAccountRow').hidden = !live.length;
+    fillAccountSelect($('reviewAccount'), 'review', s);
+    window.dispatchEvent(new CustomEvent('tiktok-status', { detail: s }));
     return s;
   } catch (e) { return null; }
 }
-$('tiktokDisconnectBtn').addEventListener('click', async () => {
-  if (!confirm('Disconnect TikTok? You can reconnect any time.')) return;
-  await postJSON('/api/tiktok/disconnect'); loadTikTok();
-});
+// Fills a "Post to" dropdown with the connected TikTok accounts. Keeps the
+// user's current pick; otherwise starts on the account last used for `kind`.
+function fillAccountSelect(sel, kind, s) {
+  const keep = sel.value;
+  const live = (s.accounts || []).filter(a => a.connected);
+  sel.innerHTML = '';
+  live.forEach(a => sel.appendChild(el('option', { value: a.id, text: a.display_name + (a.quota ? ` (${a.quota.remaining} draft slots left)` : '') })));
+  if (!live.length) sel.appendChild(el('option', { value: '', text: 'No TikTok account connected' }));
+  const want = [keep, (s.for_kind || {})[kind]].find(id => id && live.some(a => a.id === id));
+  if (want) sel.value = want;
+  sel.disabled = !live.length;
+}
+window.fillAccountSelect = fillAccountSelect;
 
 // ============================== GENERATE ===============================
 const urlInput = $('url'), videoFileInput = $('videoFile'), campaignPdfInput = $('campaignPdf');
@@ -484,7 +511,7 @@ async function loadSendLog() {
   d.sends.slice(0, 30).forEach(r => tb.appendChild(el('tr', {}, [
     el('td', { class: 'meta', text: fmtTime(r.started) }),
     el('td', { text: (r.video || '').split('/').pop() }),
-    el('td', { class: 'meta', text: r.video_type || '' }),
+    el('td', { class: 'meta', text: (r.video_type || '') + (r.account ? ` → ${r.account}` : '') }),
     el('td', {}, [el('span', { class: `status-tag ${r.state}`, text: UPLOAD_LABEL[r.state] || r.state || '?' }), el('div', { class: 'meta', text: r.message || '' })]),
   ])));
   if (!d.sends.length) tb.appendChild(el('tr', {}, [el('td', { colspan: '4', class: 'meta', text: 'Nothing sent yet.' })]));
@@ -541,7 +568,7 @@ function reviewCard(item) {
     ev.target.disabled = true;
     try {
       if (caption.value !== (item.caption || '')) await saveCaption();
-      const r = await postJSON(`/api/review/${encodeURIComponent(item.id)}/${path}`);
+      const r = await postJSON(`/api/review/${encodeURIComponent(item.id)}/${path}`, path === 'reject' ? {} : { account: $('reviewAccount').value || null });
       if (path === 'approve' && !r.upload_started && (r.upload || {}).state === 'not_connected') flash('warn', 'Approved. TikTok isn\'t connected, so nothing was uploaded. Connect TikTok, then click "Upload to TikTok" on the clip.');
       loadReview();
     } catch (e) { flash('err', e.message); ev.target.disabled = false; }
@@ -657,7 +684,7 @@ setInterval(() => { if (!$('tab-automation').hidden) loadScheduler(); }, 5000);
 // ------------------------------------------------------------------ boot
 (function boot() {
   const q = new URLSearchParams(location.search);
-  if (q.get('tiktok_connected')) flash('ok', 'TikTok connected. Approved clips will now upload to your TikTok inbox.');
+  if (q.get('tiktok_connected')) flash('ok', 'TikTok account connected. Pick which account to post to with the "Post to" dropdowns.');
   if (q.get('tiktok_error')) flash('err', `TikTok connection failed: ${q.get('tiktok_error')}`);
   if (q.toString()) history.replaceState(null, '', location.pathname + location.hash);
   loadTikTok(); refreshReviewCount();

@@ -560,9 +560,7 @@ def api_review_list():
     counts: dict = {}
     for i in store.load("review", _REVIEW_DEFAULT)["items"]:
         counts[i["status"]] = counts.get(i["status"], 0) + 1
-    tt = tiktok.status()
-    if tt.get("connected"):
-        tt["quota"] = publisher.quota()
+    tt = _tiktok_status()
     for i in items:
         i["post_text"] = publisher.post_text(i.get("caption") or "", i.get("hashtags"))
     return jsonify({"items": items, "counts": counts, "tiktok": tt})
@@ -588,12 +586,22 @@ def api_review_reject(item_id):
     return jsonify(item)
 
 
+def _chosen_account(kind: str):
+    """The TikTok account picked in the page's "Post to" dropdown (remembered
+    for next time), else the one last used for this kind of video."""
+    account = ((request.get_json(silent=True) or {}).get("account") or "").strip()
+    if account:
+        tiktok.remember(kind, account)
+        return tiktok.resolve(account) or account
+    return tiktok.account_for(kind)
+
+
 @app.post("/api/review/<path:item_id>/approve")
 def api_review_approve(item_id):
     item = _review_item(item_id)
     if not item:
         abort(404)
-    item = _update_review_item(item_id, status="approved", decided=_now())
+    item = _update_review_item(item_id, status="approved", decided=_now(), account=_chosen_account("review"))
     started = _maybe_start_upload(item)
     return jsonify({**(_review_item(item_id) or item), "upload_started": started})
 
@@ -604,6 +612,7 @@ def api_review_upload(item_id):
     item = _review_item(item_id)
     if not item or item["status"] != "approved":
         return jsonify({"error": "Only approved clips can be uploaded"}), 400
+    item = _update_review_item(item_id, account=_chosen_account("review"))
     started = _maybe_start_upload(item, force=True)
     return jsonify({**(_review_item(item_id) or item), "upload_started": started})
 
@@ -613,9 +622,10 @@ _uploads_lock = threading.Lock()
 
 
 def _maybe_start_upload(item: dict, force: bool = False) -> bool:
-    if not tiktok.is_configured() or not tiktok.is_connected():
-        _update_review_item(item["id"], upload={"state": "not_connected", "message": tiktok.status()["message"],
-                                                "updated": _now()})
+    if not tiktok.is_configured() or not tiktok.is_connected(item.get("account")):
+        msg = tiktok.status()["message"] if not tiktok.status().get("connected") else \
+            "The TikTok account picked for this clip isn't connected any more - pick another and retry"
+        _update_review_item(item["id"], upload={"state": "not_connected", "message": msg, "updated": _now()})
         return False
     state = (item.get("upload") or {}).get("state")
     if state in ("uploading", "processing", "in_inbox", "posted") and not force:
@@ -657,6 +667,7 @@ def _upload_worker(item_id: str, poll_secs: float | None = None, poll_max: float
             _job_dir(job) / item["filename"], caption=item.get("caption") or "",
             hashtags=item.get("hashtags") or [], ai_generated=bool(item.get("ai_generated")),
             video_type=item.get("video_type") or "streamer_clip", source=item.get("source_url"), ref=item_id,
+            account=item.get("account"),
             on_update=mirror, poll_secs=UPLOAD_POLL_SECS if poll_secs is None else poll_secs,
             poll_max=UPLOAD_POLL_MAX_SECS if poll_max is None else poll_max)
     except Exception as e:
@@ -670,7 +681,7 @@ def _upload_worker(item_id: str, poll_secs: float | None = None, poll_max: float
 @app.get("/api/tiktok/sends")
 def api_tiktok_sends():
     """The send log (newest first) and today's draft quota."""
-    return jsonify({"quota": publisher.quota(), "sends": publisher.sends()[:100]})
+    return jsonify({"quota": publisher.quota(account=request.args.get("account")), "sends": publisher.sends()[:100]})
 
 
 # ================================================================= sources
@@ -854,12 +865,22 @@ channel_finder.configure(clip_one=_finder_clip, is_busy=lambda: _busy() or _sche
 
 
 # ================================================================== tiktok
-@app.get("/api/tiktok/status")
-def api_tiktok_status():
+def _tiktok_status() -> dict:
+    """tiktok.status() plus each account's draft quota and the account each
+    page's "Post to" dropdown should start on."""
     st = tiktok.status()
+    for a in st.get("accounts", []):
+        if a["connected"]:
+            a["quota"] = publisher.quota(account=a["id"])
     if st.get("connected"):
         st["quota"] = publisher.quota()
-    return jsonify(st)
+    st["for_kind"] = {k: tiktok.account_for(k) for k in ("review", "rankings")}
+    return st
+
+
+@app.get("/api/tiktok/status")
+def api_tiktok_status():
+    return jsonify(_tiktok_status())
 
 
 @app.get("/tiktok/connect")
@@ -885,8 +906,8 @@ def tiktok_callback():
 
 @app.post("/api/tiktok/disconnect")
 def api_tiktok_disconnect():
-    tiktok.disconnect()
-    return jsonify(tiktok.status())
+    tiktok.disconnect((request.get_json(silent=True) or {}).get("account"))
+    return jsonify(_tiktok_status())
 
 
 def _q(s: str) -> str:
