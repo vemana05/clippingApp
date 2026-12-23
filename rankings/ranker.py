@@ -78,6 +78,45 @@ def choose(cands: list, n: int = 5) -> list:
     return picked
 
 
+def final_order(shortlist: list, rates: dict, votes: dict, same: list, n: int = 5) -> list:
+    """The shortlist re-ordered by what matters most, strongest first, cut to
+    n: head-to-head wins lead; viewers (Most Replayed + comments) and the
+    AI's own score back them up. Repeats (the same clip from two channels)
+    keep only the stronger copy; one source still fills at most 2 spots when
+    there are 3+ sources."""
+    def crowd(c):
+        aud = c.get("signals", {}).get("audience")
+        v = votes.get(c["id"])
+        have = [x for x in (aud, v) if x is not None]
+        return max(have) if have else None
+
+    def final(c):
+        base, r, cr = c.get("score", 0.0), rates.get(c["id"]), crowd(c)
+        if r is None:
+            return base if cr is None else 0.75 * base + 0.25 * cr
+        if cr is None:
+            return 0.7 * r + 0.3 * base
+        return 0.55 * r + 0.25 * cr + 0.2 * base
+
+    ordered = sorted(shortlist, key=lambda c: -final(c))
+    dup_of = {}
+    for p, q in same:
+        dup_of.setdefault(p, set()).add(q)
+        dup_of.setdefault(q, set()).add(p)
+    n_sources = len({c["source_index"] for c in shortlist})
+    per_source = 2 if n_sources >= 3 else n
+    out = []
+    for c in ordered:
+        if len(out) >= n:
+            break
+        if any(o["id"] in dup_of.get(c["id"], ()) for o in out):
+            continue
+        if sum(o["source_index"] == c["source_index"] for o in out) >= per_source:
+            continue
+        out.append(dict(c, final=round(final(c), 3), crowd=crowd(c), won=rates.get(c["id"])))
+    return out
+
+
 def assign_slots(best_first: list) -> list:
     """Takes candidates sorted strongest-first and returns them in PLAY
     order (#N first ... #1 last), each with "rank" set."""

@@ -499,9 +499,10 @@ _CLIP_SCHEMA = {
         "fits_title": {"type": "integer"},
         "label": {"type": "string"},
         "goes_wrong_frame": {"type": "integer"},
+        "one_moment": {"type": "boolean"},
     },
     "required": ["what_happens", "payoff_visible", "funny", "wild", "standalone", "fits_title", "label",
-                 "goes_wrong_frame"],
+                 "goes_wrong_frame", "one_moment"],
 }
 
 
@@ -572,9 +573,51 @@ def _judge_clip(video: Path, a: float, b: float, topic: str, text: str, model: s
         "label: a 2-4 word name for THIS clip, like \"NOW PULL\", \"Is he dead?\", \"Slide said no\" - "
         "specific, never generic like \"Epic Fail\". No swear words. May end with ONE emoji (😭 💀 😂 🔥 😳 🥀).\n"
         "goes_wrong_frame: the number (1-8) of the FIRST frame where the funny / crazy thing starts happening "
-        "(the slip, the fall, the hit) - not the aftermath."
+        "(the slip, the fall, the hit) - not the aftermath.\n"
+        "one_moment: true if this is ONE continuous moment (same people, same place); false if it's several "
+        "different clips or incidents edited together."
     )
     return _vision_json(prompt, [img], _CLIP_SCHEMA, model)
+
+
+STILL_FRAC = 0.55     # a clip still this much of the time ...
+FLAT_FRAC = 0.35      # ... and this much flat color is a title card / text screen, not footage
+
+
+def still_fraction(motion, a: float, b: float) -> float:
+    """Share of [a, b] where the picture barely moves, against this video's
+    own typical movement."""
+    m = np.asarray(motion or [0.0], dtype=float)
+    seg = m[int(a * VIS_FPS):max(int(a * VIS_FPS) + 1, int(b * VIS_FPS))]
+    ref = float(np.median(m)) or 1.0
+    return float((seg < 0.15 * ref).mean()) if len(seg) else 0.0
+
+
+def flat_fraction(video: Path, a: float, b: float) -> float:
+    """Share of the picture that's flat color (median of 3 frames). Title
+    cards and text screens are mostly flat; real footage has texture."""
+    import base64
+    import cv2
+    out = []
+    for f in _frames_b64(video, [a + (b - a) * k / 4 for k in (1, 2, 3)]):
+        im = cv2.imdecode(np.frombuffer(base64.b64decode(f), np.uint8), 0)
+        if im is None:
+            continue
+        im = cv2.resize(im, (160, max(1, int(160 * im.shape[0] / im.shape[1])))).astype(float)
+        g = np.abs(cv2.Sobel(im, cv2.CV_64F, 1, 0)) + np.abs(cv2.Sobel(im, cv2.CV_64F, 0, 1))
+        out.append(float((g < 8).mean()))
+    return float(np.median(out)) if out else 0.0
+
+
+def is_graphic(video: Path, a: float, b: float, motion) -> bool:
+    """A title card, text screen or channel intro: still AND flat. (A fixed
+    security camera is still too, but its picture is full of texture.)
+    Checked before the AI ever sees it - the AI will happily describe a car
+    crash on a plain title card if the video's title is about cars."""
+    st = still_fraction(motion, a, b)
+    if st < STILL_FRAC:
+        return False
+    return st >= 0.85 or flat_fraction(video, a, b) >= FLAT_FRAC
 
 
 def _compilation_candidates(video: Path, topic: str, title: str, shots: list, prof: dict, mix: np.ndarray,
@@ -594,7 +637,15 @@ def _compilation_candidates(video: Path, topic: str, title: str, shots: list, pr
     log(f"  compilation: {len(shots)} shots joined into {len(clips)} whole clips; "
         f"rating {min(len(clips), judge_cap)} of them")
     clips.sort(key=lambda c: -promise(c))
-    clips = clips[:judge_cap]
+    kept = []
+    for c in clips:
+        if len(kept) >= judge_cap:
+            break
+        if is_graphic(video, c[0], c[1], prof.get("motion")):
+            log(f"  {c[0]:7.1f}-{c[1]:6.1f}s  skipped: title card / text screen, not a real clip")
+            continue
+        kept.append(c)
+    clips = kept
     out = []
     for a, b in clips:
         p = int(a + np.argmax(mix[int(a):max(int(a) + 1, int(b))])) if len(mix) else int(a)
@@ -606,6 +657,9 @@ def _compilation_candidates(video: Path, topic: str, title: str, shots: list, pr
             continue
         ent = max(int(j.get("funny", 0)), int(j.get("wild", 0)))
         if not j.get("payoff_visible") or ent < ACTION_MIN_INTENSITY:
+            continue
+        if j.get("one_moment") is False:          # several incidents mashed together: no clear moment to rank
+            log(f"  {a:7.1f}-{b:6.1f}s  skipped: several clips in one ({(j.get('what_happens') or '')[:60]})")
             continue
         info = {}
         gw = j.get("goes_wrong_frame")
@@ -666,7 +720,8 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
         log(f"  (no audio energy for {video.name}: {e})")
         energy = np.zeros(n)
     spike = spike_curve(energy)
-    curve = moments.audience_curve(info, duration)
+    cs = core.comment_timestamp_scores(info, n) if info.get("comments") else None
+    curve = moments.audience_curve(info, duration, cs)
     sents = moments.build_sentences(words) if words else []
 
     mix = spike if curve is None else 0.6 * spike + 0.4 * np.interp(np.arange(n), np.arange(len(curve)), curve)
@@ -728,8 +783,12 @@ def find_candidates(video: Path, info: dict, words: list, topic: str, source_ind
         if action:
             c["signals"]["spike"] = round(float(spike[int(a):max(int(a) + 1, int(np.ceil(b)))].max()) if n else 0.0, 3)
             sig = c["signals"]
-            c["score"] = round(0.8 * sig["llm"] + 0.2 * sig["spike"], 3) if sig.get("llm") is not None \
-                else combined_score(sig)
+            if sig.get("llm") is None:
+                c["score"] = combined_score(sig)
+            elif sig.get("audience") is None:
+                c["score"] = round(0.8 * sig["llm"] + 0.2 * sig["spike"], 3)
+            else:                       # real viewers (Most Replayed / timestamp comments) back the AI up
+                c["score"] = round(0.6 * sig["llm"] + 0.15 * sig["spike"] + 0.25 * sig["audience"], 3)
         else:
             c["score"] = combined_score(c["signals"])
         if not c["label"]:

@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 import clip as core  # noqa: E402
 import moments  # noqa: E402
 
-from rankings import builder, picker, ranker  # noqa: E402
+from rankings import builder, crowd, headtohead, picker, ranker  # noqa: E402
 
 OUTPUT_ROOT = ROOT / "output" / "rankings"
 WHISPER_MODEL = "small"
@@ -63,7 +63,7 @@ def ingest(sources: list, job_dir: Path, log=print, progress=None) -> list:
             raise NotImplementedError("Searching approved channels isn't built yet")
         if s.get("url"):
             log(f"Downloading {s['url']}")
-            path, info = core.download_video(s["url"])
+            path, info = core.download_video(s["url"], get_comments=True)   # top comments: what viewers loved
             core.save_info_cache(path, info)
         else:
             path, info = core.load_local_video(Path(s["file"]))
@@ -78,10 +78,16 @@ def ingest(sources: list, job_dir: Path, log=print, progress=None) -> list:
         wf.write_text(json.dumps(words), encoding="utf-8")
         inf = job_dir / f"source{i}.info.json"
         slim = {k: info.get(k) for k in ("title", "duration", "heatmap", "channel", "uploader", "webpage_url")}
+        slim["comments"] = crowd.slim_comments(info.get("comments"))
+        log(f"  viewers: {'Most Replayed graph' if slim.get('heatmap') else 'no Most Replayed graph yet'}, "
+            f"{len(slim['comments'])} top comments")
         inf.write_text(json.dumps(slim), encoding="utf-8")
         out.append({"url": s.get("url"), "file": str(path), "title": info.get("title") or path.stem,
                     "duration": info.get("duration"), "words_file": str(wf), "info_file": str(inf)})
     return out
+
+
+SHORTLIST_EXTRA = 3        # this many more than n go head to head, so a strong late find can still get in
 
 
 def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log=print, progress=None) -> dict:
@@ -109,7 +115,25 @@ def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log
                                         judge_cap=max(30, 90 // max(1, len(srcs))))
     for k, c in enumerate(cands):
         c["id"] = f"c{k}"
-    best = ranker.choose(cands, n)
+    shortlist = ranker.choose(cands, n + SHORTLIST_EXTRA)
+    if progress:
+        progress("Comparing the best clips head to head", 92)
+    comments = {}
+    for i, s in enumerate(srcs):
+        coms = json.loads(Path(s["info_file"]).read_text()).get("comments") or []
+        if coms:
+            comments[i] = coms
+    votes = crowd.comment_votes(shortlist, comments, model, log) if comments else {}
+    rates, same = headtohead.run(shortlist, srcs, topic, model, log)
+    best = ranker.final_order(shortlist, rates, votes, same, n)
+    for c in cands:                      # keep what decided the order, for the editor and for checking later
+        hit = next((b for b in best if b["id"] == c["id"]), None)
+        if c["id"] in votes:
+            c["comment_votes"] = votes[c["id"]]
+        if c["id"] in rates:
+            c["head_to_head"] = rates[c["id"]]
+        if hit:
+            c["final"] = hit["final"]
     if len(best) < n:
         log(f"Only found {len(best)} distinct moments (asked for {n}) - add more sources for a full list")
     play = ranker.assign_slots(best)

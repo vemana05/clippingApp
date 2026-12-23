@@ -218,7 +218,8 @@ def _public_cand(c: dict, plan: dict) -> dict:
     return {"id": c["id"], "source_index": c["source_index"], "source_title": src.get("title"),
             "source_url": src.get("url"), "start": c["start"], "end": c["end"],
             "label": plan.get("labels", {}).get(c["id"]) or c["label"], "summary": c.get("summary"),
-            "score": c.get("score"), "signals": c.get("signals"), "text": (c.get("text") or "")[:300]}
+            "score": c.get("score"), "signals": c.get("signals"), "text": (c.get("text") or "")[:300],
+            "head_to_head": c.get("head_to_head"), "comment_votes": c.get("comment_votes")}
 
 
 @bp.get("/api/rankings/jobs/<job_id>")

@@ -17,8 +17,17 @@ follows `STYLE_GUIDE.md`.
      transcript. It scores intensity, topic fit and "makes sense alone", and
      writes the 2-4 word label.
 3. **Rank** (`ranker.py`): repeated moments are dropped (same time, same words
-   or same picture, e.g. one clip in two compilations). The strongest moment
-   goes first (#5) and the second-strongest goes last (#1).
+   or same picture, e.g. one clip in two compilations). The best 8 then go
+   head to head (`headtohead.py`): the AI sees two clips at a time, both ways
+   round, and picks the one more people would stop scrolling for. That
+   win rate leads the final order, with what viewers did (Most Replayed,
+   timestamp comments, and comments the AI matches to a clip, `crowd.py`)
+   and the AI's own score backing it up. The same look catches a clip
+   re-uploaded by two channels. The strongest moment goes first (#5) and the
+   second-strongest goes last (#1).
+   One-click prefers source videos at least 4 days old, because YouTube only
+   shows Most Replayed by then. Clips that are several incidents edited
+   together are skipped.
 4. **Check and edit** in the tab: swap, reorder, rename, change the title,
    turn captions on or off.
 5. **Render** (`builder.py`) makes versions A, B and C, each with a

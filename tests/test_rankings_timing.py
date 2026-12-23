@@ -75,6 +75,8 @@ def fake(ch):
 
 quiet = lambda m: None  # noqa: E731
 v = autopick.choose_video(None, log=quiet, lister=fake, now=NOW)
+ok(v["video_id"] == "slowVid0001", f"a video old enough for Most Replayed beats a newer one ({v['video_id']})")
+v = autopick.choose_video(None, log=quiet, lister=lambda ch: fake(ch) if ch["channel_id"] == "UC1" else [], now=NOW)
 ok(v["video_id"] == "goodVid0001", f"skips used, too-short and live videos; most views per hour wins ({v['video_id']})")
 ok(autopick.choose_video("UC2", log=quiet, lister=fake, now=NOW)["video_id"] == "slowVid0001",
    "a chosen channel only looks at that channel")
@@ -133,6 +135,42 @@ cols = [0.0] * 100
 cols[85:95] = [5.0] * 10
 ok(builder.action_center(cols, 0.75) > 0.55, "a wide clip's zoom follows where things move")
 ok(builder.action_center([0.0] * 100, 0.75) == 0.5, "nothing moving: zoom in the middle")
+
+print("Viewers and head to head")
+from rankings import crowd, headtohead  # noqa: E402
+coms = crowd.slim_comments([{"text": "2:31 💀", "like_count": 900}, {"text": "the guy on the slide had me crying",
+                            "like_count": 50}, {"text": "First!", "like_count": 3}, {"text": " ", "like_count": 1}])
+ok(coms[0]["likes"] == 900 and len(coms) == 3, "comments saved most-liked first, empty ones dropped")
+ok([c["text"] for c in crowd.usable(coms)] == ["the guy on the slide had me crying"],
+   "only comments that can describe a clip are matched (no bare timestamps, no 'First!')")
+ok(crowd.comment_votes([], {0: coms}, None) == {}, "no AI: no comment votes, nothing breaks")
+rng = np.random.default_rng(1)
+fa = rng.normal(size=(10, 576))
+fb = fa[[1, 3, 5, 7, 9, 0, 2]] + rng.normal(scale=0.3, size=(7, 576))
+fc = rng.normal(size=(10, 576))
+for f in (fa, fb, fc):
+    f -= f.mean(axis=1, keepdims=True)
+    f /= f.std(axis=1, keepdims=True)
+ok(headtohead.visual_match(fa, fb) > 0.8, "the same footage (re-uploaded, a bit noisier) is caught as a repeat")
+ok(headtohead.visual_match(fa, fc) < 0.3, "different footage is not a repeat")
+
+
+def cand(i, src, score, aud=None):
+    return {"id": f"c{i}", "source_index": src, "score": score, "signals": {"audience": aud}, "label": f"x{i}"}
+
+
+sl = [cand(0, 0, 0.90), cand(1, 1, 0.85), cand(2, 2, 0.80), cand(3, 0, 0.78), cand(4, 1, 0.70, aud=0.9)]
+order = ranker.final_order(sl, {"c0": 0.2, "c1": 0.5, "c2": 0.9, "c3": 0.6, "c4": 0.6}, {}, [("c1", "c2")], 4)
+ids = [c["id"] for c in order]
+ok(ids[0] == "c2", f"the clip that wins head to head leads, not the one the AI scored highest: {ids}")
+ok("c1" not in ids, "a repeat of a clip already in keeps only the stronger copy")
+ok(ids.index("c4") < ids.index("c3"), "viewers (Most Replayed) lift a clip with equal wins")
+ok(len(ranker.final_order(sl, {}, {}, [], 5)) == 5, "no AI: falls back to the scores")
+
+mot = [5.0] * 300 + [0.1] * 50 + [5.0] * 100
+ok(picker.still_fraction(mot, 30, 35) == 1.0 and picker.still_fraction(mot, 0, 10) == 0.0,
+   "a title card (picture standing still) is told apart from footage")
+ok(not picker.is_graphic(Path("missing.mp4"), 0, 10, mot), "moving footage is never treated as a title card")
 
 print("Blurred side filler")
 from rankings import builder  # noqa: E402

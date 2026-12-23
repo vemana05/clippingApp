@@ -19,7 +19,7 @@
     if (s.topic_fit != null) parts.push(`fits topic ${s.topic_fit}/10`);
     if (s.standalone != null) parts.push(`makes sense alone ${s.standalone}/10`);
     if (s.spike != null) parts.push(`loudness spike ${Math.round(s.spike * 100)}%`);
-    if (s.audience != null) parts.push(`Most Replayed ${Math.round(s.audience * 100)}%`);
+    if (s.audience != null) parts.push(`viewers (Most Replayed + comments) ${Math.round(s.audience * 100)}%`);
     return parts.join(' · ');
   }
 
@@ -195,7 +195,9 @@
         badge, vid,
         el('div', { style: 'flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px' }, [
           labelIn,
-          el('div', { class: 'meta', text: `Score ${c.score?.toFixed(2)} — ${sigText(c.signals)}` }),
+          el('div', { class: 'meta', text: `Score ${c.score?.toFixed(2)} — ${sigText(c.signals)}` +
+            (c.head_to_head != null ? ` · won ${Math.round(c.head_to_head * 100)}% head to head` : '') +
+            (c.comment_votes ? ` · viewers mention it in comments` : '') }),
           el('div', { class: 'meta', text: c.summary || c.text || '' }),
           el('div', { class: 'meta', text: srcLabel(c) }),
           el('div', { class: 'actions' }, [up, down, swap]),
