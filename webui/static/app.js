@@ -175,6 +175,7 @@ const STATES = {
   sending: { label: 'Sending', cls: 'making' },
   sent: { label: 'In drafts', cls: 'sent' },
   failed: { label: 'Failed', cls: 'fail' },
+  cancelled: { label: 'Cancelled', cls: 'off' },
   discarded: { label: 'Discarded', cls: 'off' },
 };
 const sticker = (state, extra) => h('span', { class: `sticker ${STATES[state]?.cls || ''} ${extra || ''}` }, STATES[state]?.label || state);

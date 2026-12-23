@@ -114,11 +114,13 @@
         note: state === 'failed' ? up.message : null });
     }
     const weekAgo = Date.now() - 7 * 86400e3;
+    // A failed try doesn't need attention once a later try of the same video ran.
+    const laterTry = (j) => (jobs.jobs || []).some(o => o.url && o.url === j.url && o.id > j.id && o.status !== 'error');
     for (const j of jobs.jobs || []) {
       if (j.status === 'running') out.push({ type: 'clips', id: j.id, state: 'making', when: toMs(j.created), href: `#/making/clips/${j.id}`,
         title: jobTitle(j), sub: j.stage });
-      else if ((j.status === 'error' || j.status === 'cancelled') && j.origin !== 'channel_finder' && toMs(j.created) > weekAgo)
-        out.push({ type: 'clips', id: j.id, state: 'failed', when: toMs(j.created), href: `#/making/clips/${j.id}`,
+      else if ((j.status === 'error' || j.status === 'cancelled') && j.origin !== 'channel_finder' && toMs(j.created) > weekAgo && !laterTry(j))
+        out.push({ type: 'clips', id: j.id, state: j.status === 'cancelled' ? 'cancelled' : 'failed', when: toMs(j.created), href: `#/making/clips/${j.id}`,
           title: jobTitle(j), sub: j.status === 'cancelled' ? 'Cancelled' : 'Stopped before the clips were made' });
     }
     for (const q of (finder && finder.queue) || []) {

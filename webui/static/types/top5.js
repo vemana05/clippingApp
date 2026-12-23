@@ -163,7 +163,7 @@
       const base = { type: 'top5', id: j.id, when: ms, title: j.topic && !j.topic.startsWith('(') ? j.topic : 'Top 5 video' };
       if (j.state === 'picking' || j.state === 'rendering') out.push({ ...base, state: 'making', href: `#/making/top5/${j.id}`, sub: j.state === 'picking' ? 'Finding moments' : 'Rendering' });
       else if (j.state === 'picked') out.push({ ...base, state: hidden.has('top5', j.id) ? 'discarded' : 'needs', href: `#/making/top5/${j.id}`, sub: 'Check the moments, then render' });
-      else if (j.state === 'error' || j.state === 'cancelled') out.push({ ...base, state: hidden.has('top5', j.id) ? 'discarded' : 'failed', href: `#/making/top5/${j.id}`, sub: j.state === 'cancelled' ? 'Cancelled' : 'Stopped before it finished' });
+      else if (j.state === 'error' || j.state === 'cancelled') out.push({ ...base, state: hidden.has('top5', j.id) ? 'discarded' : j.state === 'cancelled' ? 'cancelled' : 'failed', href: `#/making/top5/${j.id}`, sub: j.state === 'cancelled' ? 'Cancelled' : 'Stopped before it finished' });
       else if (j.state === 'rendered') {
         const p = (details[j.id] || {}).plan || {};
         const vids = p.videos || [];
