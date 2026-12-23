@@ -423,6 +423,7 @@ def _job_public(job: dict) -> dict:
         "shortfall": job.get("shortfall"), "summary": job.get("summary"),
         "output_dir": job.get("output_dir"), "error": job["error"], "elapsed": round(elapsed, 1),
         "num_clips": job.get("num_clips") or NUM_CLIPS, "url": job.get("url"),
+        "title": (job.get("video") or {}).get("title") or "",
     }
 
 
@@ -1032,6 +1033,12 @@ def _q(s: str) -> str:
 @app.get("/")
 def index():
     return send_from_directory(Path(__file__).parent, "index.html")
+
+
+@app.get("/classic")
+def classic():
+    """The old one-page layout, kept for a while in case something is missing."""
+    return send_from_directory(Path(__file__).parent, "classic.html")
 
 
 def _recover_interrupted_jobs():
