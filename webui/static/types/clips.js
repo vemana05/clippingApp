@@ -79,7 +79,7 @@
   // --------------------------------------------------------------- making
   async function poll(id) {
     const j = await api(`/api/status/${id}`);
-    const out = { title: j.title || j.label || 'Streamer clips', elapsed: j.elapsed, detail: j.stage, step: stepOf(j.stage || '') };
+    const out = { title: j.title || j.label || 'Streamer clips', elapsed: j.elapsed, fraction: (j.progress || 0) / 100, detail: j.stage, step: stepOf(j.stage || '') };
     const notes = (j.warnings || []).map(w => w.text).filter(Boolean);
     if ((j.failures || []).length) notes.push(`${j.failures.length} clip(s) failed: ` + j.failures.map(f => `clip ${f.clip}: ${f.error}`).join('; '));
     out.notes = notes;

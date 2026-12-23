@@ -74,8 +74,9 @@
       notes: [] };
     const first = plan && plan.videos && plan.videos[0];
     switch (st.state) {
-      case 'picking': return { ...out, state: 'running', step: 0, canCancel: true };
-      case 'rendering': return { ...out, state: 'running', step: 2, canCancel: true };
+      // Finding moments is ~80% of the time on past runs, rendering ~20%.
+      case 'picking': return { ...out, state: 'running', step: 0, canCancel: true, fraction: 0.8 * (st.pct || 0) / 100 };
+      case 'rendering': return { ...out, state: 'running', step: 2, canCancel: true, fraction: 0.8 + 0.2 * (st.pct || 0) / 100 };
       case 'picked': return { ...out, state: 'needs', step: 1 };
       case 'rendered': return first ? { ...out, state: 'done', next: `#/review/top5/${id}/${encodeURIComponent(first.file)}` } : { ...out, state: 'needs', step: 1 };
       case 'cancelled': return { ...out, state: 'cancelled', resume: plan ? `#/making/top5/${id}/edit` : null };

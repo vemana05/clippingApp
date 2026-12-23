@@ -133,7 +133,9 @@
     }
     if (s.error) return { ...out, state: 'failed', error: s.error, retry: () => '#/generate/stories' };
     if (s.video) return { ...out, state: 'done', next: `#/review/stories/${id}` };
-    return { ...out, state: 'running', step: phase(s.stage || ''), detail: s.stage, canCancel: false,
+    const ph = phase(s.stage || ''), of = /(\d+) of (\d+)/.exec(s.stage || '');
+    return { ...out, state: 'running', step: ph, detail: s.stage, canCancel: false,
+      fraction: (ph + (of ? (+of[1] - 1) / +of[2] : 0.3)) / 4,
       cancelNote: 'Stories can’t be stopped once started yet.' };
   }
 
