@@ -66,7 +66,11 @@
     const j = await api(`${R}/jobs/${id}`);
     const st = j.status || {}, plan = j.plan;
     const topic = (plan && plan.topic) || st.topic || '';
-    const out = { title: topic && !topic.startsWith('(') ? topic : 'Top 5 video', detail: st.stage, elapsed: st.started ? (Date.now() / 1000 - st.started) : null,
+    // Job ids are their start time (YYYYMMDD-HHMMSS), which gives the elapsed timer.
+    const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(id);
+    const startMs = m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
+    const out = { title: topic && !topic.startsWith('(') ? topic : 'Top 5 video', detail: st.stage,
+      elapsed: st.started ? (Date.now() / 1000 - st.started) : startMs ? (Date.now() - startMs) / 1000 : null,
       notes: [] };
     const first = plan && plan.videos && plan.videos[0];
     switch (st.state) {
