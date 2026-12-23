@@ -93,9 +93,11 @@ def _spawn(job_id: str, args: list):
     def wait():
         code = proc.wait()
         logf.close()
-        if code != 0 and _get_status(job_id).get("state") in ("picking", "rendering"):
+        if _running.get("cancelled"):  # the child may have written progress after Cancel: Cancel wins
+            _write_status(job_id, state="cancelled", stage="Cancelled", error=None)
+        elif code != 0 and _get_status(job_id).get("state") in ("picking", "rendering"):
             _write_status(job_id, state="error", error=f"It stopped unexpectedly (see {d.name}/run.log)")
-        _running.update(job=None, proc=None)
+        _running.update(job=None, proc=None, cancelled=False)
     threading.Thread(target=wait, daemon=True).start()
 
 
@@ -303,6 +305,27 @@ def render_job(job_id):
         return jsonify(error="Another ranking video is being made right now - wait for it to finish"), 409
     _write_status(job_id, state="rendering", stage="Rendering...", pct=0, error=None, log=[])
     _spawn(job_id, ["--web-render", str(d), versions])
+    return jsonify(ok=True)
+
+
+@bp.post("/api/rankings/jobs/<job_id>/cancel")
+def cancel_job(job_id):
+    """Stops finding moments or rendering for this job. A cancelled render
+    keeps the picked moments, so it can be rendered again later."""
+    import os
+    import signal
+    _job_dir(job_id)
+    proc = _running.get("proc")
+    if _running.get("job") != job_id or not proc or proc.poll() is not None:
+        return jsonify(error="This ranking video isn't being made right now"), 409
+    was = _get_status(job_id).get("state")
+    _running["cancelled"] = True
+    _write_status(job_id, state="cancelled", stage="Cancelled", error=None,
+                  cancelled_from=was)
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)  # started with start_new_session=True: stops ffmpeg/whisper too
+    except (ProcessLookupError, PermissionError):
+        proc.terminate()
     return jsonify(ok=True)
 
 
