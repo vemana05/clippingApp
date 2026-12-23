@@ -122,19 +122,27 @@ def sends() -> list:
 
 
 # ---------------------------------------------------------------- quota
-def _counts_against_limit(rec: dict, now: float) -> bool:
+def _rec_account(rec: dict) -> str | None:
+    """Which connected account a logged send went to. Sends logged before
+    multi-account support only have a display name (or nothing = default)."""
+    return rec.get("account_id") or tiktok.resolve(rec.get("account")) or tiktok.resolve()
+
+
+def _counts_against_limit(rec: dict, now: float, account: str | None = None) -> bool:
+    if account and _rec_account(rec) != account:
+        return False
     if now - rec.get("started_ts", 0) > WINDOW_S:
         return False
     # it reached TikTok (has a publish_id) and hasn't been posted or failed
     return bool(rec.get("publish_id")) and rec.get("state") not in ("posted", "failed")
 
 
-def refresh_statuses(max_checks: int = 10):
+def refresh_statuses(max_checks: int = 10, account: str | None = None):
     """Asks TikTok about recent drafts so ones you've posted free their slot."""
     now = time.time()
-    for rec in [r for r in sends() if _counts_against_limit(r, now)][:max_checks]:
+    for rec in [r for r in sends() if _counts_against_limit(r, now, account)][:max_checks]:
         try:
-            st = tiktok.fetch_status(rec["publish_id"])
+            st = tiktok.fetch_status(rec["publish_id"], _rec_account(rec))
         except Exception:
             return
         state = STATE_FROM_STATUS.get(st.get("status"))
@@ -143,11 +151,14 @@ def refresh_statuses(max_checks: int = 10):
                      "updated": _now()})
 
 
-def quota(refresh: bool = False) -> dict:
+def quota(refresh: bool = False, account: str | None = None) -> dict:
+    """Draft slots left for one account (TikTok's limit is per account);
+    the default account if none given."""
+    account = tiktok.resolve(account)
     if refresh:
-        refresh_statuses()
+        refresh_statuses(account=account)
     now = time.time()
-    active = [r for r in sends() if _counts_against_limit(r, now)]
+    active = [r for r in sends() if _counts_against_limit(r, now, account)]
     remaining = max(0, DAILY_DRAFT_LIMIT - len(active))
     out = {"limit": DAILY_DRAFT_LIMIT, "used": len(active), "remaining": remaining, "next_free_at": None}
     if not remaining and active:
@@ -167,19 +178,22 @@ def _now() -> str:
 def send_to_drafts(video_path, caption: str = "", hashtags=None, ai_generated: bool = False,
                    video_type: str = "unknown", source: str | None = None, ref: str | None = None,
                    meta: dict | None = None, on_update=None, poll_secs: float | None = None,
-                   poll_max: float | None = None) -> dict:
-    """Uploads one video to the connected account's TikTok drafts and waits
+                   poll_max: float | None = None, account: str | None = None) -> dict:
+    """Uploads one video to a connected account's TikTok drafts (`account`:
+    open_id or display name; default account if None) and waits
     (up to poll_max) for TikTok to confirm. Never raises: the returned record
     has state "in_inbox" / "posted" / "processing" / "failed" / "blocked" and a
     plain-English `message`. on_update(record) is called on every change."""
     poll_secs = POLL_SECS if poll_secs is None else poll_secs
     poll_max = POLL_MAX_SECS if poll_max is None else poll_max
     video_path = Path(video_path)
+    key = tiktok.resolve(account)
     rec = {"send_id": uuid.uuid4().hex[:12], "started": _now(), "started_ts": time.time(),
            "video": str(video_path), "video_type": video_type, "source": source, "ref": ref,
            "caption": caption, "hashtags": normalize_hashtags(hashtags),
            "post_text": post_text(caption, hashtags), "ai_generated": bool(ai_generated),
-           "ai_label_needed": bool(ai_generated), "account": tiktok.tokens().get("display_name"),
+           "ai_label_needed": bool(ai_generated), "account": tiktok.tokens(key).get("display_name") if key else account,
+           "account_id": key,
            "meta": meta or {}}
 
     def update(**changes):
@@ -192,13 +206,15 @@ def send_to_drafts(video_path, caption: str = "", hashtags=None, ai_generated: b
                 pass
 
     _append(rec)
-    if not tiktok.is_configured() or not tiktok.is_connected():
-        update(state="blocked", message=tiktok.status()["message"], error="not_connected")
+    if not tiktok.is_configured() or not key or not tiktok.is_connected(key):
+        msg = tiktok.status()["message"] if not account or not tiktok.is_configured() else \
+            f"TikTok account {rec['account'] or account} isn't connected - connect it on the Review tab"
+        update(state="blocked", message=msg, error="not_connected")
         return rec
     if not video_path.is_file():
         update(state="failed", message=f"Video file not found: {video_path}", error="missing_file")
         return rec
-    q = quota(refresh=True)
+    q = quota(refresh=True, account=key)
     if not q["remaining"]:
         update(state="blocked", message=q["message"], error="daily_limit")
         return rec
@@ -206,11 +222,12 @@ def send_to_drafts(video_path, caption: str = "", hashtags=None, ai_generated: b
     try:
         update(state="uploading", message="Uploading to TikTok...")
         publish_id = tiktok.upload_to_inbox(
-            video_path, on_progress=lambda i, n: update(message=f"Uploading to TikTok ({i}/{n} parts)..."))
+            video_path, on_progress=lambda i, n: update(message=f"Uploading to TikTok ({i}/{n} parts)..."),
+            account=key)
         update(state="processing", publish_id=publish_id, message="Uploaded - TikTok is processing it")
         deadline = time.time() + poll_max
         while time.time() < deadline:
-            st = tiktok.fetch_status(publish_id)
+            st = tiktok.fetch_status(publish_id, key)
             s = st.get("status")
             state = STATE_FROM_STATUS.get(s)
             if state == "failed":
@@ -219,7 +236,8 @@ def send_to_drafts(video_path, caption: str = "", hashtags=None, ai_generated: b
                        message=f"TikTok rejected the upload: {friendly_error(reason)}")
                 return rec
             if state:
-                msg = ("In your TikTok drafts - open TikTok, paste the caption"
+                whose = f"{rec['account']}'s" if rec["account"] else "your"
+                msg = (f"In {whose} TikTok drafts - open TikTok, paste the caption"
                        + (", turn on the AI-generated label" if ai_generated else "") + " and post"
                        if state == "in_inbox" else "Posted from your TikTok drafts")
                 update(state=state, tiktok_status=s, message=msg)
@@ -244,13 +262,14 @@ if __name__ == "__main__":
     ap.add_argument("--hashtags", default="", help="comma or space separated")
     ap.add_argument("--ai", action="store_true", help="video is AI-generated (reminds you to label it)")
     ap.add_argument("--type", default="manual")
+    ap.add_argument("--account", default=None, help="TikTok account display name (default account if omitted)")
     a = ap.parse_args()
     if not a.video:
-        print(quota(refresh=True)["message"])
+        print(quota(refresh=True, account=a.account)["message"])
         for r in sends()[:15]:
             print(f"{r['started']}  {r.get('state', '?'):10} {r.get('video_type', ''):12} {Path(r['video']).name}"
                   f"  {r.get('message', '')}")
     else:
         r = send_to_drafts(a.video, a.caption, re.split(r"[,\s]+", a.hashtags) if a.hashtags else [],
-                           a.ai, a.type, on_update=lambda r: print(f"  [{r.get('state')}] {r.get('message')}"))
+                           a.ai, a.type, account=a.account, on_update=lambda r: print(f"  [{r.get('state')}] {r.get('message')}"))
         print("\nPaste in TikTok:\n  " + r["post_text"])

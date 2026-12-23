@@ -218,7 +218,8 @@ def _public_cand(c: dict, plan: dict) -> dict:
     return {"id": c["id"], "source_index": c["source_index"], "source_title": src.get("title"),
             "source_url": src.get("url"), "start": c["start"], "end": c["end"],
             "label": plan.get("labels", {}).get(c["id"]) or c["label"], "summary": c.get("summary"),
-            "score": c.get("score"), "signals": c.get("signals"), "text": (c.get("text") or "")[:300]}
+            "score": c.get("score"), "signals": c.get("signals"), "text": (c.get("text") or "")[:300],
+            "head_to_head": c.get("head_to_head"), "comment_votes": c.get("comment_votes")}
 
 
 @bp.get("/api/rankings/jobs/<job_id>")
@@ -244,6 +245,22 @@ def get_job(job_id):
                        "entries": chosen, "alternates": alts[:20], "videos": last, "model": plan.get("model"),
                        "sends": plan.get("sends", {})}
     return jsonify(res)
+
+
+@bp.post("/api/rankings/jobs/<job_id>/final_times")
+def final_times(job_id):
+    """Where each entry will really start and end in the rendered video (long
+    clips get their setup trimmed), for the given play order, so the
+    previews show exactly what gets rendered."""
+    plan = _read_plan(_job_dir(job_id))
+    if not plan:
+        abort(404)
+    ids = (request.get_json(silent=True) or {}).get("entries") or plan["entries"]
+    try:
+        times = pipeline.final_times(plan, [str(i) for i in ids])
+    except Exception as e:
+        return jsonify(error=f"Couldn't work out the final timings: {e}"), 500
+    return jsonify(times={k: [a, b] for k, (a, b) in times.items()})
 
 
 @bp.post("/api/rankings/jobs/<job_id>/plan")
@@ -324,14 +341,20 @@ def send(job_id, filename):
 
     def mirror(rec):
         p = _read_plan(d) or plan
-        p.setdefault("sends", {})[video.name] = {k: rec.get(k) for k in ("state", "message", "post_text", "started")}
+        p.setdefault("sends", {})[video.name] = {k: rec.get(k) for k in ("state", "message", "post_text", "started", "account")}
         pipeline.save_plan(p)
+
+    import tiktok
+    account = ((request.get_json(silent=True) or {}).get("account") or "").strip()
+    if account:
+        tiktok.remember("rankings", account)
+    account = (tiktok.resolve(account) or account) if account else tiktok.account_for("rankings")
 
     def work():
         publisher.send_to_drafts(video, plan.get("caption") or "", plan.get("hashtags") or [], False,
                                  video_type="ranking", source=job_id, ref=video.name,
                                  meta={"hook_version": meta.get("hook_version"), "topic": plan.get("topic")},
-                                 on_update=mirror)
+                                 on_update=mirror, account=account)
     mirror({"state": "uploading", "message": "Starting upload..."})
     threading.Thread(target=work, daemon=True).start()
     return jsonify(ok=True)

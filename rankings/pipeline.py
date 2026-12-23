@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 import clip as core  # noqa: E402
 import moments  # noqa: E402
 
-from rankings import builder, picker, ranker  # noqa: E402
+from rankings import builder, crowd, headtohead, picker, ranker  # noqa: E402
 
 OUTPUT_ROOT = ROOT / "output" / "rankings"
 WHISPER_MODEL = "small"
@@ -63,7 +63,7 @@ def ingest(sources: list, job_dir: Path, log=print, progress=None) -> list:
             raise NotImplementedError("Searching approved channels isn't built yet")
         if s.get("url"):
             log(f"Downloading {s['url']}")
-            path, info = core.download_video(s["url"])
+            path, info = core.download_video(s["url"], get_comments=True)   # top comments: what viewers loved
             core.save_info_cache(path, info)
         else:
             path, info = core.load_local_video(Path(s["file"]))
@@ -78,10 +78,16 @@ def ingest(sources: list, job_dir: Path, log=print, progress=None) -> list:
         wf.write_text(json.dumps(words), encoding="utf-8")
         inf = job_dir / f"source{i}.info.json"
         slim = {k: info.get(k) for k in ("title", "duration", "heatmap", "channel", "uploader", "webpage_url")}
+        slim["comments"] = crowd.slim_comments(info.get("comments"))
+        log(f"  viewers: {'Most Replayed graph' if slim.get('heatmap') else 'no Most Replayed graph yet'}, "
+            f"{len(slim['comments'])} top comments")
         inf.write_text(json.dumps(slim), encoding="utf-8")
         out.append({"url": s.get("url"), "file": str(path), "title": info.get("title") or path.stem,
                     "duration": info.get("duration"), "words_file": str(wf), "info_file": str(inf)})
     return out
+
+
+SHORTLIST_EXTRA = 3        # this many more than n go head to head, so a strong late find can still get in
 
 
 def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log=print, progress=None) -> dict:
@@ -109,7 +115,25 @@ def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log
                                         judge_cap=max(30, 90 // max(1, len(srcs))))
     for k, c in enumerate(cands):
         c["id"] = f"c{k}"
-    best = ranker.choose(cands, n)
+    shortlist = ranker.choose(cands, n + SHORTLIST_EXTRA)
+    if progress:
+        progress("Comparing the best clips head to head", 92)
+    comments = {}
+    for i, s in enumerate(srcs):
+        coms = json.loads(Path(s["info_file"]).read_text()).get("comments") or []
+        if coms:
+            comments[i] = coms
+    votes = crowd.comment_votes(shortlist, comments, model, log) if comments else {}
+    rates, same = headtohead.run(shortlist, srcs, topic, model, log)
+    best = ranker.final_order(shortlist, rates, votes, same, n)
+    for c in cands:                      # keep what decided the order, for the editor and for checking later
+        hit = next((b for b in best if b["id"] == c["id"]), None)
+        if c["id"] in votes:
+            c["comment_votes"] = votes[c["id"]]
+        if c["id"] in rates:
+            c["head_to_head"] = rates[c["id"]]
+        if hit:
+            c["final"] = hit["final"]
     if len(best) < n:
         log(f"Only found {len(best)} distinct moments (asked for {n}) - add more sources for a full list")
     play = ranker.assign_slots(best)
@@ -159,50 +183,96 @@ MAX_TOTAL_S = 60.0                     # a Top 5 TikTok that runs past a minute 
 RANK_CAP_S = {1: 16.0, 2: 13.0}        # #1 gets the most time; the rest get OTHER_CAP_S
 OTHER_CAP_S = 11.0
 MIN_CAP_S = 7.0
-AFTER_PAYOFF_S = 4.5                   # keep this much of the reaction after the loudest second
 LEAD_S = 3.0                           # keep this much before the moment starts going wrong
+NO_AI_LEAD_S = 6.0                     # without the AI's moment: this much before the loudest second
+STRETCH = 1.5                          # a clip may run this much past its share rather than lose its start
 
 
-def trim_window(a: float, b: float, peak: float, cap: float, moment: float | None = None) -> tuple:
-    """The best `cap` seconds of [a, b]. With `moment` (when the AI saw it
-    start going wrong): from a few seconds before it onward. Otherwise
-    around the loudest second plus the reaction after it. What's cut is
-    setup at the start and a long tail of nothing at the end."""
+def _snap_start(t: float, a: float, words: list | None) -> float:
+    """Moves a cut-in point back so it doesn't land mid-word, and back to
+    the start of the sentence if that's under 2s earlier."""
+    if not words:
+        return t
+    ws = sorted(words, key=lambda w: w["start"])
+    for w in ws:
+        if w["start"] < t < w["end"]:
+            t = w["start"]
+            break
+    for i, w in enumerate(ws):
+        if t - 2.0 <= w["start"] <= t:
+            prev = ws[i - 1] if i else None
+            if prev is None or prev["word"].rstrip().endswith((".", "?", "!")) or w["start"] - prev["end"] >= 0.5:
+                t = w["start"]
+                break
+    return max(a, round(t - 0.1, 2))
+
+
+def _snap_end(t: float, b: float, words: list | None) -> float:
+    """Moves a cut-out point forward so it doesn't stop mid-word."""
+    for w in words or []:
+        if w["start"] < t < w["end"]:
+            return min(b, w["end"] + 0.1)
+    return t
+
+
+def trim_window(a: float, b: float, peak: float, cap: float, moment: float | None = None,
+                words: list | None = None) -> tuple:
+    """The part of [a, b] to show when the clip is longer than `cap`.
+    The ending is the payoff and the reaction, so it is kept: what goes is
+    setup at the start, down to a few seconds before the moment it starts
+    going wrong (the AI's `moment`, else a bit before the loudest second).
+    If that still runs past `cap` the clip may stretch up to STRETCH x cap
+    before anything is cut from the end."""
     if b - a <= cap:
         return a, b
-    if moment is not None:
-        start = max(a, min(moment, b) - LEAD_S)
-    else:
-        start = max(a, min(max(peak, a), b) + AFTER_PAYOFF_S - cap)
-    end = min(b, start + cap)
-    start = max(a, end - cap)
+    keep_from = max(a, (moment - LEAD_S) if moment is not None else (peak - NO_AI_LEAD_S))
+    start = min(b - cap, keep_from)
+    end = min(b, start + cap * STRETCH)
+    start = _snap_start(start, a, words)
+    end = _snap_end(end, b, words)
     return round(start, 2), round(end, 2)
 
 
 def fit_length(entries: list, max_total: float = MAX_TOTAL_S, log=print) -> list:
     """Trims entries so the whole video stays around max_total. Only clips
     timed from the picture (fails, stunts) are trimmed; talking clips keep
-    their sentences whole."""
+    their sentences whole. The Rankings tab shows these same trimmed times
+    in its previews, so what you check is what gets rendered."""
     caps = {id(e): RANK_CAP_S.get(e["rank"], OTHER_CAP_S) for e in entries}
     fixed = sum(e["end"] - e["start"] for e in entries if not e.get("action"))
     act = [e for e in entries if e.get("action")]
-    want = sum(min(e["end"] - e["start"], caps[id(e)]) for e in act)
     room = max_total - fixed
-    if act and want > room > 0:
-        scale = room / want
+
+    def trimmed(e):
+        if not e.get("action"):
+            return float(e["start"]), float(e["end"])
+        return trim_window(float(e["start"]), float(e["end"]), float(e.get("peak", e["end"] - 2)), caps[id(e)],
+                           e.get("moment"), e.get("words"))
+
+    for _ in range(12):           # shrink everyone's share until the whole video fits (or can't shrink more)
+        total = sum(b - a for a, b in map(trimmed, act))
+        if not act or room <= 0 or total <= room + 1 or all(caps[id(e)] <= MIN_CAP_S for e in act):
+            break
         for e in act:
-            caps[id(e)] = max(MIN_CAP_S, caps[id(e)] * scale)
+            caps[id(e)] = max(MIN_CAP_S, caps[id(e)] * max(0.6, room / total))
     out = []
     for orig in entries:
         e = dict(orig)
-        if e.get("action"):
-            a, b = trim_window(float(e["start"]), float(e["end"]), float(e.get("peak", e["end"] - 2)), caps[id(orig)],
-                               e.get("moment"))
-            if b - a < e["end"] - e["start"] - 0.2:
-                log(f"  #{e['rank']}: trimmed {e['end'] - e['start']:.1f}s to {b - a:.1f}s (kept the moment + reaction)")
-                e["start"], e["end"] = a, b
+        a, b = trimmed(orig)
+        if b - a < e["end"] - e["start"] - 0.2:
+            log(f"  #{e['rank']}: trimmed {e['end'] - e['start']:.1f}s to {b - a:.1f}s (cut setup, kept the ending)")
+            e["start"], e["end"] = a, b
         out.append(e)
     return out
+
+
+def final_times(plan: dict, ids: list | None = None) -> dict:
+    """{candidate id: (start, end)} as the render will cut them, for the
+    entries in `ids` (play order; default the saved order)."""
+    p = dict(plan, entries=list(ids or plan["entries"]))
+    p["entries"] = [i for i in p["entries"] if i in {c["id"] for c in plan["candidates"]}]
+    entries = fit_length(play_entries(p), float(plan.get("max_total") or MAX_TOTAL_S), log=lambda *a: None)
+    return {e["id"]: (e["start"], e["end"]) for e in entries}
 
 
 def render(plan: dict, versions: str = "ABC", log=print, progress=None) -> list:

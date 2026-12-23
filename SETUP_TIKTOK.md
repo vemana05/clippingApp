@@ -171,3 +171,20 @@ ever expires, click **Connect TikTok** again.
 | "Login session expired" after authorizing | You took more than 15 minutes, or restarted the app midway. Click Connect TikTok again. |
 | Upload failed: `duration_check_failed`, `picture_size_check_failed`, … | TikTok rejected that particular video. Check the clip plays normally. |
 | Using a different port or address | Set `TIKTOK_REDIRECT_URI=` in `.env` to the new address, and register the same address in Step 4. |
+
+## More than one TikTok account
+
+You can connect several accounts (for example one for rankings videos and
+one for story videos) and choose which one each video goes to.
+
+1. If your app is in **Sandbox** mode, add the new account as a **Target
+   user** on developers.tiktok.com first (same place as Step 6).
+2. On tiktok.com, log into the new account (or open the app in a private
+   browser window and log in there). TikTok connects whichever account the
+   browser is logged into.
+3. In the app's **Review** tab, click **Add another account**.
+
+Each place you send from has a **Post to** dropdown: "Post approved clips
+to" on the Review tab, and "Post to" above the finished videos on the
+Rankings tab. Each one remembers your last pick. The 5-drafts-a-day limit
+counts separately for each account.

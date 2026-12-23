@@ -23,9 +23,13 @@ Docs checked 2026-11-30 (see BUILD_NOTES.md for what was/wasn't verifiable):
   in this mode.
 
 Config comes from .env (TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, optional
-TIKTOK_REDIRECT_URI). Tokens are stored in state/tiktok_tokens.json
-(gitignored). Missing config is not an error - the app just shows
-"TikTok not connected".
+TIKTOK_REDIRECT_URI). Several TikTok accounts can be connected at once
+(e.g. one for rankings, one for stories); their tokens are stored in
+state/tiktok_accounts.json (gitignored), keyed by TikTok's open_id, with
+one marked default. An old single-account state/tiktok_tokens.json is
+moved in automatically. Every token/upload function takes an optional
+`account` (open_id or display name); leaving it out means the default.
+Missing config is not an error - the app just shows "TikTok not connected".
 """
 from __future__ import annotations
 
@@ -60,7 +64,7 @@ DEFAULT_REDIRECT_URI = "http://127.0.0.1:5050/tiktok/callback/"
 CHUNK_SIZE = 10_000_000
 REFRESH_MARGIN_S = 300  # refresh the access token when it has < 5 min left
 
-_TOKENS_DEFAULT: dict = {}
+_ACCOUNTS_DEFAULT: dict = {"accounts": {}, "default": None, "by_kind": {}}
 _pending_auth: dict = {}  # state -> {"verifier", "created"}
 _token_lock = threading.Lock()
 
@@ -107,27 +111,100 @@ def is_configured() -> bool:
     return bool(c["client_key"] and c["client_secret"])
 
 
-def tokens() -> dict:
-    return store.load("tiktok_tokens", _TOKENS_DEFAULT)
+# -------------------------------------------------------------- accounts
+def _load() -> dict:
+    """All connected accounts. Folds in the old single-account file (and
+    anything a test or older code writes there) under its open_id."""
+    with store.lock():
+        data = store.load("tiktok_accounts", _ACCOUNTS_DEFAULT)
+        data.setdefault("accounts", {})
+        data.setdefault("by_kind", {})
+        legacy = store.load("tiktok_tokens", {})
+        if legacy.get("refresh_token"):
+            key = legacy.get("open_id") or "default"
+            data["accounts"].setdefault(key, {}).update(legacy)
+            if data.get("default") not in data["accounts"]:
+                data["default"] = key
+            store.save("tiktok_accounts", data)
+            store.save("tiktok_tokens", {})
+        if data.get("default") not in data["accounts"]:
+            data["default"] = next(iter(data["accounts"]), None)
+        return data
 
 
-def is_connected() -> bool:
-    t = tokens()
+def _alive(t: dict) -> bool:
     return bool(t.get("refresh_token")) and t.get("refresh_expires_at", 0) > time.time()
 
 
+def resolve(account: str | None = None) -> str | None:
+    """open_id for an account given by open_id or display name (any case);
+    None means the default account. Returns None if there's no match."""
+    data = _load()
+    if not account:
+        return data.get("default")
+    if account in data["accounts"]:
+        return account
+    for key, t in data["accounts"].items():
+        if (t.get("display_name") or "").lower() == str(account).lower():
+            return key
+    return None
+
+
+def tokens(account: str | None = None) -> dict:
+    key = resolve(account)
+    return dict(_load()["accounts"].get(key) or {}) if key else {}
+
+
+def _save_tokens(key: str, t: dict):
+    def fn(data):
+        data.setdefault("accounts", {})[key] = t
+        if data.get("default") not in data["accounts"]:
+            data["default"] = key
+    store.update("tiktok_accounts", _ACCOUNTS_DEFAULT, fn)
+
+
+def accounts() -> list:
+    """[{id, display_name, connected, default}] for every stored account."""
+    data = _load()
+    return [{"id": key, "display_name": t.get("display_name") or "TikTok account", "connected": _alive(t),
+             "default": key == data.get("default")} for key, t in data["accounts"].items()]
+
+
+def account_for(kind: str) -> str | None:
+    """The account last chosen for this kind of video ("rankings",
+    "review", ...), else the default account."""
+    data = _load()
+    key = data["by_kind"].get(kind)
+    return key if key in data["accounts"] else data.get("default")
+
+
+def remember(kind: str, account: str):
+    key = resolve(account)
+    if key:
+        store.update("tiktok_accounts", _ACCOUNTS_DEFAULT,
+                     lambda data: data.setdefault("by_kind", {}).__setitem__(kind, key))
+
+
+def is_connected(account: str | None = None) -> bool:
+    return _alive(tokens(account))
+
+
 def status() -> dict:
-    t = tokens()
+    accts = accounts()
+    live = [a for a in accts if a["connected"]]
     if not is_configured():
-        return {"configured": False, "connected": False,
+        return {"configured": False, "connected": False, "accounts": accts,
                 "message": "TikTok not connected - add TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET to .env "
                            "(see SETUP_TIKTOK.md)"}
-    if not is_connected():
-        return {"configured": True, "connected": False, "message": "TikTok not connected - click Connect TikTok",
+    if not live:
+        return {"configured": True, "connected": False, "accounts": accts,
+                "message": "TikTok not connected - click Connect TikTok",
                 "redirect_uri": config()["redirect_uri"]}
-    return {"configured": True, "connected": True, "display_name": t.get("display_name") or "",
+    t = tokens()
+    names = ", ".join(a["display_name"] for a in live)
+    return {"configured": True, "connected": True, "accounts": accts, "display_name": t.get("display_name") or "",
             "open_id": t.get("open_id"), "scope": t.get("scope"),
-            "message": f"Connected to TikTok{(' as ' + t['display_name']) if t.get('display_name') else ''}"}
+            "message": f"Connected to TikTok as {names}"}
 
 
 # ------------------------------------------------------------------ http
@@ -168,17 +245,17 @@ def _json_call(method: str, url: str, headers: dict, payload, form: bool = False
     return data
 
 
-def _authed_call(method: str, url: str, payload) -> dict:
+def _authed_call(method: str, url: str, payload, account: str | None = None) -> dict:
     """A Content Posting API call with the user's token. If TikTok says the
     token is invalid (e.g. revoked early or clock skew), refresh once and
     retry; on rate limits or TikTok server errors, wait and retry twice."""
     for attempt in range(3):
         try:
-            return _json_call(method, url, {"Authorization": f"Bearer {access_token()}"}, payload)
+            return _json_call(method, url, {"Authorization": f"Bearer {access_token(account)}"}, payload)
         except TikTokError as e:
             if e.code == "access_token_invalid" and attempt == 0:
                 with _token_lock:
-                    refresh()
+                    refresh(account)
                 continue
             if (e.code in ("rate_limit_exceeded", "internal_error") or (e.http_status or 0) >= 500) and attempt < 2:
                 time.sleep(15 * (attempt + 1))
@@ -211,9 +288,12 @@ def build_auth_url() -> str:
     return AUTHORIZE_URL + "?" + urllib.parse.urlencode(params)
 
 
-def _save_token_response(data: dict):
+def _save_token_response(data: dict, key: str | None = None) -> dict:
+    """key: the account being refreshed; None for a new login (stored
+    under the open_id TikTok returns, so a second login adds an account)."""
     now = time.time()
-    t = tokens()
+    key = key or data.get("open_id") or "default"
+    t = dict(_load()["accounts"].get(key) or {})
     t.update({
         "access_token": data["access_token"],
         "refresh_token": data["refresh_token"],  # rotated on every refresh - always replace
@@ -223,7 +303,7 @@ def _save_token_response(data: dict):
         "refresh_expires_at": now + int(data.get("refresh_expires_in", 180 * 86400)),
         "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
     })
-    store.save("tiktok_tokens", t)
+    _save_tokens(key, t)
     return t
 
 
@@ -243,12 +323,13 @@ def exchange_code(code: str, state: str) -> dict:
     if "access_token" not in data:
         raise TikTokError(f"Token response had no access_token: {str(data)[:300]}")
     t = _save_token_response(data)
-    _try_fetch_display_name()
-    return t
+    _try_fetch_display_name(t.get("open_id") or "default")
+    return tokens(t.get("open_id") or "default")
 
 
-def refresh() -> dict:
-    t = tokens()
+def refresh(account: str | None = None) -> dict:
+    key = resolve(account)
+    t = tokens(key)
     if not t.get("refresh_token"):
         raise TikTokError("Not connected to TikTok")
     c = config()
@@ -260,34 +341,43 @@ def refresh() -> dict:
     }, form=True)
     if "access_token" not in data:
         raise TikTokError(f"Refresh response had no access_token: {str(data)[:300]}")
-    return _save_token_response(data)
+    return _save_token_response(data, key)
 
 
-def access_token() -> str:
+def access_token(account: str | None = None) -> str:
     """A valid access token, refreshing first if it's (nearly) expired."""
     with _token_lock:
-        t = tokens()
+        t = tokens(account)
         if not t.get("refresh_token"):
-            raise TikTokError("TikTok not connected")
+            raise TikTokError("TikTok not connected" + (f" (account {account})" if account else ""))
         if t.get("refresh_expires_at", 0) <= time.time():
             raise TikTokError("TikTok login expired (180 days) - click Connect TikTok again")
         if t.get("expires_at", 0) - REFRESH_MARGIN_S <= time.time():
-            t = refresh()
+            t = refresh(account)
         return t["access_token"]
 
 
-def disconnect():
+def disconnect(account: str | None = None):
+    """Forgets one account (the default if none given)."""
+    key = resolve(account)
     store.save("tiktok_tokens", {})
 
+    def fn(data):
+        data.setdefault("accounts", {}).pop(key, None)
+        data["by_kind"] = {k: v for k, v in data.get("by_kind", {}).items() if v != key}
+        if data.get("default") not in data["accounts"]:
+            data["default"] = next(iter(data["accounts"]), None)
+    store.update("tiktok_accounts", _ACCOUNTS_DEFAULT, fn)
 
-def _try_fetch_display_name():
+
+def _try_fetch_display_name(key: str):
     try:
-        code, _, raw = _http("GET", USER_INFO_URL, {"Authorization": f"Bearer {access_token()}"})
+        code, _, raw = _http("GET", USER_INFO_URL, {"Authorization": f"Bearer {access_token(key)}"})
         user = (json.loads(raw or b"{}").get("data") or {}).get("user") or {}
         if user.get("display_name"):
-            t = tokens()
+            t = tokens(key)
             t["display_name"] = user["display_name"]
-            store.save("tiktok_tokens", t)
+            _save_tokens(key, t)
     except Exception:
         pass  # cosmetic only
 
@@ -312,16 +402,17 @@ def plan_chunks(video_size: int, chunk_size: int = CHUNK_SIZE) -> tuple:
     return chunk_size, total, ranges
 
 
-def upload_to_inbox(video_path: Path, on_progress=None) -> str:
-    """Uploads one video to the connected user's TikTok inbox. Returns the
-    publish_id (poll fetch_status with it)."""
+def upload_to_inbox(video_path: Path, on_progress=None, account: str | None = None) -> str:
+    """Uploads one video to a connected account's TikTok inbox (default
+    account if none given). Returns the publish_id (poll fetch_status with
+    it, same account)."""
     video_path = Path(video_path)
     size = video_path.stat().st_size
     chunk_size, total, ranges = plan_chunks(size)
     data = _authed_call("POST", INBOX_INIT_URL, {
         "source_info": {"source": "FILE_UPLOAD", "video_size": size,
                         "chunk_size": chunk_size, "total_chunk_count": total},
-    })
+    }, account)
     d = data.get("data") or {}
     publish_id, upload_url = d.get("publish_id"), d.get("upload_url")
     if not publish_id or not upload_url:
@@ -349,10 +440,10 @@ def upload_to_inbox(video_path: Path, on_progress=None) -> str:
     return publish_id
 
 
-def fetch_status(publish_id: str) -> dict:
+def fetch_status(publish_id: str, account: str | None = None) -> dict:
     """Returns TikTok's status dict: {"status": PROCESSING_UPLOAD |
     SEND_TO_USER_INBOX | PUBLISH_COMPLETE | FAILED, "fail_reason": ...}."""
-    data = _authed_call("POST", STATUS_URL, {"publish_id": publish_id})
+    data = _authed_call("POST", STATUS_URL, {"publish_id": publish_id}, account)
     return data.get("data") or {}
 
 

@@ -172,7 +172,7 @@ def main():
     assert hashlib.sha256(fake.verifier_seen.encode()).hexdigest() == q["code_challenge"]
     st = c.get("/api/tiktok/status").json
     assert st["connected"] and st["display_name"] == "Test Creator"
-    assert (store.STATE_DIR / "tiktok_tokens.json").exists()
+    assert (store.STATE_DIR / "tiktok_accounts.json").exists()
     print("3. callback ok, tokens stored, PKCE verifier matches challenge; status:", st["message"])
 
     # 4. Upload the approved clip (it was approved while disconnected)

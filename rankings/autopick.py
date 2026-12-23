@@ -5,7 +5,8 @@ Sources tab list the other clip types use) to turn into a Top 5.
 
 Which video: from the chosen channel (or all approved channels), the recent
 uploads that aren't live, are 1-40 minutes long and haven't been used for a
-ranking video before; the one getting the most views per hour wins. Used
+ranking video before. Videos 4+ days old come first (YouTube's Most Replayed
+graph exists by then); among them the one getting the most views per hour wins. Used
 videos are remembered in state/rankings_used.json.
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ from rankings import channels as rk_channels  # noqa: E402
 RECENT_PER_CHANNEL = 20
 MIN_S, MAX_S = 60, 40 * 60        # shorter has too few moments; longer takes ages to download and transcribe
 _USED = "rankings_used"
+MIN_AGE_H = 96                   # YouTube shows Most Replayed only once a video is ~3-4 days old
 
 
 class NoVideo(ValueError):
@@ -38,6 +40,8 @@ def mark_used(video_id: str, job_id: str):
 
 
 def _usable(vids: list, done: dict, now: float) -> list:
+    """Unused, not live, right length; videos old enough to have Most
+    Replayed come first (best views per hour), then newer ones."""
     out = []
     for v in vids:
         d = v.get("duration") or 0
@@ -46,8 +50,9 @@ def _usable(vids: list, done: dict, now: float) -> list:
         if not (MIN_S <= d <= MAX_S):
             continue
         age_h = max(6.0, (now - v["timestamp"]) / 3600) if v.get("timestamp") else 24 * 30.0
-        out.append({**v, "views_per_hour": (v.get("views") or 0) / age_h})
-    return sorted(out, key=lambda v: -v["views_per_hour"])
+        out.append({**v, "views_per_hour": (v.get("views") or 0) / age_h,
+                    "has_replayed": age_h >= MIN_AGE_H})
+    return sorted(out, key=lambda v: (not v["has_replayed"], -v["views_per_hour"]))
 
 
 def choose_videos(channel_id: str | None, log=print, lister=None, now: float | None = None,
@@ -79,10 +84,11 @@ def choose_videos(channel_id: str | None, log=print, lister=None, now: float | N
     if channel_id:
         picked = per_channel[0][:2]
     else:
-        per_channel.sort(key=lambda vs: -vs[0]["views_per_hour"])
+        per_channel.sort(key=lambda vs: (not vs[0]["has_replayed"], -vs[0]["views_per_hour"]))
         picked = [vs[0] for vs in per_channel[:max_videos]]
     for v in picked:
-        log(f"Picked: {v['title']} ({v.get('channel_name')}, {round((v.get('duration') or 0) / 60)} min)")
+        log(f"Picked: {v['title']} ({v.get('channel_name')}, {round((v.get('duration') or 0) / 60)} min"
+            + ("" if v.get("has_replayed") else ", too new for Most Replayed") + ")")
     return picked
 
 
