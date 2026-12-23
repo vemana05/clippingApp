@@ -104,7 +104,7 @@ def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log
     cands = []
     for i, s in enumerate(srcs):
         if progress:
-            progress(f"Finding moments in source {i + 1}/{len(srcs)}", 45 + 45 * i / max(1, len(srcs)))
+            progress(f"Finding moments in source {i + 1}/{len(srcs)}", 45 + 25 * i / max(1, len(srcs)))
         log(f"Finding moments in: {s['title']}")
         words = json.loads(Path(s["words_file"]).read_text())
         info = json.loads(Path(s["info_file"]).read_text())
@@ -117,14 +117,17 @@ def pick(topic: str, sources: list, n: int = 5, job_dir: Path | None = None, log
         c["id"] = f"c{k}"
     shortlist = ranker.choose(cands, n + SHORTLIST_EXTRA)
     if progress:
-        progress("Comparing the best clips head to head", 92)
+        progress("Comparing the best clips head to head", 70)
     comments = {}
     for i, s in enumerate(srcs):
         coms = json.loads(Path(s["info_file"]).read_text()).get("comments") or []
         if coms:
             comments[i] = coms
     votes = crowd.comment_votes(shortlist, comments, model, log) if comments else {}
-    rates, same = headtohead.run(shortlist, srcs, topic, model, log)
+    rates, same = headtohead.run(
+        shortlist, srcs, topic, model, log,
+        on_look=(lambda k, t: progress(f"Comparing the best clips head to head ({k} of {t})", 70 + 29 * k / t))
+        if progress else None)
     best = ranker.final_order(shortlist, rates, votes, same, n)
     for c in cands:                      # keep what decided the order, for the editor and for checking later
         hit = next((b for b in best if b["id"] == c["id"]), None)
