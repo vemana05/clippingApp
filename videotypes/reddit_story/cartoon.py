@@ -249,6 +249,20 @@ def scenes(beats, cues, duration, dest, log, boundaries=None, paintings=None):
             raise SceneError("Missing spoken beat.")
         starts = [round(t * 30) for t in boundaries]
     starts.append(math.ceil(duration * 30))
+    if beats[0][0].startswith("lib_"):
+        # Second-person short drawn from the library (see shorts.py).
+        from .shorts import render as draw_short
+
+        story = paintings[0]["story"]
+        log("Animating scenes")
+        movie, stills = draw_short(beats, starts, dest, log, story)
+        shots = [
+            dict(narration=line, picture=name[4:], shot_type=name, image=stills.get(name[4:]),
+                 start_frame=starts[i], frames=starts[i + 1] - starts[i])
+            for i, (name, line) in enumerate(beats)
+        ]
+        (dest / "storyboard.json").write_text(json.dumps(dict(model="Drawn library", fps=30, shots=shots, story=story)))
+        return ["-i", movie], ""
     from .direction import stage, cast_for, frame
 
     from .cinema import BEATS, panel
@@ -261,7 +275,8 @@ def scenes(beats, cues, duration, dest, log, boundaries=None, paintings=None):
         from .animate import render
 
         log("Animating scenes")
-        movie, stills = render(beats, starts, dest, log, place, bool(paintings))
+        picks = [(x or {}).get("anim") for x in paintings] if paintings else None
+        movie, stills = render(beats, starts, dest, log, place, bool(paintings), picks)
         shots = [
             dict(
                 narration=line,

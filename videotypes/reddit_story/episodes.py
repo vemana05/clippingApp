@@ -87,6 +87,7 @@ EPISODES["The Last Tenant"] = [
 
 def next_episode(folder, log):
     import json, secrets
+    from .animate import MENU
     from difflib import SequenceMatcher
     from .storyboard import ask, schema, SceneError
     from .cartoon import drawings
@@ -113,6 +114,10 @@ def next_episode(folder, log):
                 history[meta["title"].casefold()] = meta.get("script", "").casefold()
         except (OSError, ValueError):
             continue
+    # Every new video is a second-person short in the reference structure (shorts.py).
+    from .shorts import next_short
+
+    return next_short(folder, log, history)
     for title, beats in EPISODES.items():
         if title.casefold() not in history:
             return render(title, beats, folder, log)
@@ -128,6 +133,7 @@ def next_episode(folder, log):
             line=string,
             actor=dict(type="string", enum=["none", "lead", "man", "guest", "pair"]),
             image=string,
+            anim=dict(type="string", enum=list(MENU)),
         )
     )
     spec = schema(
@@ -181,10 +187,13 @@ def next_episode(folder, log):
             "For each image write a concise eight-word visual description of the exact visible action or prop, without text. "
             "Actor lead is the narrator, man is an adult man, guest is a second woman, pair shows both women, none for scenery or objects. "
             "Choose one matching art key per line. Use at least eight different images. "
+            "For each line also choose anim, the animation that shows exactly what that line describes, from animations. "
+            "Only use creature animations (lurk, approach, reach, rise, stare) on lines where the threat is actually present. "
             "Only depict actions the provided shots can show. Avoid previous plots and titles.",
             dict(
                 theme=theme,
                 available_shots={k: SHOT_LABELS.get(k, k) for k in art_keys},
+                animations=MENU,
                 previous_titles=list(history)[-30:],
                 avoid_openings=[t[:85] for t in list(history.values())[-10:]],
                 inspiration=secrets.token_hex(4),

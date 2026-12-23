@@ -4,7 +4,7 @@ import wave
 import numpy as np
 
 
-def soundtrack(path, beats, starts):
+def soundtrack(path, beats, starts, picks=None):
     with wave.open(str(path), "rb") as source:
         rate = source.getframerate()
         voice = np.frombuffer(
@@ -85,6 +85,26 @@ def soundtrack(path, beats, starts):
                 + 0.31 * ring(393, 23)
                 + noise * 0.12 * np.exp(-45 * x)
             )
+        elif kind == "creak":
+            phase = tau * (310 * x + 160 / 9 * (1 - np.cos(9 * x)))
+            body = 0.55 * np.sin(phase) + 0.3 * np.sign(np.sin(phase)) + 0.25 * np.sin(2 * phase)
+            sound = body * np.exp(-(((x - 0.28) / 0.16) ** 2)) * 0.8 + 0.6 * ring(90, 20)
+        elif kind == "knock":
+            crack = np.diff(noise, prepend=0) * 0.45 * np.exp(-x * 70)
+            sound = 1.1 * ring(170, 28) + 0.6 * ring(540, 45) + crack
+        elif kind == "tap":
+            sound = 0.5 * ring(2350, 50) + 0.3 * ring(3550, 70) + 0.35 * np.diff(noise, prepend=0) * np.exp(-x * 260)
+        elif kind == "tick":
+            sound = 0.35 * ring(2900, 140) + 0.3 * np.diff(noise, prepend=0) * np.exp(-x * 320)
+        elif kind == "rattle":
+            sound = sum(
+                (0.4 * np.sin(tau * 1850 * (x - d)) + 0.4 * np.diff(noise, prepend=0)) * np.exp(-np.clip(x - d, 0, None) * 90) * (x >= d)
+                for d in (0.0, 0.07, 0.16, 0.22, 0.36)
+            ) + 0.25 * np.convolve(noise, np.ones(5) / 5, mode="same")[: len(x)] * np.exp(-(((x - 0.25) / 0.2) ** 2))
+        elif kind == "thump":
+            sound = 1.2 * ring(95, 11) + 0.6 * ring(260, 30) + 0.5 * np.diff(noise, prepend=0) * np.exp(-x * 35)
+        elif kind == "hiss":
+            sound = np.diff(noise, prepend=0) * 0.35 * np.exp(-(((x - 0.7) / 0.45) ** 2))
         else:
             sound = np.sin(tau * (52 * x + 15 * (1 - np.exp(-5 * x)))) * np.exp(
                 -1.8 * x
@@ -148,8 +168,11 @@ def soundtrack(path, beats, starts):
         from .animate import sound_cues
 
         bounds = list(starts) + [t[-1]]
-        for at, kind, gain in sound_cues(beats, bounds):
+        for at, kind, gain in sound_cues(beats, bounds, picks):
             cue(at, kind, gain)
+        if beats[0][0].startswith("lib_"):
+            # Library shorts lean on their effects: louder, soft-limited so they never clip the voice.
+            fx[:] = 1.9 * np.tanh(fx * 1.6)
         # A constant low drone and room tone, so the video is never silent.
         room = np.convolve(rng.standard_normal(len(t)), np.ones(400) / 400, mode="same")
         bed = bed * 1.35 + room * 2.2 + 0.05 * np.sin(tau * 36.7 * t) * (0.6 + 0.4 * np.sin(t * 0.21))

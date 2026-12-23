@@ -24,11 +24,18 @@ def start():
     parent=request.form.get("revise","")
     original=request.form.get("original")=="1" and not parent
     changes={}
+    sections={}
     if parent:
         if not saved(parent) or not (output/parent/"storyboard.json").exists():abort(404)
+        from .shorts import ORDER
+        sections={k[4:]:v.strip() for k,v in request.form.items()
+                  if k.startswith("sec_") and k[4:] in ORDER and v.strip()}
         changes={int(k[5:]):v.strip() for k,v in request.form.items()
                  if re.fullmatch(r"shot_\d{1,4}",k) and v.strip()}
-        if not changes or any(len(v)>600 for v in changes.values()):
+        if sections:
+            if any(len(v)>600 for v in sections.values()):
+                return {"error":"Keep each section edit under 600 characters."},400
+        elif not changes or any(len(v)>600 for v in changes.values()):
             return {"error":"Enter a new scene description up to 600 characters."},400
     text=request.form.get("story","")
     if not parent and not original and (not text.strip() or len(text)>12000 or "[[" in text):
@@ -57,6 +64,9 @@ def start():
                 if original:
                     from .episodes import next_episode
                     next_episode(folder,progress)
+                elif parent and sections:
+                    from .shorts import revise as edit_sections
+                    edit_sections(output/parent,folder,sections,progress)
                 elif parent:
                     from .revision import revise
                     revise(output/parent,folder,changes,progress)
@@ -117,7 +127,13 @@ def board(key):
     if not saved(key):abort(404)
     path=output/key/'storyboard.json'
     if not path.is_file():abort(404)
-    return json.loads(path.read_text())
+    data=json.loads(path.read_text())
+    try:
+        meta=json.loads((output/key/'story.json').read_text())
+        data["edit_requests"]=meta.get("edit_requests") or {}
+        data["edit_results"]=meta.get("edit_results") or {}
+    except (OSError,ValueError):pass
+    return data
 
 @app.get("/recent")
 def recent():

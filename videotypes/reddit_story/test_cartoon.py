@@ -6,7 +6,7 @@ from unittest.mock import patch
 from . import animate, cartoon, episodes
 
 
-def fake_render(beats, starts, dest, log, place, painted):
+def fake_render(beats, starts, dest, log, place, painted, picks=None):
     """Skip frame-by-frame drawing in timing tests."""
     (dest / "illustrations").mkdir(exist_ok=True)
     return dest / "illustrations/animation.mp4", [
@@ -31,7 +31,9 @@ class CartoonTests(unittest.TestCase):
 
     def test_skip_completed_episode(self):
         with TemporaryDirectory() as tmp, patch.object(episodes, "render") as render:
-            first, second, *_ = episodes.EPISODES
+            from .shorts import STORIES
+
+            first, second = STORIES[0]["title"], STORIES[1]["title"]
             folder = Path(tmp, "previous")
             folder.mkdir()
             (folder / "story.json").write_text(json.dumps({"title": first}))
@@ -124,18 +126,43 @@ class CartoonTests(unittest.TestCase):
             self.assertEqual(shots[1]["shot_type"], "phone")
             self.assertEqual(shots[1]["picture"], "holding telephone")
 
-    def test_threat_escalates(self):
-        beats = [("woman", f"Line {i}.") for i in range(12)]
-        moves = animate.plan(beats)
-        self.assertEqual(moves[0], "lurk")
+    def test_shots_match_lines(self):
+        beats = [
+            ("old", "The man who buys milk at 3:12 every night died in 2019."),
+            ("woman", "I work the overnight shift at a gas station."),
+            ("guard", "He comes in every night."),
+            ("monitor", "There's no one on the cameras."),
+            ("lock", "I locked the door and turned off the lights."),
+            ("clock", "I watched the clock. 3:11. 3:12."),
+            ("porch", "Someone knocked. The door was still locked."),
+            ("hand", "Wet footprints walked to the counter."),
+            ("chain", "Something cold put exact change in my hand."),
+        ]
+        self.assertEqual(animate.plan(beats), ["ghost", "narrator", "man", "screen", "lights_out", "clock", "door", "footprints", "reach"])
+        self.assertTrue(animate.finale(animate.plan(beats), 8))
+        # The writer's pick wins, but never puts the creature on a calm line.
+        picks = ["ghost", "reach", "man", "screen", "lights_out", "clock", "door", "footprints", "stare"]
+        moves = animate.plan(beats, picks)
+        self.assertEqual(moves[1], "narrator")
         self.assertEqual(moves[-1], "stare")
-        self.assertTrue({"approach", "reach", "rise"} <= set(moves))
-        self.assertIn("steps", animate.plan([("woman", "x"), ("lock", "Wet footprints on the floor."), ("woman", "y")]))
+        # A story that never names the threat still ends on the creature.
+        self.assertEqual(animate.plan([("woman", "Line one."), ("woman", "Line two.")])[-1], "stare")
         self.assertEqual(animate.label_for("He came at 3:12am."), "3:12AM")
         self.assertEqual(animate.label_for("Rule four: never look."), "RULE FOUR")
         self.assertIsNone(animate.label_for("Nothing happened."))
-        cues = animate.sound_cues(beats, [i * 4 for i in range(13)])
-        self.assertIn("sting", [kind for _, kind, _ in cues])
+        cues = animate.sound_cues(beats, [i * 4 for i in range(10)])
+        kinds = [kind for _, kind, _ in cues]
+        self.assertIn("sting", kinds)
+        self.assertIn("door", kinds)
+        self.assertIn("step", kinds)
+
+    def test_preview_sheet(self):
+        beats = [("old", "He died in 2019."), ("monitor", "Nothing on the cameras."), ("clock", "3:11. 3:12."), ("hand", "Something grabbed my hand.")]
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "sheet.jpg"
+            moves = animate.preview(beats, out)
+            self.assertTrue(out.exists())
+            self.assertEqual(moves, ["ghost", "screen", "clock", "reach"])
 
     def test_animation_renders_frames(self):
         import cv2

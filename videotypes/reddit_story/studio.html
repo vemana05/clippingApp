@@ -11,6 +11,8 @@ details{margin:14px 0;border:1px solid #323541;border-radius:14px;padding:14px}s
 #sceneRows img{border-radius:9px;width:98px}
 #sceneRows textarea{height:92px;font-size:15px;padding:9px;margin-bottom:0}
 #sceneRows p{margin:6px 0;color:#eee}
+#sceneRows .changes{font-size:13px;color:#ffdf56;margin:2px 0 6px}
+#sceneRows button.alt{display:inline-block;width:auto;margin:0 8px 0 0}
 @media(min-width:721px){main{column-gap:5%;row-gap:12px}aside{align-self:start;margin-top:8px}}
 #render{background:#1c1e28;border:1px solid #383a48;border-radius:16px;padding:22px;text-align:left}
 #bar{width:100%;height:18px;accent-color:#ff4264;display:block;margin:14px 0}
@@ -41,8 +43,8 @@ details{margin:14px 0;border:1px solid #323541;border-radius:14px;padding:14px}s
 <input type=file id=video name=video accept="video/*" style="margin-bottom:5px"><small>Leave blank for one local AI picture per scene. Mystery adds camera shake, film grain and flicker. An upload replaces the illustrations.</small>
 <button id=make>Generate from text</button></details><output id=msg aria-live=polite>Saved locally. Nothing posts to TikTok.</output></form>
 <aside><div id=render hidden role=status aria-live=polite><strong id=step></strong><progress id=bar max=4 value=0 aria-label="Render stage"></progress><div id=stage></div><p>The new video will appear here when it’s ready.</p></div><div id=videoTitle></div><div id=screen><strong><i>STORY</i></strong><span>1080 × 1920 &nbsp; / &nbsp; 9:16</span></div><video id=player controls playsinline hidden></video><a id=save hidden download="reddit-story.mp4">Download MP4</a><details style="margin-top:18px" hidden open id=historyPanel><summary id=savedHeading>Saved videos</summary><output id=libraryNote></output><button type=button hidden id=undoRemove>Undo removal</button><div id=recent></div><details hidden id=removedPanel><summary>Removed videos</summary><small>Hidden in this browser. Files remain on your Mac.</small><div id=removed></div></details></details></aside>
-<details id=scenes hidden><summary>Review and redraw scenes</summary>
-<p>Compare each illustration with the words spoken at that moment. Change the picture description for any scene you want to replace. The original video stays saved.</p>
+<details id=scenes hidden><summary id=scenesTitle>Review and redraw scenes</summary>
+<p id=scenesHelp>Compare each illustration with the words spoken at that moment. Change the picture description for any scene you want to replace. The original video stays saved.</p>
 <div id=strip style="display:flex;gap:6px;overflow-x:auto;margin-top:12px"></div><div id=sceneRows></div>
 <button id=revise type=button>Redraw changed scenes</button><output id=revisionStatus role=status></output>
 </details></main>
@@ -99,6 +101,11 @@ async function selectVideo(video){
  if(!res.ok||current!==video)return;
  const board=await res.json();
  if(current!==video)return;
+ const drawn=board.model==='Drawn library';
+ $('scenesTitle').textContent=drawn?'Edit sections':'Review and redraw scenes';
+ $('scenesHelp').textContent=drawn?'Each section is one line of the story. Write what should change in any section, in your own words: the line, the picture, the sound effects or the timing. For example: “make this line creepier”, “add a door creak”, “longer pause before this”, “show its face closer”, “Grandpa should sound more scared”. Leave the others blank. A new version is made; the original stays saved.':'Compare each illustration with the words spoken at that moment. Change the picture description for any scene you want to replace. The original video stays saved.';
+ $('revise').textContent=drawn?'Apply edits and re-render':'Redraw changed scenes';
+ $('revise').dataset.mode=drawn?'sections':'scenes';
  for(const [i,shot] of board.shots.entries()){
   const url='illustrations/'+video.key+'/'+i;
   const pic=new Image(60,107);pic.src=url;pic.alt='Scene '+(i+1);pic.style.borderRadius='6px';
@@ -107,13 +114,48 @@ async function selectVideo(video){
   jump.append(pic);$('strip').append(jump);
   const row=document.createElement('article'),link=document.createElement('a'),body=document.createElement('div');
   link.target='_blank';link.href=url;const image=new Image();image.src=url;image.alt=pic.alt;link.append(image);
-  const label=document.createElement('strong');label.textContent=pic.alt+' · '+clock(shot.start_frame/board.fps);
+  const role=(shot.shot_type||'').replace(/^lib_/,'');
+  const label=document.createElement('strong');
+  label.textContent=drawn?'Section '+(i+1)+' · '+role.replace('_',' ').toUpperCase()+' · '+clock(shot.start_frame/board.fps):pic.alt+' · '+clock(shot.start_frame/board.fps);
   const words=document.createElement('p');words.textContent=shot.narration;
-  const area=document.createElement('textarea');area.maxLength=600;area.name='shot_'+i;
-  area.setAttribute('aria-label',pic.alt+' picture description');area.defaultValue=shot.picture;
-  body.append(label,words,area);row.append(link,body);$('sceneRows').append(row);
+  const area=document.createElement('textarea');area.maxLength=600;
+  if(drawn){
+   area.name='sec_'+role;area.placeholder='What should change in this section? Leave blank to keep it.';
+   area.setAttribute('aria-label','Section '+(i+1)+' edit request');area.style.height='64px';
+   const listen=document.createElement('button');listen.type='button';listen.className='alt';listen.textContent='▶ Play section';
+   const end=board.shots[i+1]?board.shots[i+1].start_frame/board.fps:null;
+   listen.onclick=()=>{const p=$('player');p.currentTime=shot.start_frame/board.fps+.02;p.play();
+    if(end){const stop=()=>{if(p.currentTime>=end){p.pause();p.removeEventListener('timeupdate',stop)}};p.addEventListener('timeupdate',stop)}};
+   const done=(board.story?.edits||{})[role];
+   const note=document.createElement('div');note.className='changes';
+   const asked=(board.edit_requests||{})[role],result=(board.edit_results||{})[role];
+   if(asked){
+    note.textContent='Last edit — you asked: “'+asked+'”. '+((result&&result.length)?result.join(' '):'Done: '+describe(done));
+   }else if(done&&Object.keys(done).length)note.textContent='Edited earlier: '+describe(done);
+   body.append(label,words,note,listen,area);
+  }else{
+   area.name='shot_'+i;area.setAttribute('aria-label',pic.alt+' picture description');area.defaultValue=shot.picture;
+   body.append(label,words,area);
+  }
+  row.append(link,body);$('sceneRows').append(row);
  }
  $('scenes').hidden=false;
+}
+function describe(e){
+ if(!e||!Object.keys(e).length)return 'no change.';
+ const out=[];
+ if(e.shot)out.push('shows the '+e.shot.replace('_',' ')+' drawing');
+ if(e.zoom)out.push(e.zoom>1?'closer shot':'wider shot');
+ if(e.shake)out.push('camera shake');
+ if(e.shake_person)out.push('the character shakes');
+ if(e.add&&e.add.length)out.push('added '+e.add.map(a=>a.kind).join(', '));
+ if(e.remove&&e.remove.length)out.push('removed '+e.remove.join(', '));
+ if(e.silence)out.push('no sound effects');
+ if(e.pause)out.push((e.pause>0?'longer':'shorter')+' pause after');
+ if(e.pace)out.push(e.pace<1?'read slower':'read faster');
+ if(e.mood)out.push('voice: '+e.mood);
+ if(e.say)out.push('says '+Object.entries(e.say).map(([w,s])=>w+' as “'+s+'”').join(', '));
+ return out.join(', ')+'.';
 }
 const archiveKey='reddit-removed-videos-v1';
 const removed=()=>new Set(JSON.parse(localStorage.getItem(archiveKey)||'[]'));
@@ -137,7 +179,7 @@ function busy(value){
 function progress(stage){
  const drawing=stage.match(/Drawing scene (\d+) of (\d+)/);
  const percent=stage.match(/(\d+)%/);
- const phase=/Rendering/.test(stage)?3:/Drawing|Connecting to local ComfyUI|Redrawing/.test(stage)?2:/Finding|Writing|Section/.test(stage)?1:0;
+ const phase=/Rendering/.test(stage)?3:/Drawing|Connecting to local ComfyUI|Redrawing/.test(stage)?2:/Finding|Writing|Section|Reading your edit|Recording voices/.test(stage)?1:0;
  $('step').textContent=[stage.startsWith('Creating')?'1 of 4 · Writing':'1 of 4 · Narration','2 of 4 · Storyboard','3 of 4 · Illustrations','4 of 4 · Video export'][phase];
  $('bar').value=phase+(drawing?(Number(drawing[1])-1)/Number(drawing[2]):.12);
  if(percent)$('bar').value=3+Number(percent[1])/100;
@@ -215,6 +257,22 @@ async function watch(id){
   }
  }finally{busy(false)}
 }
+$('revise').onclick=async()=>{
+ if(!current)return;
+ const sections=$('revise').dataset.mode==='sections';
+ const body=new FormData();body.set('revise',current.key);let n=0;
+ for(const area of $('sceneRows').querySelectorAll('textarea')){
+  const v=area.value.trim();
+  if(sections?v:v&&v!==area.defaultValue.trim()){body.set(area.name,v);n++}
+ }
+ if(!n){$('revisionStatus').textContent=sections?'Write a change in at least one section.':'Change at least one picture description.';return}
+ busy(true);
+ try{
+  const r=await fetch('generate',{method:'POST',headers:{'X-Story':'1'},body});
+  const j=await r.json();if(j.error)throw Error(j.error);
+  await watch(j.id);
+ }catch(err){$('msg').textContent=$('revisionStatus').textContent=err.message}finally{busy(false)}
+};
 $('editor').onsubmit=async e=>{
  e.preventDefault();busy(true);$('msg').textContent='Preparing your story…';
  try{

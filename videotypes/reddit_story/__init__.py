@@ -99,7 +99,7 @@ def stamp(t):
     n=round(t*100)
     return f"{n//360000}:{n//6000%60:02}:{n//100%60:02}.{n%100:02}"
 
-def subtitles(cues,duration,path,mystery=False):
+def subtitles(cues,duration,path,mystery=False,big=False):
     with path.open("w") as f:
         f.write("""[Script Info]
 ScriptType: v4.00+
@@ -119,10 +119,25 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
             for i,(start,word) in enumerate(cues):
                 clean=re.sub(r'[{}\\]','',word).strip()
                 if not clean.strip('.,!?;:“”"'):continue
+                if clean[0] in ":’'" and (current or chunks):
+                    # Rejoin split tokens like 3 / :12 and don't / 't.
+                    last=current if current else chunks[-1]
+                    last[-1]=(last[-1][0],last[-1][1]+clean)
+                    continue
                 current.append((start,clean))
-                if len(current)==5 or clean[-1] in '.,!?;:…' and len(current)>=2:
-                    chunks.append(current);current=[]
-            if current:chunks.append(current)
+                # A sentence end always closes the phrase, so words from the next line never
+                # appear over this line's picture. Phrases are split evenly (2+2, not 3+1).
+                bare=clean.rstrip('”"’)')
+                end_mark=bare[-1:] if bare else ''
+                if end_mark in '.!?…' or end_mark in ',;:' and len(current)>=2:
+                    size=3 if big else 5
+                    parts=-(-len(current)//size)
+                    for p_ in range(parts):
+                        a,b=len(current)*p_//parts,len(current)*(p_+1)//parts
+                        chunks.append(current[a:b])
+                    current=[]
+            while current:
+                chunks.append(current[:3 if big else 5]);current=current[3 if big else 5:]
             for n,chunk in enumerate(chunks):
                 end=chunks[n+1][0][0] if n+1<len(chunks) else duration
                 for k,(start,_) in enumerate(chunk):
@@ -133,7 +148,7 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
                         colour='&H00D7FF&' if j==k else '&HFFFFFF&' if j<k else '&HB4B4B4&'
                         words.append(r'{\c'+colour+'}'+w)
                     pop=r'{\fscx94\fscy94\t(0,80,\fscx100\fscy100)}' if k==0 else ''
-                    f.write(f"Dialogue: 0,{stamp(begin)},{stamp(stop)},Main,,0,0,0,,{pop}{{\\fs70}}{' '.join(words)}\n")
+                    f.write(f"Dialogue: 0,{stamp(begin)},{stamp(stop)},Main,,0,0,0,,{pop}{{\\fs{104 if big else 70}}}{' '.join(words)}\n")
             return
         for i,(start,word) in enumerate(cues):
             stop=cues[i+1][0] if i+1<len(cues) else duration
@@ -158,23 +173,31 @@ def generate(settings,out_dir,log=print):
         d=Path(tmp)
         from .short import score
         log("Recording your full script and timing captions")
-        cues,duration=narrate(text,voice,d,mystery,level,settings["beats"]) if settings.get("beats") else narrate(text,voice,d,mystery,level)
+        if settings.get("beats") and settings["beats"][0][0].startswith("lib_"):
+            from .performance import track
+            from .shorts import speakers
+            cues,duration,_=track(settings["beats"],settings["paintings"][0]["story"],d,speakers,log)
+        else:
+            cues,duration=narrate(text,voice,d,mystery,level,settings["beats"]) if settings.get("beats") else narrate(text,voice,d,mystery,level)
         boundaries=None
         if settings.get("beats"):
             import json
             from .sound import soundtrack
             boundaries=json.loads((d/"beats.json").read_text())
             log("Mixing dialogue, ambience and scene effects")
-            effects=soundtrack(d/"voice.wav",settings["beats"],boundaries)
+            library=settings["beats"][0][0].startswith("lib_")
+            picks=settings["paintings"][0]["story"] if library else [(x or {}).get("anim") for x in settings.get("paintings") or []] or None
+            effects=soundtrack(d/"voice.wav",settings["beats"],boundaries,picks)
         elif mystery:score(d/"voice.wav")
         if not cues: raise ValueError("Please include spoken words.")
         if boundaries:
             # Whisper may separate quotes and punctuation from the word they follow.
             cues=[(t,w) for t,w in cues if any(c.isalnum() for c in w)]
-        subtitles(cues,duration-2.25 if boundaries else duration,d/"words.ass",mystery)
+        library=bool(settings.get("beats")) and settings["beats"][0][0].startswith("lib_")
+        subtitles(cues,duration-2.25 if boundaries else duration,d/"words.ass",mystery,library)
         if settings.get("beats"):
             captions=d/"words.ass"
-            captions.write_text(captions.read_text().replace("1,7,4,5,95,125,0,1","1,7,4,2,112,154,420,1"))
+            captions.write_text(captions.read_text().replace("1,7,4,5,95,125,0,1","1,7,4,2,112,154,250,1"))
         shutil.copy(ROOT/"fonts/Montserrat-Black.ttf",d)
         bg=settings.get("background")
         motion=""
@@ -194,6 +217,8 @@ def generate(settings,out_dir,log=print):
         target=dest/"story.mp4"
         log("Rendering vertical video")
         finish=",fade=t=out:st=%.4f:d=1.45"%(duration-1.45) if boundaries else ""
+        if boundaries and settings["beats"][0][0].startswith("lib_"):
+            finish=",fade=t=out:st=%.4f:d=0.4"%(duration-0.4)
         export=ffmpeg
         if boundaries:
             from .services import encode

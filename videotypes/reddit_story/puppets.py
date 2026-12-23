@@ -148,10 +148,11 @@ def person(kind="woman", scared=False, hair="#1b1820", top="#5b3a3a"):
 def footprint():
     w, h = 120, 220
     b = [
-        _p("M30 120 Q20 60 60 50 Q100 60 92 120 Q88 180 60 210 Q34 180 30 120 Z", "#16171c", 0),
+        _p("M30 120 Q20 60 60 50 Q100 60 92 120 Q88 180 60 210 Q34 180 30 120 Z", "#101317", 5, "#8fa3ad"),
+        _p("M44 90 Q58 74 76 86", "none", 5, "#c9dbe2"),
     ]
     for x, y, r in ((34, 30, 11), (54, 20, 12), (74, 22, 11), (90, 34, 9)):
-        b.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#16171c"/>')
+        b.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#101317" stroke="#8fa3ad" stroke-width="4"/>')
     return _svg(w, h, "".join(b))
 
 
