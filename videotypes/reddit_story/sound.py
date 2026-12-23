@@ -1,0 +1,187 @@
+"""Local synthesis of restrained ambience and scene-specific Foley."""
+
+import wave
+import numpy as np
+
+
+def soundtrack(path, beats, starts):
+    with wave.open(str(path), "rb") as source:
+        rate = source.getframerate()
+        voice = np.frombuffer(
+            source.readframes(source.getnframes()), dtype="<i2"
+        ).astype(float)
+    rng = np.random.default_rng(int(len(voice)))
+    t = np.arange(len(voice)) / rate
+    tau = 2 * np.pi
+    rms = np.sqrt(np.mean(voice**2))
+    bed = np.zeros(len(t))
+    root = rng.choice([49.0, 55.0, 61.74, 65.41])
+    for ratio, level in [(1, 0.6), (1.501, 0.32), (2.006, 0.19), (3.002, 0.12)]:
+        bed += level * np.sin(tau * root * ratio * t + 0.4 * np.sin(0.45 * t))
+    bed *= 0.105 + 0.045 * np.sin(t * 0.61)
+    fx = np.zeros(len(t))
+    events = []
+
+    def cue(at, kind, gain=1):
+        start = int(max(at, 0) * rate)
+        dest = fx[start : start + int(rate * 2.25)]
+        x = np.arange(len(dest)) / rate
+        noise = rng.standard_normal(len(x))
+
+        def ring(freq, decay):
+            return np.sin(tau * freq * x) * np.exp(-x * decay)
+
+        if kind == "engine":
+            sound = (
+                ring(68, 1.3) + 0.55 * ring(137, 1.8) + 0.22 * ring(212, 1.9)
+            ) * 0.48
+        elif kind == "water":
+            sound = (
+                np.convolve(noise, np.ones(32) / 32, mode="same")[: len(x)]
+                * 1.3
+                * np.exp(-x * 1.5)
+                * np.minimum(x * 9, 1)
+            )
+        elif kind == "metal":
+            sound = 0.36 * ring(935, 6) + 0.18 * ring(1502, 7) + 0.17 * ring(2314, 10)
+        elif kind == "door":
+            sound = (
+                0.96 * ring(102, 12)
+                + 0.4 * ring(239, 18)
+                + noise * 0.31 * np.exp(-42 * x)
+            )
+        elif kind == "paper":
+            sound = np.diff(noise, prepend=0) * 0.076 * np.exp(-6 * x) * np.sin(36 * x)
+        elif kind == "breath":
+            sound = (
+                np.convolve(noise, np.ones(17) / 17, mode="same")[: len(x)]
+                * 0.51
+                * np.exp(-(((x - 0.61) / 0.38) ** 2))
+            )
+        elif kind == "phone":
+            sound = 0.16 * (ring(440, 3) + ring(480, 3))
+        elif kind == "wood":
+            sound = (
+                0.48 * ring(218, 21)
+                + 0.31 * ring(393, 23)
+                + noise * 0.12 * np.exp(-45 * x)
+            )
+        else:
+            sound = np.sin(tau * (52 * x + 15 * (1 - np.exp(-5 * x)))) * np.exp(
+                -1.8 * x
+            ) * 0.79 + 0.28 * ring(107, 1.7)
+        dest += sound * gain * np.minimum(1, x * 340)
+        events.append(dict(time=round(at, 3), effect=kind))
+
+    mapping = {
+        "letter": "paper",
+        "poster": "paper",
+        "note": "paper",
+        "logbook": "paper",
+        "signature": "paper",
+        "earring": "metal",
+        "bell": "metal",
+        "key": "metal",
+        "chain": "metal",
+        "lock": "metal",
+        "lift": "metal",
+        "locker": "door",
+        "stamp": "wood",
+        "mirror": "breath",
+        "handprint": "wood",
+        "phone": "phone",
+        "receiver": "phone",
+        "rescue": "door",
+        "stairs": "wood",
+        "glove": "wood",
+        "shadow": "bass",
+        "close": "door",
+    }
+    if beats[0][0]=="booth00":
+        mapping.update(booth01="paper",booth03="engine",booth06="bass",booth08="door",booth10="paper")
+        for idx in (1,5):
+            cue(starts[idx],"wood")
+            cue(starts[idx]+.16,"wood",.7)
+        for n in range(4):cue(starts[7]+.18+.34*n,"wood",.68)
+        cue(starts[8]+.45,"door",.55)
+    if beats[0][0] in ("cross","booth00"):
+        mapping.update(
+            tape="wood",
+            pickup="engine",
+            lamp="metal",
+            walk="door",
+            river="water",
+            emptycar="water",
+            glass="metal",
+            drain="bass",
+            radio="phone",
+            search="bass",
+        )
+        shower = rng.standard_normal(len(t))
+        bed += (
+            0.063
+            * np.convolve(shower, np.ones(4) / 2, "same")
+            * np.clip((starts[-2] - t) / 4, 0, 1)
+        )
+        events.append(dict(time=0, effect="rain"))
+    for i, ((name, line), start) in enumerate(zip(beats, starts)):
+        if name in mapping:
+            cue(start + 0.08, mapping[name])
+            if name in ("bell", "earring", "stairs", "handprint"):
+                cue(start + 0.29, mapping[name], 0.57)
+    cue(0.02, "bass", 0.6)
+    cue(t[-1] - 2.32, "bass", 0.86)
+    # Follow 25ms dialogue levels with a smoothed ducking envelope.
+    n = max(1, rate // 40)
+    env = np.maximum.reduceat(np.abs(voice), np.arange(0, len(t), n))
+    env = np.convolve(np.clip(env / (rms + 1), 0, 1), np.ones(11) / 11, "same")
+    duck = 1 - 0.58 * np.interp(t, np.arange(len(env)) * n / rate, env)
+    fade = np.clip(np.minimum(t * 8, (t[-1] - t) / 1.6), 0, 1)
+    mix = voice + (bed * duck + fx * (0.62 + 0.38 * duck)) * rms * fade
+    mix *= min(1, 31000 / max(1, np.max(np.abs(mix))))
+    with wave.open(str(path), "wb") as out:
+        out.setparams((1, 2, rate, 0, "NONE", ""))
+        out.writeframes(mix.astype("<i2").tobytes())
+    return events
+
+
+def verify(path, duration):
+    import cv2, imageio_ffmpeg, subprocess
+    from .storyboard import SceneError
+
+    video = cv2.VideoCapture(str(path))
+    try:
+        fps = video.get(cv2.CAP_PROP_FPS)
+        seconds = video.get(cv2.CAP_PROP_FRAME_COUNT) / (fps or 1)
+        if abs(seconds - duration) > 0.09 or (video.get(3), video.get(4)) != (
+            1080,
+            1920,
+        ):
+            raise SceneError("Video length or resolution did not match. Please retry.")
+    finally:
+        video.release()
+    pcm = subprocess.check_output(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            "-v",
+            "error",
+            "-xerror",
+            "-i",
+            str(path),
+            "-map",
+            "0:a:0",
+            "-ar",
+            "16000",
+            "-ac",
+            "1",
+            "-f",
+            "s16le",
+            "-",
+        ]
+    )
+    audio = np.frombuffer(pcm, dtype="<i2").astype(float)
+    if (
+        abs(len(audio) / 16000 - duration) > 0.12
+        or np.max(np.abs(audio[-96000:-38400])) < 400
+    ):
+        raise SceneError("Final audio check failed. Please retry.")

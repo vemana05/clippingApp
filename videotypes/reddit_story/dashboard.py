@@ -1,8 +1,16 @@
 """Mount the story editor in the existing dashboard without changing shared files."""
+import os
 from pathlib import Path
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from webui import server
 from .studio import app as studio
+
+if os.environ.get("CLIPPING_SHARED_HOME"):
+    home = Path(os.environ["CLIPPING_SHARED_HOME"]).resolve()
+    if home == server.PROJECT_DIR.parent:
+        server.store.STATE_DIR = home / "state"
+        server.tiktok.ENV_PATH = home / ".env"
+        server.VENV_PYTHON = home / "venv/bin/python"
 
 app=server.app
 app.wsgi_app=DispatcherMiddleware(app.wsgi_app,{"/stories":studio})

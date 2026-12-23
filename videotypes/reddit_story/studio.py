@@ -1,12 +1,18 @@
-import threading, uuid, logging, re
+import threading, uuid, logging, re, json
 from flask import Flask, request, send_file, abort
-from . import generate, ROOT, feeds, voices, short
+from . import generate, ROOT, feeds, voices
+from .storyboard import SceneError
 
 app=Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"]=2*1024**3
 lock=threading.Lock()
 jobs={}
 output=ROOT/"output"/"stories"
+
+@app.get("/health")
+def health():
+    from .services import health as check
+    return check()
 
 @app.get("/")
 def home():
@@ -15,15 +21,23 @@ def home():
 @app.post("/generate")
 def start():
     if request.headers.get("X-Story")!="1": abort(403)
-    text=request.form["story"].strip()
-    if not text or len(text)>12000 or "[[" in text:
+    parent=request.form.get("revise","")
+    original=request.form.get("original")=="1" and not parent
+    changes={}
+    if parent:
+        if not saved(parent) or not (output/parent/"storyboard.json").exists():abort(404)
+        changes={int(k[5:]):v.strip() for k,v in request.form.items()
+                 if re.fullmatch(r"shot_\d{1,4}",k) and v.strip()}
+        if not changes or any(len(v)>600 for v in changes.values()):
+            return {"error":"Enter a new scene description up to 600 characters."},400
+    text=request.form.get("story","")
+    if not parent and not original and (not text.strip() or len(text)>12000 or "[[" in text):
         return {"error":"Paste a story up to 12,000 characters without [[ speech commands."},400
     style=request.form.get("style","classic")
-    voice=request.form["voice"]
+    voice=request.form.get("voice","Onyx")
     source=request.form.get("source","")
     if not re.fullmatch("[a-z0-9]{3,20}",source):source=""
     level=request.form.get("level",0,type=int)
-    rewrite=request.form.get("rewrite")=="on"
     upload=request.files.get("video")
     if not lock.acquire(False): return {"error":"Another story is rendering. Please wait."},409
     request_prefix=request.script_root+"/video/"
@@ -38,14 +52,26 @@ def start():
         jobs[key]={"stage":"Starting"}
         def work():
             try:
-                generate(dict(story=text,style=style,voice=voice,background=bg,source=source,level=level,rewrite=rewrite),folder,lambda s: jobs.update({key:{"stage":s}}))
-                feeds.mark_used(source)
+                def progress(message):
+                    jobs[key]={"stage":message}
+                if original:
+                    from .episodes import next_episode
+                    next_episode(folder,progress)
+                elif parent:
+                    from .revision import revise
+                    revise(output/parent,folder,changes,progress)
+                else:
+                    generate(dict(story=text,style=style,voice=voice,background=bg,source=source,level=level),folder,progress)
+                    feeds.mark_used(source)
                 jobs[key]={"video":request_prefix+key}
+            except SceneError as exc:
+                logging.exception("Scene creation failed")
+                jobs[key]={"error":str(exc)}
             except ValueError as exc:
-                jobs[key]={"error":str(exc) if str(exc).startswith(("Local rewrite","Narration too long")) else "Check the story text or narrator and try again."}
+                jobs[key]={"error":"Check the story text or narrator and try again."}
             except Exception:
                 logging.exception("Render failed")
-                jobs[key]={"error":"Couldn’t render. Try a shorter English story or a different background file."}
+                jobs[key]={"error":"Couldn’t render. Check the selected voice and background file."}
             finally:
                 lock.release()
                 if bg: bg.unlink(missing_ok=True)
@@ -78,11 +104,27 @@ def seconds(path,modified):
     finally:
         capture.release()
 
+def title(folder):
+    try:
+        meta=json.loads((folder/"story.json").read_text())
+        if meta.get('title'):return meta['title']
+        script=" ".join(meta["script"].split())
+        return script[:66]+("…" if len(script)>66 else "")
+    except (KeyError,ValueError,OSError):return "Saved video"
+
+@app.get("/board/<key>")
+def board(key):
+    if not saved(key):abort(404)
+    path=output/key/'storyboard.json'
+    if not path.is_file():abort(404)
+    return json.loads(path.read_text())
+
 @app.get("/recent")
 def recent():
     files=sorted((p for p in output.glob("*/story.mp4") if saved(p.parent.name)),
                  key=lambda p:p.stat().st_mtime,reverse=True)
-    return {"videos":[{"url":request.script_root+"/video/"+p.parent.name,
+    return {"videos":[{"url":request.script_root+"/video/"+p.parent.name,"title":title(p.parent),"key":p.parent.name,
+                       "scenes":len(list((p.parent/"illustrations").glob("scene*.png"))),
                        "time":p.stat().st_mtime,"seconds":seconds(p,p.stat().st_mtime_ns)} for p in files[:12]],
             "active":next((k for k,v in jobs.copy().items() if "stage" in v),None)}
 
@@ -102,10 +144,10 @@ def discover():
     try:return {"items":feeds.find(request.form.get("sub",""))}
     except ValueError as exc:return {"error":str(exc)},400
 
-@app.post("/rewrite")
-def edit():
-    if request.headers.get("X-Story")!="1":abort(403)
-    story=request.form.get("story","").strip()
-    if not 1<=len(story)<=12000:return {"error":"Paste a story first."},400
-    try:return {"script":short.condense(story,force=True)}
-    except ValueError as exc:return {"error":str(exc)},503
+@app.get("/illustrations/<key>/<int:index>")
+def illustration(key,index):
+    if not saved(key):abort(404)
+    folder=output/key
+    path=folder/"illustrations"/f"scene{index:04}.png"
+    if not path.is_file() or not path.resolve().is_relative_to(folder):abort(404)
+    return send_file(path)

@@ -30,9 +30,9 @@ def find(sub):
                 results=[]
                 for p in posts:
                     body=p.get('selftext','')
-                    if p.get('over_18') or not 100<=len(body.split())<=1900 or len(body)>12000:continue
+                    if p.get('over_18') or not 30<=len(body.split())<=1900 or len(body)>12000:continue
                     if not re.fullmatch('[a-z0-9]+',p.get('id','')):continue
-                    results.append(dict(id=p['id'],title=clean(p['title']),story=clean(body),url='https://www.reddit.com/comments/'+p['id']))
+                    results.append(dict(id=p['id'],title=clean(p['title']),story=body,url='https://www.reddit.com/comments/'+p['id']))
                 path.write_text(json.dumps(results))
         data=json.loads(path.read_text())
         if data is None:raise ValueError('Reddit feed unavailable today. Paste a story instead.')

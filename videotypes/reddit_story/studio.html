@@ -2,29 +2,52 @@
 <style>
 *{box-sizing:border-box}body{background:#101116;color:#f7f6fc;font:16px system-ui;margin:0 auto;padding:0 1%;max-width:1120px;color-scheme:dark}header,section{display:flex;align-items:center;justify-content:space-between}header{border-bottom:1px solid #30313c;padding-bottom:22px}header b:before{content:'◩';color:#ff4667;margin-right:10px}a{color:#ff8197;text-decoration:none}main{display:grid;grid-template-columns:1.6fr 1fr;gap:5%;margin-top:10px}h1{font-size:36px;letter-spacing:-1.4px;margin:0}small,p,output{color:#afb1c1;line-height:1.55}textarea,select,input,button,#save{display:block;border-radius:12px;padding:14px;width:100%;font:inherit;background:#1c1e28;border:1px solid #353844;margin:9px 0 18px}textarea{height:185px;resize:vertical;line-height:1.55}label{font-weight:600;font-size:15px}button,#save{cursor:pointer;background:#ff4264;color:white;font-weight:700;border:none;text-align:center}button:disabled{opacity:.65}aside{text-align:center;max-width:340px;width:100%;margin:auto}#screen,video{aspect-ratio:9/16;border-radius:22px;width:100%}#screen{display:grid;place-content:center;background:radial-gradient(ellipse at 0 70%,#156372,transparent 70%),linear-gradient(150deg,#18122e,#5141ad,#11172a);box-shadow:0 12px 36px #0004}#screen strong{font-size:28px;letter-spacing:-1px;text-shadow:0 2px 8px #0009}em{color:#ffdf56;font-style:normal}#screen span{font-size:12px;letter-spacing:2px;margin-top:12px} [hidden]{display:none!important}@media(max-width:720px){main{display:block}aside{margin-top:24px}}
 details{margin:14px 0;border:1px solid #323541;border-radius:14px;padding:14px}summary{cursor:pointer;font-weight:600}audio{width:100%;height:38px}button.alt{background:#292c39;font-size:14px;padding:10px}input[type=checkbox]{display:inline;width:auto;margin:0 6px 10px 0} .voiceRow{display:grid;grid-template-columns:100px 1fr;align-items:center;gap:8px;padding:5px 0}.voiceRow button{margin:0} .voiceRow button[aria-pressed=true]{background:#aa2544}
+#recent button{text-align:left;white-space:normal}
+#recent small{display:block;margin-top:4px}
+#videoTitle{margin:0 0 12px;font-weight:650}
+#scenes{grid-column:1/-1;margin-bottom:40px}
+#sceneRows{display:grid;gap:15px;margin-bottom:14px}
+#sceneRows article{display:grid;grid-template-columns:98px minmax(0,1fr);gap:14px;border-top:1px solid #353844;padding-top:14px}
+#sceneRows img{border-radius:9px;width:98px}
+#sceneRows textarea{height:92px;font-size:15px;padding:9px;margin-bottom:0}
+#sceneRows p{margin:6px 0;color:#eee}
+@media(min-width:721px){main{column-gap:5%;row-gap:12px}aside{align-self:start;margin-top:8px}}
+#render{background:#1c1e28;border:1px solid #383a48;border-radius:16px;padding:22px;text-align:left}
+#bar{width:100%;height:18px;accent-color:#ff4264;display:block;margin:14px 0}
+#render:not([hidden]) #step:before{content:'● ';color:#ff4264;animation:pulse 1.3s infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+.savedRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border-bottom:1px solid #353844}
+.savedRow button{margin:7px 0;background:transparent;padding:5px;overflow-wrap:anywhere;text-align:left}
+.savedRow .removeVideo,#undoRemove{background:none;color:#ff91ab;font-size:13px;padding:6px}
+#recent .playSaved{padding:7px 0;font-weight:500}#libraryNote{display:block;font-size:13px}
 </style>
 <main><form id=editor>
-<h1>Reddit Stories</h1><p>Paste a story you have permission to use. Long stories are automatically shortened to fit 45 seconds. Remove private details and review the result before posting.</p>
+<h1>Reddit Stories</h1>
+<section><strong>Original cartoon horror</strong><p>A new illustrated story with Deep Onyx narration and captions.</p>
+<button type=submit name=original value=1 id=original formnovalidate disabled>Generate video</button>
+<small>Saved automatically on this Mac</small></section>
+<details id=manual><summary>Advanced · custom story and settings</summary><p>Paste a story you have permission to use. Your words are read as written. The video follows the full narration.</p>
 <details><summary>Find a Reddit story</summary><small>Up to three feed checks per day. Use stories you have permission to adapt.</small>
 <input id=sub list=subs value=nosleep aria-label=Subreddit><datalist id=subs><option>nosleep</option><option>LetsNotMeet</option><option>Glitch_in_the_Matrix</option><option>creepyencounters</option><option>AmItheAsshole</option><option>TIFU</option><option>relationship_advice</option></datalist>
 <button class=alt type=button id=find>Find stories</button><div id=results></div></details>
 <input type=hidden name=source id=source>
-<section><label for=story>Story text</label><small id=count>0 words</small></section>
+<section><label for=story>Story text</label></section>
 <textarea id=story name=story required maxlength=12000 placeholder="Paste your story here…"></textarea>
-<button class=alt id=edit type=button>Preview short rewrite</button>
-<small id=note role=status></small><button class=alt id=undo type=button hidden>Restore original text</button>
-<label style="display:block"><input type=checkbox name=rewrite id=rewrite>Rewrite short scripts too</label>
-<label for=style>Video style</label><select id=style name=style><option value=mystery>Mystery · illustrated scenes, white word captions</option><option value=classic>Classic · gameplay or gradient, yellow highlights</option></select>
+<label for=style>Video style</label><select id=style name=style><option value=mystery>Mystery · AI illustrations + horror motion</option><option value=classic>Classic · gameplay or gradient, yellow highlights</option></select>
 <label for=voice>Narrator</label><select id=voice name=voice></select>
 <label for=level>Voice effect</label><select id=level name=level><option value=0>Natural</option><option value=1>Subtle suspense</option><option value=2 selected>Deep horror</option></select>
 <details id=voices><summary>Compare voices · 11 narrators</summary><small>Play the same lines in each voice. Select a name to use it. Samples use Natural or Deep horror.</small><div id=players></div></details>
 <label for=video>Gameplay or background video <small>· optional</small></label>
-<input type=file id=video name=video accept="video/*" style="margin-bottom:5px"><small>Leave blank for automatic scenes in Mystery. Your video replaces the background and loops without sound.</small>
-<button id=make>Generate video · 45s max</button><output id=msg aria-live=polite>Saved locally. Nothing posts to TikTok.</output></form>
-<aside><div id=screen><strong><i>STORY</i></strong><span>1080 × 1920 &nbsp; / &nbsp; 9:16</span></div><video id=player controls playsinline hidden></video><a id=save hidden download="reddit-story.mp4">Download MP4</a><details style="margin-top:18px" hidden id=historyPanel><summary>Saved videos</summary><div id=recent></div></details></aside></main>
+<input type=file id=video name=video accept="video/*" style="margin-bottom:5px"><small>Leave blank for one local AI picture per scene. Mystery adds camera shake, film grain and flicker. An upload replaces the illustrations.</small>
+<button id=make>Generate from text</button></details><output id=msg aria-live=polite>Saved locally. Nothing posts to TikTok.</output></form>
+<aside><div id=render hidden role=status aria-live=polite><strong id=step></strong><progress id=bar max=4 value=0 aria-label="Render stage"></progress><div id=stage></div><p>The new video will appear here when it’s ready.</p></div><div id=videoTitle></div><div id=screen><strong><i>STORY</i></strong><span>1080 × 1920 &nbsp; / &nbsp; 9:16</span></div><video id=player controls playsinline hidden></video><a id=save hidden download="reddit-story.mp4">Download MP4</a><details style="margin-top:18px" hidden open id=historyPanel><summary id=savedHeading>Saved videos</summary><output id=libraryNote></output><button type=button hidden id=undoRemove>Undo removal</button><div id=recent></div><details hidden id=removedPanel><summary>Removed videos</summary><small>Hidden in this browser. Files remain on your Mac.</small><div id=removed></div></details></details></aside>
+<details id=scenes hidden><summary>Review and redraw scenes</summary>
+<p>Compare each illustration with the words spoken at that moment. Change the picture description for any scene you want to replace. The original video stays saved.</p>
+<div id=strip style="display:flex;gap:6px;overflow-x:auto;margin-top:12px"></div><div id=sceneRows></div>
+<button id=revise type=button>Redraw changed scenes</button><output id=revisionStatus role=status></output>
+</details></main>
 <script>
 const $=id=>document.getElementById(id);
-$('story').oninput=()=>{$('count').textContent=($('story').value.match(/\S+/g)||[]).length+' words'};
 const names=['Onyx','Michael','Blend','George','Lewis','Fable','DanielUK','Fenrir','Ryan','Samantha','Daniel'];
 function samples(){
  $('players').replaceChildren();
@@ -46,18 +69,6 @@ async function post(path,data){
  const r=await fetch(path,{method:'POST',headers:{'X-Story':'1'},body:new URLSearchParams(data)});
  const j=await r.json();if(j.error)throw Error(j.error);return j;
 }
-let original='';
-$('edit').onclick=async()=>{
- $('edit').disabled=true;$('note').textContent='Writing a shorter script locally…';
- const draft=$('story').value;
- try{
-  const j=await post('rewrite',{story:draft});
-  if($('story').value!==draft)throw Error('Text changed. Please preview again.');
-  original=draft;$('story').value=j.script;$('story').oninput();$('undo').hidden=false;$('rewrite').checked=false;
-  $('note').textContent='Review the wording, names and ending. Edit directly above before generating.';
- }catch(e){$('note').textContent=e.message}finally{$('edit').disabled=false}
-};
-$('undo').onclick=()=>{$('story').value=original;$('story').oninput();$('undo').hidden=true;$('note').textContent=''};
 $('find').onclick=async()=>{
  const box=$('results');box.textContent='Checking Reddit…';
  try{
@@ -66,7 +77,7 @@ $('find').onclick=async()=>{
   for(const item of j.items){
    const b=document.createElement('button');b.className='alt';b.type='button';b.textContent=item.title;
    b.onclick=()=>{if($('story').value&&!confirm('Replace the current story?'))return;
-    $('story').value=item.story;$('source').value=item.id;$('story').oninput();$('rewrite').checked=true;$('story').focus()};
+    $('story').value=item.story;$('source').value=item.id;$('story').focus()};
    const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener';a.textContent='Read original';
    box.append(b,a);
   }
@@ -74,25 +85,107 @@ $('find').onclick=async()=>{
 };
 const pause=ms=>new Promise(done=>setTimeout(done,ms));
 const jobKey='reddit-story-job';
-async function recent(){
- try{
-  const r=await fetch('recent',{cache:'no-store'});
-  if(!r.ok)return;
-  const data=await r.json();
-  $('recent').replaceChildren();
-  for(const video of data.videos){
-   const link=document.createElement('a');
-   link.href=video.url;link.target='_blank';link.style.display='block';
-   const length=video.seconds;
-   link.textContent=(length ? Math.floor(length/60)+':'+String(length%60).padStart(2,'0')+' · ' : '')+new Date(video.time*1000).toLocaleString()+(length>45?' · older long version':'');
-   $('recent').append(link);
-  }
-  $('historyPanel').hidden=!data.videos.length;
-  return data.active;
- }catch{return null}
+let current;
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+async function selectVideo(video){
+ current=video;
+ $('videoTitle').textContent=video.title;
+ $('player').src=$('save').href=video.url;
+ $('player').hidden=$('save').hidden=false;$('screen').hidden=true;
+ $('strip').replaceChildren();$('sceneRows').replaceChildren();$('scenes').hidden=true;
+ $('scenes').open=false;$('revisionStatus').textContent='';
+ if(!video.scenes)return;
+ const res=await fetch('board/'+video.key);
+ if(!res.ok||current!==video)return;
+ const board=await res.json();
+ if(current!==video)return;
+ for(const [i,shot] of board.shots.entries()){
+  const url='illustrations/'+video.key+'/'+i;
+  const pic=new Image(60,107);pic.src=url;pic.alt='Scene '+(i+1);pic.style.borderRadius='6px';
+  const jump=document.createElement('a');jump.href=url;jump.title=shot.narration;
+  jump.onclick=e=>{e.preventDefault();$('player').currentTime=shot.start_frame/board.fps+.02;$('player').pause()};
+  jump.append(pic);$('strip').append(jump);
+  const row=document.createElement('article'),link=document.createElement('a'),body=document.createElement('div');
+  link.target='_blank';link.href=url;const image=new Image();image.src=url;image.alt=pic.alt;link.append(image);
+  const label=document.createElement('strong');label.textContent=pic.alt+' · '+clock(shot.start_frame/board.fps);
+  const words=document.createElement('p');words.textContent=shot.narration;
+  const area=document.createElement('textarea');area.maxLength=600;area.name='shot_'+i;
+  area.setAttribute('aria-label',pic.alt+' picture description');area.defaultValue=shot.picture;
+  body.append(label,words,area);row.append(link,body);$('sceneRows').append(row);
+ }
+ $('scenes').hidden=false;
 }
+const archiveKey='reddit-removed-videos-v1';
+const removed=()=>new Set(JSON.parse(localStorage.getItem(archiveKey)||'[]'));
+let library=[],rendering=false;
+function clearVideo(){
+ current=null;
+ $('player').pause();$('player').removeAttribute('src');$('player').load();
+ $('player').hidden=$('save').hidden=$('scenes').hidden=true;
+ $('videoTitle').textContent='';$('strip').replaceChildren();$('sceneRows').replaceChildren();
+ $('screen').hidden=false;
+}
+function busy(value){
+ rendering=value;
+ $('original').disabled=$('make').disabled=$('revise').disabled=value;
+ $('render').hidden=!value;
+ if(value){
+  clearVideo();$('screen').hidden=true;
+  progress('Starting a new render');
+ } else if(!current)$('screen').hidden=false;
+}
+function progress(stage){
+ const drawing=stage.match(/Drawing scene (\d+) of (\d+)/);
+ const percent=stage.match(/(\d+)%/);
+ const phase=/Rendering/.test(stage)?3:/Drawing|Connecting to local ComfyUI|Redrawing/.test(stage)?2:/Finding|Writing|Section/.test(stage)?1:0;
+ $('step').textContent=[stage.startsWith('Creating')?'1 of 4 · Writing':'1 of 4 · Narration','2 of 4 · Storyboard','3 of 4 · Illustrations','4 of 4 · Video export'][phase];
+ $('bar').value=phase+(drawing?(Number(drawing[1])-1)/Number(drawing[2]):.12);
+ if(percent)$('bar').value=3+Number(percent[1])/100;
+ if(stage.includes('Checking audio'))$('bar').value=3.995;
+ $('stage').textContent=stage;
+ $('msg').textContent=$('revisionStatus').textContent=stage+'…';
+}
+function changeLibrary(v,hide){
+ const set=removed();
+ if(hide)set.add(v.key);else set.delete(v.key);
+ localStorage.setItem(archiveKey,JSON.stringify([...set]));
+ if(hide&&current?.key===v.key)clearVideo();
+ paintLibrary();
+ $('libraryNote').textContent=hide?'Removed from Saved videos on this browser. Restore it below.':'Restored to Saved videos.';
+ $('undoRemove').hidden=!hide;
+ $('undoRemove').onclick=()=>changeLibrary(v,false);
+}
+function paintLibrary(){
+ const set=removed();
+ $('recent').replaceChildren();$('removed').replaceChildren();
+ for(const v of library){
+  const hidden=set.has(v.key);
+  const row=document.createElement('div');row.className='savedRow';
+  const button=document.createElement('button');button.type='button';button.className='alt playSaved';
+  button.textContent=v.title;button.disabled=hidden;
+  const info=document.createElement('small');
+  info.textContent=clock(v.seconds)+' · '+new Date(v.time*1000).toLocaleString()+(v.scenes?' · '+v.scenes+' scenes':'');
+  button.append(info);button.onclick=()=>rendering?window.open(v.url,'_blank','noopener'):selectVideo(v);
+  const action=document.createElement('button');action.type='button';action.className='removeVideo';action.textContent=hidden?'Restore':'Remove';
+  action.onclick=()=>changeLibrary(v,!hidden);
+  row.append(button,action);$(hidden?'removed':'recent').append(row);
+ }
+ $('historyPanel').hidden=!library.length;
+ $('removedPanel').hidden=!$('removed').childElementCount;
+ $('savedHeading').textContent='Saved videos ('+$('recent').childElementCount+')';
+}
+$('historyPanel').addEventListener('toggle',()=>{if($('historyPanel').open)recent().catch(()=>{})});
+async function recent(preferred=''){
+ const r=await fetch('recent',{cache:'no-store'});if(!r.ok)return;
+ const data=await r.json();
+ library=data.videos;paintLibrary();
+ const chosen=preferred&&library.find(v=>v.url===preferred);
+ if(chosen&&!removed().has(chosen.key))await selectVideo(chosen);
+ return data.active;
+}
+window.addEventListener('storage',e=>{if(e.key===archiveKey){if(current&&removed().has(current.key))clearVideo();paintLibrary()}});
 async function watch(id){
- $('make').disabled=true;
+ busy(true);
  localStorage.setItem(jobKey,id);
  let misses=0;
  try{
@@ -112,32 +205,35 @@ async function watch(id){
     await pause(Math.min(8000,1200*(++misses)));continue;
    }
    if(s.error||s.video)localStorage.removeItem(jobKey);
-   if(s.error){$('msg').textContent=s.error;return}
+   if(s.error){$('msg').textContent=$('revisionStatus').textContent=s.error;return}
    if(s.video){
-    $('player').src=$('save').href=s.video;$('player').hidden=$('save').hidden=false;
+    $('render').hidden=true;
     $('screen').hidden=true;$('msg').textContent='Video ready. Preview it and download your MP4.';
-    await recent();return;
+    await recent(s.video);return;
    }
-   $('msg').textContent=s.stage+'…';await pause(1800);
+   progress(s.stage);await pause(1800);
   }
- }finally{$('make').disabled=false}
+ }finally{busy(false)}
 }
 $('editor').onsubmit=async e=>{
- e.preventDefault();$('make').disabled=true;$('msg').textContent='Preparing your story…';
+ e.preventDefault();busy(true);$('msg').textContent='Preparing your story…';
  try{
-  const r=await fetch('generate',{method:'POST',headers:{'X-Story':'1'},body:new FormData(e.target)});
+  const auto=e.submitter===$('original');
+  const body=auto?new FormData():new FormData(e.target);
+  if(auto){body.set('original','1');$('manual').open=false}
+  const r=await fetch('generate',{method:'POST',headers:{'X-Story':'1'},body});
   if(r.status===413)throw Error('Choose a video smaller than 2 GB.');
   const j=await r.json();if(j.error)throw Error(j.error);
   await watch(j.id);
  }catch(err){
-  const active=await recent();
+  const active=await recent().catch(()=>null);
   if(active)await watch(active);
   else $('msg').textContent=err instanceof TypeError?'Dashboard unavailable. Check Saved videos after reconnecting.':err.message;
- }finally{$('make').disabled=false}
+ }finally{busy(false)}
 };
 (async()=>{
  $('make').disabled=true;
- const id=await recent()||localStorage.getItem(jobKey);
- if(id)await watch(id);else $('make').disabled=false;
+ const id=await recent().catch(()=>null)||localStorage.getItem(jobKey);
+ if(id)await watch(id);else busy(false);
 })();
 </script></html>
