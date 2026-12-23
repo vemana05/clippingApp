@@ -49,6 +49,17 @@ import channel_finder  # noqa: E402 - daily channel check -> clipping queue (cha
 app = Flask(__name__)
 from rankings.web import bp as rankings_bp  # noqa: E402 - Rankings tab (rankings/)
 app.register_blueprint(rankings_bp)
+# Horror stories (videotypes/reddit_story/) are served under /stories. Mounted here so
+# the Generate screen can make them however the app is started; if that part
+# can't load (missing packages), the rest of the app still runs.
+STORIES_DIR: Path | None = None
+STORIES_ERROR: str | None = None
+try:
+    from werkzeug.middleware.dispatcher import DispatcherMiddleware  # noqa: E402
+    from videotypes.reddit_story.studio import app as _stories_app, output as STORIES_DIR  # noqa: E402
+    app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/stories": _stories_app})
+except Exception as _e:  # noqa: BLE001
+    STORIES_ERROR = f"Horror stories couldn't load: {_e}"
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024  # 4GB - covers a campaign PDF or an uploaded video file
 
 _VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
@@ -57,6 +68,7 @@ _VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 # persisted to state/jobs.json so history survives a restart.
 jobs: dict = {}
 jobs_lock = threading.Lock()
+_procs: dict = {}  # job id -> running clip.py process, for Cancel
 active_job_id: str | None = None  # only one job runs at a time
 
 NUM_CLIPS = 5
@@ -124,7 +136,8 @@ def _get_job(job_id: str) -> dict | None:
     return store.load("jobs", _JOBS_DEFAULT)["jobs"].get(job_id)
 
 
-def _new_job(origin: str, url: str | None, label: str, video_meta: dict | None = None) -> dict:
+def _new_job(origin: str, url: str | None, label: str, video_meta: dict | None = None,
+             num_clips: int | None = None) -> dict:
     job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
     job = {
         "id": job_id, "origin": origin, "url": url, "label": label, "video": video_meta or {},
@@ -133,6 +146,7 @@ def _new_job(origin: str, url: str | None, label: str, video_meta: dict | None =
         "warnings": [], "failures": [], "shortfall": None, "summary": None,
         "output_dir": str(OUTPUT_DIR / f"job_{job_id}"),
         "error": None, "log_tail": [], "started_at": time.time(), "created": _now(),
+        "num_clips": num_clips or NUM_CLIPS,
     }
     with jobs_lock:
         jobs[job_id] = job
@@ -182,13 +196,14 @@ def run_job_blocking(job: dict, local_video: Path | None, campaign_pdf: Path | N
         watcher.mark_processed(vid, "started", job_id=job["id"], origin=job.get("origin"))
     cmd = [str(VENV_PYTHON), "-u", str(CLIP_PY)]
     cmd += [job["url"]] if job["url"] else ["--local-video", str(local_video)]
-    cmd += ["--whisper-model", WHISPER_MODEL, "--vertical", "--num-clips", str(NUM_CLIPS),
+    cmd += ["--whisper-model", WHISPER_MODEL, "--vertical", "--num-clips", str(job.get("num_clips") or NUM_CLIPS),
             "--output-dir", job["output_dir"]]
     if campaign_pdf:
         cmd += ["--campaign-pdf", str(campaign_pdf)]
     try:
         proc = subprocess.Popen(cmd, cwd=str(PROJECT_DIR), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, bufsize=1)
+                                text=True, bufsize=1, start_new_session=True)  # own group, so Cancel stops ffmpeg too
+        _procs[job["id"]] = proc
     except Exception as e:
         with jobs_lock:
             job.update(status="error", error=f"Couldn't start clip.py: {e}")
@@ -276,8 +291,13 @@ def run_job_blocking(job: dict, local_video: Path | None, campaign_pdf: Path | N
         m = re.search(r"_final_(\d+)\.mp4$", name)
         return int(m.group(1)) if m else fallback
 
+    _procs.pop(job["id"], None)
     with jobs_lock:
-        if proc.returncode == 0 and files:
+        if job.get("cancelled"):
+            job["status"] = "cancelled"
+            job["stage"] = "Cancelled"
+            job["error"] = "Cancelled by you"  # the channel finder shows this and offers Retry
+        elif proc.returncode == 0 and files:
             job["status"] = "done"
             job["progress"] = 100
             n_fail = len(job["failures"])
@@ -301,7 +321,7 @@ def run_job_blocking(job: dict, local_video: Path | None, campaign_pdf: Path | N
         _add_to_review(job)
     if vid:
         refused = "not in sources.json" in (job.get("error") or "")
-        if refused:  # never actually clipped - don't block it if the channel is added later
+        if refused or job["status"] == "cancelled":  # never actually clipped - don't block it if the channel is added later
             store.update("processed", {"videos": {}}, lambda d: d["videos"].pop(vid, None))
         else:
             watcher.mark_processed(vid, "done" if job["status"] == "done" else "failed", job_id=job["id"],
@@ -344,11 +364,17 @@ def api_generate():
         url = (request.form.get("url") or "").strip()
         pdf_file = request.files.get("campaign_pdf")
         video_file = request.files.get("video_file")
+        num_raw = request.form.get("num_clips")
     else:
         data = request.get_json(force=True) or {}
         url = (data.get("url") or "").strip()
         pdf_file = None
         video_file = None
+        num_raw = data.get("num_clips")
+    try:
+        num_clips = max(1, min(10, int(num_raw))) if num_raw not in (None, "") else NUM_CLIPS
+    except (TypeError, ValueError):
+        return jsonify({"error": "Number of clips must be a whole number from 1 to 10"}), 400
 
     has_video_file = bool(video_file and video_file.filename)
     if not url and not has_video_file:
@@ -363,7 +389,7 @@ def api_generate():
         return jsonify({"error": "No source channels yet. Add the channel to the Sources page first - this app "
                                  "only clips channels you have permission to clip."}), 400
 
-    job = _new_job("manual", url or None, url or video_file.filename)
+    job = _new_job("manual", url or None, url or video_file.filename, num_clips=num_clips)
     if not _claim_runner(job["id"]):
         with jobs_lock:
             jobs.pop(job["id"], None)
@@ -396,6 +422,8 @@ def _job_public(job: dict) -> dict:
         "warnings": job.get("warnings", []), "failures": job.get("failures", []),
         "shortfall": job.get("shortfall"), "summary": job.get("summary"),
         "output_dir": job.get("output_dir"), "error": job["error"], "elapsed": round(elapsed, 1),
+        "num_clips": job.get("num_clips") or NUM_CLIPS, "url": job.get("url"),
+        "title": (job.get("video") or {}).get("title") or "",
     }
 
 
@@ -406,6 +434,26 @@ def api_status(job_id):
         return jsonify({"error": "Unknown job"}), 404
     with jobs_lock:
         return jsonify(_job_public(job))
+
+
+@app.post("/api/jobs/<job_id>/cancel")
+def api_cancel(job_id):
+    """Stops a running clip job (clip.py and the ffmpeg it started). Clips
+    already rendered are not added to Review."""
+    import signal
+    with jobs_lock:
+        job = jobs.get(job_id)
+        if not job or job.get("status") != "running":
+            return jsonify({"error": "That video isn't being made right now"}), 409
+        job["cancelled"] = True
+        job["stage"] = "Cancelling..."
+    proc = _procs.get(job_id)
+    if proc and proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            proc.terminate()
+    return jsonify({"ok": True})
 
 
 @app.get("/api/jobs")
@@ -531,7 +579,25 @@ def api_revise_caption_route(job_id, filename):
 
 
 # ================================================================== review
+def _title_from_clip_meta(job: dict) -> str:
+    """Pasted-link jobs have no title up front; clip.py writes it to each
+    clip's .meta.json (source_title)."""
+    for name in job.get("files") or []:
+        try:
+            meta = json.loads((Path(job["output_dir"]) / name).with_suffix(".meta.json").read_text(encoding="utf-8"))
+            if meta.get("source_title"):
+                return meta["source_title"]
+        except Exception:
+            continue
+    return ""
+
+
 def _add_to_review(job: dict):
+    if not (job.get("video") or {}).get("title"):
+        title = _title_from_clip_meta(job)
+        if title:
+            job["video"] = {**(job.get("video") or {}), "title": title}
+
     def fn(d):
         existing = {i["id"] for i in d["items"]}
         for i, name in enumerate(job["files"]):
@@ -682,6 +748,72 @@ def _upload_worker(item_id: str, poll_secs: float | None = None, poll_max: float
 def api_tiktok_sends():
     """The send log (newest first) and today's draft quota."""
     return jsonify({"quota": publisher.quota(account=request.args.get("account")), "sends": publisher.sends()[:100]})
+
+
+# ================================================================= stories
+_STORY_KEY_RE = re.compile(r"^[0-9a-f]{32}$")
+_STORIES_DEFAULT: dict = {"stories": {}}
+
+
+def _story_video(key: str) -> Path:
+    if not STORIES_DIR or not _STORY_KEY_RE.match(key or ""):
+        abort(404)
+    p = Path(STORIES_DIR) / key / "story.mp4"
+    if not p.is_file():
+        abort(404)
+    return p
+
+
+@app.get("/api/stories")
+def api_stories():
+    """Caption, hashtags and TikTok send state for each horror story, keyed
+    by the story's id (the videos themselves come from /stories/recent)."""
+    return jsonify({**store.load("stories", _STORIES_DEFAULT), "available": STORIES_DIR is not None,
+                    "error": STORIES_ERROR})
+
+
+@app.post("/api/stories/<key>/caption")
+def api_story_caption(key):
+    _story_video(key)
+    body = request.get_json(force=True) or {}
+    caption = (body.get("caption") or "").strip()[:2200]
+    tags = publisher.normalize_hashtags(body.get("hashtags") or [])
+    store.update("stories", _STORIES_DEFAULT,
+                 lambda d: d["stories"].setdefault(key, {}).update(caption=caption, hashtags=tags))
+    return jsonify({"caption": caption, "hashtags": tags})
+
+
+@app.post("/api/stories/<key>/send")
+def api_story_send(key):
+    """Sends one horror story to a TikTok account's drafts through publisher.py
+    (same daily limit, send log and plain-English errors as every video type)."""
+    video = _story_video(key)
+    body = request.get_json(silent=True) or {}
+    account = (body.get("account") or "").strip()
+    if account:
+        tiktok.remember("stories", account)
+        account = tiktok.resolve(account) or account
+    else:
+        account = tiktok.account_for("stories")
+    saved = store.load("stories", _STORIES_DEFAULT)["stories"].get(key, {})
+    caption = body.get("caption") if isinstance(body.get("caption"), str) else saved.get("caption", "")
+    hashtags = body.get("hashtags") if isinstance(body.get("hashtags"), list) else saved.get("hashtags", [])
+    if (saved.get("send") or {}).get("state") in ("uploading", "processing"):
+        return jsonify({"error": "This story is already being sent"}), 409
+
+    def mirror(rec):
+        send = {k: rec.get(k) for k in ("state", "message", "post_text", "started", "account", "send_id")}
+        store.update("stories", _STORIES_DEFAULT, lambda d: d["stories"].setdefault(key, {}).update(send=send))
+
+    def work():
+        publisher.send_to_drafts(video, caption or "", hashtags or [], True, video_type="horror_story",
+                                 source=key, ref=key, on_update=mirror, account=account)
+    mirror({"state": "uploading", "message": "Starting upload..."})
+    store.update("stories", _STORIES_DEFAULT,
+                 lambda d: d["stories"].setdefault(key, {}).update(caption=caption or "",
+                                                                   hashtags=publisher.normalize_hashtags(hashtags)))
+    threading.Thread(target=work, daemon=True).start()
+    return jsonify({"ok": True})
 
 
 # ================================================================= sources
@@ -874,7 +1006,7 @@ def _tiktok_status() -> dict:
             a["quota"] = publisher.quota(account=a["id"])
     if st.get("connected"):
         st["quota"] = publisher.quota()
-    st["for_kind"] = {k: tiktok.account_for(k) for k in ("review", "rankings")}
+    st["for_kind"] = {k: tiktok.account_for(k) for k in ("review", "rankings", "stories")}
     return st
 
 
@@ -919,6 +1051,12 @@ def _q(s: str) -> str:
 @app.get("/")
 def index():
     return send_from_directory(Path(__file__).parent, "index.html")
+
+
+@app.get("/classic")
+def classic():
+    """The old one-page layout, kept for a while in case something is missing."""
+    return send_from_directory(Path(__file__).parent, "classic.html")
 
 
 def _recover_interrupted_jobs():

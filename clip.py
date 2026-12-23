@@ -2059,9 +2059,13 @@ def _run_v2(args, video_path: Path, info: dict, words: list, out_dir: Path, camp
         print(f"\n=== Clip {i}/{len(selected)} FAILED: {msg} ===", flush=True)
         emit_status("clip_failed", clip=i, total=len(selected), error=msg)
 
+    # Only plain metadata goes to the worker processes: the full yt-dlp info
+    # dict can hold plugin functions (e.g. the getpot_wpc plugin's) that can't
+    # be pickled, which used to make every clip fail.
+    slim_info = {k: info.get(k) for k in _INFO_KEYS if info.get(k) is not None} if info else None
     with ProcessPoolExecutor(max_workers=n_workers) as executor:
         futs = {executor.submit(_process_moment, i, len(selected), video_path, m, words, args, stem, n_workers,
-                                campaign, video_title, out_dir, credit, info): i
+                                campaign, video_title, out_dir, credit, slim_info): i
                 for i, m in enumerate(selected, 1)}
         for fut in as_completed(futs):
             i = futs[fut]
