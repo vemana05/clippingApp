@@ -7,6 +7,7 @@
   const stepOf = (stage) => /Transcrib/i.test(stage) ? 1 : /highlight/i.test(stage) ? 2 : /Rendering|clips \(/i.test(stage) ? 3 : 0;
   const itemHref = (id) => `#/review/clips/${encodeURIComponent(id)}`;
   const jobTitle = (j) => j.title || (/^https?:/.test(j.label || '') ? 'YouTube video' : j.label) || 'Streamer clips';
+  const itemTitle = (it) => it.video_title || (/^https?:/.test(it.source_label || '') ? 'YouTube video' : it.source_label) || it.filename;
   const firstClipHref = (job) => job.files && job.files.length ? itemHref(`${job.id}:${job.files[0]}`) : null;
 
   function art() {
@@ -108,7 +109,7 @@
       const up = it.upload || {};
       let state = it.status === 'rejected' ? 'discarded' : it.status === 'pending' ? 'review' : sendState(up) || 'review';
       out.push({ type: 'clips', id: it.id, state, when: toMs(it.created), href: itemHref(it.id),
-        title: it.video_title || it.source_label || it.filename, sub: it.caption || '',
+        title: itemTitle(it), sub: it.caption || '',
         thumb: { video: `/api/media/${it.job_id}/${encodeURIComponent(it.filename)}` },
         note: state === 'failed' ? up.message : null });
     }
@@ -139,7 +140,7 @@
     const state = it.status === 'rejected' ? 'discarded' : it.status === 'pending' ? 'review' : sendState(up) || 'review';
     const save = (text) => postJSON(`/api/review/${encodeURIComponent(id)}/caption`, { caption: text });
     return {
-      typeName: 'Streamer clips', title: it.video_title || it.source_label || 'Clip', state,
+      typeName: 'Streamer clips', title: itemTitle(it), state,
       message: state === 'review' && it.status === 'approved' ? up.message : up.message || '',
       src: `/api/media/${it.job_id}/${encodeURIComponent(it.filename)}`,
       download: `/api/download/${it.job_id}/${encodeURIComponent(it.filename)}`,

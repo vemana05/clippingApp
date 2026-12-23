@@ -139,7 +139,7 @@
       onRender();
     }) }, 'Render 3 versions');
     box.append(
-      h('div', { class: 'step-head' }, h('h2', { text: `Check the ${draft.entries.length} moments` }),
+      h('div', { class: 'step-head' }, h('h1', { text: `Check the ${draft.entries.length} moments` }),
         h('p', { text: 'They play in this order: the strongest first, the second-strongest last as #1. Swap, reorder or rename them, then render.' })),
       h('div', { class: 'form', style: 'max-width:none' },
         h('label', { class: 'field' }, h('span', { text: 'Title on the video' }), title, h('span', { class: 'hint', text: 'Put *stars* around a word to show it in yellow.' })),

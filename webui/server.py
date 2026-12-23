@@ -579,7 +579,25 @@ def api_revise_caption_route(job_id, filename):
 
 
 # ================================================================== review
+def _title_from_clip_meta(job: dict) -> str:
+    """Pasted-link jobs have no title up front; clip.py writes it to each
+    clip's .meta.json (source_title)."""
+    for name in job.get("files") or []:
+        try:
+            meta = json.loads((Path(job["output_dir"]) / name).with_suffix(".meta.json").read_text(encoding="utf-8"))
+            if meta.get("source_title"):
+                return meta["source_title"]
+        except Exception:
+            continue
+    return ""
+
+
 def _add_to_review(job: dict):
+    if not (job.get("video") or {}).get("title"):
+        title = _title_from_clip_meta(job)
+        if title:
+            job["video"] = {**(job.get("video") or {}), "title": title}
+
     def fn(d):
         existing = {i["id"] for i in d["items"]}
         for i, name in enumerate(job["files"]):

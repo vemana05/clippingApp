@@ -106,12 +106,13 @@ Views.home = async (view) => {
         'New videos from the daily check land here. Or press Generate video to make one now.'));
       return;
     }
+    const more = waiting.length > 12 ? h('p', { class: 'hint', style: 'grid-column:1/-1', text: `${waiting.length - 12} more in Recent videos below.` }) : null;
     shelf.replaceChildren(...waiting.slice(0, 12).map(i => {
       const t = thumb(i.thumb, 'thumb');
       t.append(sticker(i.state));
       return h(i.href ? 'a' : 'div', { class: 'tape', href: i.href },
         t, h('div', { class: 'label' }, h('div', { class: 'kind', text: Types[i.type].name }), h('div', { class: 'title', text: i.title || 'Untitled' })));
-    }));
+    }), ...(more ? [more] : []));
   }
   function paintList() {
     filters.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
