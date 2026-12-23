@@ -29,7 +29,7 @@
     api(`${R}/channels`).then(d => {
       chan.append(...d.channels.map(c => h('option', { value: c.channel_id, text: c.name })));
       noChan.hidden = d.channels.length > 0;
-    }).catch(() => {});
+    }).catch(e => { noChan.textContent = `Couldn't load your channels: ${e.message}`; noChan.hidden = false; });
     const autoBox = h('div', { class: 'stack' }, noChan,
       h('label', { class: 'field' }, h('span', { text: 'Channel' }), chan),
       h('label', { class: 'field' }, h('span', { text: 'Topic (optional)' }), topicA),
