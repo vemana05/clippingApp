@@ -1,0 +1,1616 @@
+{
+ "cast": {
+  "leo": "red",
+  "leo2": "red",
+  "mom": "mom",
+  "dad": "dad",
+  "mia": "mia",
+  "jax": "jax",
+  "doctor": "doctor",
+  "mayor": "mayor",
+  "baby": "lily",
+  "kai": "kai"
+ },
+ "voice_speedup": 1.0,
+ "beats": [
+  {
+   "text": "In this town, everyone is born with four feet.",
+   "set": "sunny_village",
+   "place": {
+    "dad": [
+     0,
+     -12,
+     0
+    ]
+   },
+   "do": [
+    {
+     "who": "dad",
+     "do": "run",
+     "to": [
+      0,
+      1
+     ],
+     "at": 0
+    },
+    {
+     "who": "dad",
+     "do": "face",
+     "face": "joy",
+     "at": "w3"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "dad",
+     "size": "medium",
+     "height": "ground",
+     "az": 35,
+     "follow": true
+    },
+    {
+     "at": "w5",
+     "on": "dad",
+     "size": "medium",
+     "height": "chest",
+     "az": -30,
+     "follow": true
+    }
+   ],
+   "life": [
+    3,
+    1
+   ],
+   "sfx": [
+    [
+     "boing",
+     "w7",
+     0.4
+    ]
+   ]
+  },
+  {
+   "text": "Two in front...",
+   "set": "sunny_village",
+   "place": {
+    "mom": [
+     0,
+     -6,
+     0
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "walk",
+     "to": [
+      0,
+      -1
+     ],
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "medium",
+     "height": "ground",
+     "az": 40,
+     "follow": true
+    }
+   ],
+   "life": [
+    2,
+    0
+   ]
+  },
+  {
+   "text": "two in back.",
+   "set": "sunny_village",
+   "place": {
+    "mom": [
+     0,
+     -1,
+     0
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "walk",
+     "to": [
+      0,
+      3
+     ],
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "medium",
+     "height": "chest",
+     "az": 150,
+     "follow": true
+    }
+   ],
+   "life": [
+    2,
+    0
+   ]
+  },
+  {
+   "text": "Babies learn to walk before they can crawl.",
+   "set": "sunny_village",
+   "place": {
+    "mom": [
+     2,
+     0,
+     -15
+    ],
+    "baby": [
+     -1.5,
+     -6,
+     0
+    ]
+   },
+   "do": [
+    {
+     "who": "baby",
+     "do": "walk",
+     "to": [
+      -1.5,
+      -1
+     ],
+     "at": 0
+    },
+    {
+     "who": "mom",
+     "do": "face",
+     "face": "happy",
+     "at": "w1"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "wide",
+     "height": "chest",
+     "az": 25
+    },
+    {
+     "at": "w4",
+     "on": "baby",
+     "size": "medium",
+     "height": "ground",
+     "az": 40
+    }
+   ],
+   "life": [
+    2,
+    1
+   ]
+  },
+  {
+   "text": "Shoe stores only sell shoes in packs of four.",
+   "set": "sunny_village",
+   "place": {
+    "jax": [
+     -1.5,
+     0.5,
+     25
+    ]
+   },
+   "do": [
+    {
+     "who": "jax",
+     "do": "point",
+     "xy": [
+      3,
+      -1
+     ],
+     "at": "w2"
+    },
+    {
+     "who": "jax",
+     "do": "face",
+     "face": "shock",
+     "at": "w5"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": [
+      "jax",
+      "prop:shoes"
+     ],
+     "size": "medium",
+     "height": "chest",
+     "az": -10
+    }
+   ],
+   "life": [
+    2,
+    1
+   ],
+   "props": [
+    {
+     "pos": [
+      2.2,
+      -2,
+      0
+     ],
+     "size": [
+      1.6,
+      1.1,
+      0.8
+     ],
+     "color": "#ef4444",
+     "name": "shoes"
+    },
+    {
+     "pos": [
+      4.0,
+      -2,
+      0
+     ],
+     "size": [
+      1.6,
+      1.1,
+      0.8
+     ],
+     "color": "#3b82f6"
+    },
+    {
+     "pos": [
+      2.2,
+      -2,
+      0.8
+     ],
+     "size": [
+      1.6,
+      1.1,
+      0.8
+     ],
+     "color": "#facc15"
+    },
+    {
+     "pos": [
+      4.0,
+      -2,
+      0.8
+     ],
+     "size": [
+      1.6,
+      1.1,
+      0.8
+     ],
+     "color": "#22c55e"
+    }
+   ],
+   "signs": [
+    {
+     "text": "4-PACK",
+     "pos": [
+      3.1,
+      -2,
+      3.4
+     ],
+     "show": 0,
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "text": "And every spring, the whole town marches in the Four Foot Parade.",
+   "set": "sunny_village",
+   "place": {
+    "mayor": [
+     0,
+     -10,
+     0
+    ]
+   },
+   "do": [
+    {
+     "who": "mayor",
+     "do": "walk",
+     "to": [
+      0,
+      2
+     ],
+     "at": 0
+    },
+    {
+     "who": "mayor",
+     "do": "face",
+     "face": "happy",
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mayor",
+     "size": "wide",
+     "height": "high",
+     "az": 25,
+     "follow": true
+    },
+    {
+     "at": "w6",
+     "on": "mayor",
+     "size": "medium",
+     "height": "chest",
+     "az": 70,
+     "follow": true
+    }
+   ],
+   "life": [
+    0,
+    1
+   ],
+   "followers": [
+    {
+     "leader": "mayor",
+     "n": 20,
+     "cols": 4,
+     "gap": 3.8,
+     "row": 4.6,
+     "back": 4.6,
+     "gait": "walk"
+    }
+   ],
+   "signs": [
+    {
+     "text": "FOUR FOOT PARADE",
+     "pos": [
+      0,
+      -4,
+      8.5
+     ],
+     "show": 0,
+     "size": 1.0
+    }
+   ]
+  },
+  {
+   "text": "But me?",
+   "set": "bedroom",
+   "place": {
+    "leo2": [
+     0,
+     0,
+     0
+    ]
+   },
+   "do": [
+    {
+     "who": "leo2",
+     "do": "face",
+     "face": "worried",
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "leo2",
+     "size": "close",
+     "height": "chest",
+     "az": 0
+    }
+   ],
+   "life": [
+    0,
+    0
+   ]
+  },
+  {
+   "text": "I was born with only two.",
+   "set": "bedroom",
+   "place": {
+    "leo2": [
+     0,
+     0,
+     0
+    ]
+   },
+   "do": [
+    {
+     "who": "leo2",
+     "do": "face",
+     "face": "sad",
+     "at": "w1"
+    },
+    {
+     "who": "leo2",
+     "do": "look",
+     "turn": -40,
+     "at": "w4"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "leo2",
+     "size": "medium",
+     "height": "chest",
+     "az": 40
+    }
+   ],
+   "life": [
+    0,
+    0
+   ]
+  },
+  {
+   "text": "The day I was born, my mom made the doctor promise never to tell anyone.",
+   "set": "doctor_office",
+   "place": {
+    "mom": [
+     -2.2,
+     1,
+     35
+    ],
+    "doctor": [
+     2.2,
+     1,
+     -35
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "point",
+     "xy": [
+      2.2,
+      1
+     ],
+     "at": "w7",
+     "face": "angry"
+    },
+    {
+     "who": "doctor",
+     "do": "nod",
+     "at": "w10"
+    },
+    {
+     "who": "doctor",
+     "do": "face",
+     "face": "worried",
+     "at": "w11"
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "medium",
+     "height": "chest",
+     "az": -20
+    },
+    {
+     "at": "w9",
+     "on": "doctor",
+     "size": "medium",
+     "height": "chest",
+     "az": 20
+    }
+   ]
+  },
+  {
+   "text": "She sewed a fake pair of legs into all my pants.",
+   "set": "bedroom",
+   "place": {
+    "mom": [
+     -2.5,
+     0.5,
+     60
+    ],
+    "leo2": [
+     1.5,
+     0.5,
+     -60
+    ],
+    "leo": [
+     1.5,
+     0.5,
+     -60
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "loop",
+     "kind": "draw",
+     "at": "w1"
+    },
+    {
+     "who": "leo2",
+     "do": "hide",
+     "at": "w4"
+    },
+    {
+     "who": "leo",
+     "do": "show",
+     "at": "w4"
+    },
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "shock",
+     "at": "w4"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "medium",
+     "height": "chest",
+     "az": 20
+    },
+    {
+     "at": "w3",
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": -50
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "sfx": [
+    [
+     "sparkle",
+     "w4",
+     0.6
+    ]
+   ]
+  },
+  {
+   "text": "For eleven years, nobody noticed.",
+   "set": "school_hall",
+   "place": {
+    "leo": [
+     -6,
+     0.5,
+     -90
+    ]
+   },
+   "do": [
+    {
+     "who": "leo",
+     "do": "walk",
+     "to": [
+      2,
+      0.5
+     ],
+     "at": 0
+    },
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "smug",
+     "at": "w3"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": 60,
+     "follow": true
+    }
+   ],
+   "life": [
+    2,
+    1
+   ]
+  },
+  {
+   "text": "Mom had one rule.",
+   "set": "driveway",
+   "place": {
+    "mom": [
+     -1.8,
+     1,
+     40
+    ],
+    "leo": [
+     2.2,
+     1,
+     -40
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "point",
+     "xy": [
+      2.2,
+      1
+     ],
+     "at": "w1",
+     "face": "angry"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "medium",
+     "height": "chest",
+     "az": 15
+    }
+   ],
+   "life": [
+    0,
+    0
+   ]
+  },
+  {
+   "text": "Never take off your shoes in front of anyone.",
+   "set": "driveway",
+   "place": {
+    "mom": [
+     -1.8,
+     1,
+     40
+    ],
+    "leo": [
+     2.2,
+     1,
+     -40
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "face",
+     "face": "angry",
+     "at": 0
+    },
+    {
+     "who": "leo",
+     "do": "nod",
+     "at": "w6"
+    },
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "worried",
+     "at": "w5"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "close",
+     "height": "chest",
+     "az": 15
+    },
+    {
+     "at": "w5",
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": -15
+    }
+   ],
+   "life": [
+    0,
+    0
+   ]
+  },
+  {
+   "text": "Not even your friends.",
+   "set": "school_front",
+   "place": {
+    "leo": [
+     0,
+     0.5,
+     0
+    ],
+    "mia": [
+     3.2,
+     0.5,
+     -30
+    ],
+    "jax": [
+     -3.2,
+     0.5,
+     30
+    ]
+   },
+   "do": [
+    {
+     "who": "mia",
+     "do": "wave",
+     "at": 0
+    },
+    {
+     "who": "jax",
+     "do": "wave",
+     "side": "l",
+     "at": "w1"
+    },
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "worried",
+     "at": "w1"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": 0
+    }
+   ],
+   "life": [
+    2,
+    1
+   ]
+  },
+  {
+   "text": "Then last night, I heard her on the phone.",
+   "set": "dining_room",
+   "place": {
+    "mom": [
+     2.5,
+     3.5,
+     -20
+    ],
+    "leo": [
+     -6,
+     3.5,
+     70
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "hold",
+     "item": "phone",
+     "at": 0
+    },
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "shock",
+     "at": "w5"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": -30
+    },
+    {
+     "at": "w5",
+     "on": "mom",
+     "size": "medium",
+     "height": "chest",
+     "az": 0
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "look": {
+    "base": "hall_night",
+    "exposure": -0.4,
+    "ambient": {
+     "strength": 0.6
+    }
+   }
+  },
+  {
+   "text": "\"They're counting again.",
+   "set": "dining_room",
+   "place": {
+    "mom": [
+     2.5,
+     3.5,
+     -20
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "hold",
+     "item": "phone",
+     "at": 0
+    },
+    {
+     "who": "mom",
+     "do": "face",
+     "face": "worried",
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "close",
+     "height": "chest",
+     "az": 0
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "look": {
+    "base": "hall_night",
+    "exposure": -0.4,
+    "ambient": {
+     "strength": 0.6
+    }
+   }
+  },
+  {
+   "text": "If they find out...",
+   "set": "dining_room",
+   "place": {
+    "mom": [
+     2.5,
+     3.5,
+     -20
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "hold",
+     "item": "phone",
+     "at": 0
+    },
+    {
+     "who": "mom",
+     "do": "face",
+     "face": "terror",
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "xclose",
+     "height": "chest",
+     "az": 10
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "look": {
+    "base": "hall_night",
+    "exposure": -0.4,
+    "ambient": {
+     "strength": 0.6
+    }
+   }
+  },
+  {
+   "text": "they'll take him.\"",
+   "set": "dining_room",
+   "place": {
+    "leo": [
+     -6,
+     3.5,
+     40
+    ]
+   },
+   "do": [
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "terror",
+     "at": 0
+    },
+    {
+     "who": "leo",
+     "do": "shock",
+     "at": "w1"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "leo",
+     "size": "close",
+     "height": "chest",
+     "az": 0
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "look": {
+    "base": "hall_night",
+    "exposure": -0.4,
+    "ambient": {
+     "strength": 0.6
+    }
+   }
+  },
+  {
+   "text": "At midnight, I followed her to the town hall.",
+   "set": "maze_gate",
+   "place": {
+    "mom": [
+     -4,
+     2,
+     -90
+    ],
+    "leo": [
+     -14,
+     4,
+     -90
+    ]
+   },
+   "do": [
+    {
+     "who": "mom",
+     "do": "walk",
+     "to": [
+      10,
+      2
+     ],
+     "at": 0
+    },
+    {
+     "who": "leo",
+     "do": "scurry",
+     "to": [
+      0,
+      4
+     ],
+     "at": "w2"
+    },
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "worried",
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mom",
+     "size": "wide",
+     "height": "chest",
+     "az": 55,
+     "follow": true
+    },
+    {
+     "at": "w4",
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": 55,
+     "follow": true
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "look": {
+    "base": "night",
+    "exposure": -0.55
+   },
+   "not_shown": {
+    "hall": "the town hall is the big building with the gate behind them"
+   }
+  },
+  {
+   "text": "The doors were open.",
+   "set": "maze_gate",
+   "place": {
+    "leo": [
+     0,
+     2,
+     0
+    ]
+   },
+   "do": [
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "shock",
+     "at": "w2"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": {
+      "x": 0,
+      "y": -15.5
+     },
+     "size": "wide",
+     "height": "chest",
+     "az": 0
+    },
+    {
+     "at": "w3",
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": 0
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "look": {
+    "base": "night",
+    "exposure": -0.55
+   },
+   "props": [
+    {
+     "prop": "maze_door",
+     "pos": [
+      -10.6,
+      -15.5,
+      0
+     ]
+    },
+    {
+     "prop": "maze_door",
+     "pos": [
+      10.6,
+      -15.5,
+      0
+     ],
+     "name": "doors"
+    }
+   ]
+  },
+  {
+   "text": "Inside, the Mayor stood in front of a giant glass wall.",
+   "set": "school_hall_night",
+   "place": {
+    "mayor": [
+     0,
+     3.0,
+     180
+    ],
+    "leo": [
+     -8,
+     5,
+     -45
+    ]
+   },
+   "do": [
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "shock",
+     "at": "w6"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": {
+      "x": 0,
+      "y": -1
+     },
+     "size": "wide",
+     "height": "chest",
+     "az": 15
+    },
+    {
+     "at": "w5",
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": 0
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "props": [
+    {
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      44,
+      0.3,
+      8
+     ],
+     "color": "#a5d8ff",
+     "glass": 0.22,
+     "name": "glass wall"
+    }
+   ],
+   "not_shown": {
+    "wall": "the giant glass wall is the see-through pane across the room"
+   },
+   "look": {
+    "exposure": -0.8,
+    "contrast": 0.16,
+    "ambient": {
+     "strength": 0.55
+    }
+   }
+  },
+  {
+   "text": "And behind it were hundreds of kids...",
+   "set": "school_hall_night",
+   "place": {
+    "kai": [
+     6,
+     -1,
+     0
+    ],
+    "mayor": [
+     0,
+     3.0,
+     180
+    ]
+   },
+   "do": [
+    {
+     "who": "kai",
+     "do": "face",
+     "face": "sad",
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": {
+      "x": 0,
+      "y": -3
+     },
+     "size": "wide",
+     "height": "high",
+     "az": 0
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "props": [
+    {
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      44,
+      0.3,
+      8
+     ],
+     "color": "#a5d8ff",
+     "glass": 0.22,
+     "name": "glass wall"
+    }
+   ],
+   "followers": [
+    {
+     "leader": "kai",
+     "n": 26,
+     "cols": 13,
+     "gap": 4.4,
+     "row": 3.2,
+     "back": 3.0,
+     "gait": "walk"
+    }
+   ],
+   "look": {
+    "exposure": -0.8,
+    "contrast": 0.16,
+    "ambient": {
+     "strength": 0.55
+    }
+   }
+  },
+  {
+   "text": "every single one of them...",
+   "set": "school_hall_night",
+   "place": {
+    "kai": [
+     6,
+     -1,
+     0
+    ],
+    "mayor": [
+     0,
+     3.0,
+     180
+    ]
+   },
+   "do": [
+    {
+     "who": "kai",
+     "do": "face",
+     "face": "teary",
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "kai",
+     "size": "medium",
+     "height": "chest",
+     "az": -15
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "props": [
+    {
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      44,
+      0.3,
+      8
+     ],
+     "color": "#a5d8ff",
+     "glass": 0.22,
+     "name": "glass wall"
+    }
+   ],
+   "followers": [
+    {
+     "leader": "kai",
+     "n": 26,
+     "cols": 13,
+     "gap": 4.4,
+     "row": 3.2,
+     "back": 3.0,
+     "gait": "walk"
+    }
+   ],
+   "look": {
+    "exposure": -0.8,
+    "contrast": 0.16,
+    "ambient": {
+     "strength": 0.55
+    }
+   }
+  },
+  {
+   "text": "with two feet.",
+   "set": "school_hall_night",
+   "place": {
+    "kai": [
+     6,
+     -1,
+     0
+    ],
+    "mayor": [
+     0,
+     3.0,
+     180
+    ]
+   },
+   "do": [
+    {
+     "who": "kai",
+     "do": "face",
+     "face": "sad",
+     "at": 0
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "kai",
+     "size": "wide",
+     "height": "chest",
+     "az": -55
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "props": [
+    {
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      44,
+      0.3,
+      8
+     ],
+     "color": "#a5d8ff",
+     "glass": 0.22,
+     "name": "glass wall"
+    }
+   ],
+   "followers": [
+    {
+     "leader": "kai",
+     "n": 26,
+     "cols": 13,
+     "gap": 4.4,
+     "row": 3.2,
+     "back": 3.0,
+     "gait": "walk"
+    }
+   ],
+   "look": {
+    "exposure": -0.8,
+    "contrast": 0.16,
+    "ambient": {
+     "strength": 0.55
+    }
+   }
+  },
+  {
+   "text": "Then the Mayor turned around, looked straight at me, and smiled.",
+   "set": "school_hall_night",
+   "place": {
+    "mayor": [
+     0,
+     3.0,
+     180
+    ],
+    "leo": [
+     -8,
+     5,
+     -45
+    ]
+   },
+   "do": [
+    {
+     "who": "mayor",
+     "do": "turn",
+     "yaw": -30,
+     "at": "w3"
+    },
+    {
+     "who": "mayor",
+     "do": "face",
+     "face": "grin",
+     "at": "w10"
+    },
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "terror",
+     "at": "w5"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "leo",
+     "size": "medium",
+     "height": "chest",
+     "az": 0
+    },
+    {
+     "at": "w4",
+     "on": "mayor",
+     "size": "medium",
+     "height": "chest",
+     "az": -20
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "props": [
+    {
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      44,
+      0.3,
+      8
+     ],
+     "color": "#a5d8ff",
+     "glass": 0.22,
+     "name": "glass wall"
+    }
+   ],
+   "look": {
+    "exposure": -0.8,
+    "contrast": 0.16,
+    "ambient": {
+     "strength": 0.55
+    }
+   }
+  },
+  {
+   "text": "\"Hello, Leo.",
+   "set": "school_hall_night",
+   "place": {
+    "mayor": [
+     0,
+     3.0,
+     -30
+    ],
+    "leo": [
+     -8,
+     5,
+     -45
+    ]
+   },
+   "do": [
+    {
+     "who": "mayor",
+     "do": "face",
+     "face": "evil",
+     "at": 0
+    },
+    {
+     "who": "mayor",
+     "do": "wave",
+     "at": "w0",
+     "face": "evil"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mayor",
+     "size": "close",
+     "height": "chest",
+     "az": -20
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "props": [
+    {
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      44,
+      0.3,
+      8
+     ],
+     "color": "#a5d8ff",
+     "glass": 0.22,
+     "name": "glass wall"
+    }
+   ],
+   "look": {
+    "exposure": -0.8,
+    "contrast": 0.16,
+    "ambient": {
+     "strength": 0.55
+    }
+   }
+  },
+  {
+   "text": "We've been waiting for you.\"",
+   "set": "school_hall_night",
+   "place": {
+    "mayor": [
+     0,
+     3.0,
+     -30
+    ],
+    "leo": [
+     -8,
+     5,
+     -45
+    ]
+   },
+   "do": [
+    {
+     "who": "mayor",
+     "do": "face",
+     "face": "evil",
+     "at": 0
+    },
+    {
+     "who": "leo",
+     "do": "face",
+     "face": "terror",
+     "at": "w3"
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "on": "mayor",
+     "size": "xclose",
+     "height": "chest",
+     "az": -20
+    },
+    {
+     "at": "w3",
+     "on": "leo",
+     "size": "close",
+     "height": "chest",
+     "az": 0
+    }
+   ],
+   "life": [
+    0,
+    0
+   ],
+   "props": [
+    {
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      44,
+      0.3,
+      8
+     ],
+     "color": "#a5d8ff",
+     "glass": 0.22,
+     "name": "glass wall"
+    }
+   ],
+   "look": {
+    "exposure": -0.8,
+    "contrast": 0.16,
+    "ambient": {
+     "strength": 0.55
+    }
+   }
+  }
+ ]
+}

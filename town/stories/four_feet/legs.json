@@ -1,0 +1,17 @@
+{
+ "four_legs": true,
+ "two_legs": [
+  "leo2"
+ ],
+ "two_leg_beats": [
+  "beat_21",
+  "beat_22",
+  "beat_23"
+ ],
+ "keep_four": [
+  "mayor"
+ ],
+ "scale": {
+  "baby": 0.55
+ }
+}

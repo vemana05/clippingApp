@@ -407,7 +407,7 @@ Views.settings = async (view, [section]) => {
     const s = await loadTikTok();
     if (!s) { tkBox.replaceChildren(h('p', { class: 'panel-pad hint', text: "Couldn't load TikTok accounts." })); return; }
     if (!s.configured) { tkBox.replaceChildren(h('p', { class: 'panel-pad', text: 'TikTok isn’t set up on this Mac yet. Follow SETUP_TIKTOK.md once, then come back here.' })); return; }
-    const names = { review: 'Streamer clips', rankings: 'Top 5', stories: 'Horror' };
+    const names = { review: 'Streamer clips', rankings: 'Top 5', stories: 'Horror', town: 'In this town' };
     const accs = s.accounts || [];
     if (!accs.length) { tkBox.replaceChildren(h('p', { class: 'panel-pad hint', text: 'No accounts connected yet.' })); return; }
     tkBox.replaceChildren(...accs.map(a => {
