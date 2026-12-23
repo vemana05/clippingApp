@@ -243,7 +243,7 @@ Views.making = async (view, [typeId, id, sub]) => {
   const head = h('div', { class: 'step-head' });
   const steps = h('ol', { class: 'steps' });
   const aside = h('div', { class: 'stack' });
-  const body = h('div', { class: 'step' }, h('div', { class: 'making' }, h('div', {}, head, steps), aside));
+  const body = h('div', { class: 'step' }, h('div', { class: 'make-grid' }, h('div', {}, head, steps), aside));
   flow.append(flowTop(2, '#/home', 'Home'), body);
 
   if (sub === 'edit' && t.needs) {
@@ -264,7 +264,7 @@ Views.making = async (view, [typeId, id, sub]) => {
     if (s.state === 'needs' && t.needs) {
       if (shownNeeds) return; shownNeeds = true;
       body.replaceChildren();
-      await t.needs(body, id, () => { shownNeeds = false; body.replaceChildren(h('div', { class: 'making' }, h('div', {}, head, steps), aside)); tick(); });
+      await t.needs(body, id, () => { shownNeeds = false; body.replaceChildren(h('div', { class: 'make-grid' }, h('div', {}, head, steps), aside)); tick(); });
       return;
     }
     const cur = s.state === 'running' ? s.step : -1;
@@ -337,7 +337,7 @@ Views.review = async (view, [typeId, ...rest]) => {
     acct.refresh();
     later(() => go(location.hash, true), 2500);
   }) }, r.state === 'sent' ? 'Send again' : r.state === 'failed' ? 'Try sending again' : 'Approve and send to drafts');
-  if (r.state === 'sending') sendBtn.disabled = true;
+  if (r.state === 'sending') { sendBtn.disabled = true; later(() => go(location.hash, true), 4000); } // show the result when TikTok finishes
   const status = r.message ? h('div', { class: `notice ${r.state === 'failed' ? 'err' : r.state === 'sent' ? 'ok' : ''}`, text: r.message }) : null;
   const sendBox = h('div', { class: 'panel send-box' },
     h('div', { class: 'send-row' }, h('label', { class: 'field' }, h('span', { text: 'Send to account' }), acct.sel), sendBtn),
