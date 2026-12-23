@@ -113,24 +113,27 @@ Style: Main,Montserrat Black,86,&H00FFFFFF,&H00FFFFFF,&H00120810,&H70000000,0,0,
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """)
         if mystery:
-            # Short 1-3 word phrases like horror TikToks, the key word in yellow.
+            # Karaoke lines like horror story shorts: the whole phrase stays on
+            # screen, the spoken word turns yellow, upcoming words are grey.
             chunks,current=[],[]
             for i,(start,word) in enumerate(cues):
                 clean=re.sub(r'[{}\\]','',word).strip()
                 if not clean.strip('.,!?;:“”"'):continue
-                current.append((i,start,clean))
-                if len(current)==3 or clean[-1] in '.,!?;:…':
+                current.append((start,clean))
+                if len(current)==5 or clean[-1] in '.,!?;:…' and len(current)>=2:
                     chunks.append(current);current=[]
             if current:chunks.append(current)
             for n,chunk in enumerate(chunks):
-                start=chunk[0][1] if n else 0
-                stop=chunks[n+1][0][1] if n+1<len(chunks) else duration
-                words=[w for _,_,w in chunk]
-                key=max(range(len(words)),key=lambda k:(any(c.isdigit() for c in words[k]),len(words[k].strip('.,!?;:“”"'))))
-                if len(words[key].strip('.,!?;:“”"'))<5 and not any(c.isdigit() for c in words[key]):key=-1
-                text=' '.join(r'{\c&H00D7FF&}'+w+r'{\r}' if k==key else w for k,w in enumerate(words))
-                caption=r"{\fs78\fscx88\fscy88\t(0,70,\fscx100\fscy100)}"+text
-                f.write(f"Dialogue: 0,{stamp(start)},{stamp(stop)},Main,,0,0,0,,{caption}\n")
+                end=chunks[n+1][0][0] if n+1<len(chunks) else duration
+                for k,(start,_) in enumerate(chunk):
+                    stop=chunk[k+1][0] if k+1<len(chunk) else end
+                    begin=0 if n==0 and k==0 else start
+                    words=[]
+                    for j,(_,w) in enumerate(chunk):
+                        colour='&H00D7FF&' if j==k else '&HFFFFFF&' if j<k else '&HB4B4B4&'
+                        words.append(r'{\c'+colour+'}'+w)
+                    pop=r'{\fscx94\fscy94\t(0,80,\fscx100\fscy100)}' if k==0 else ''
+                    f.write(f"Dialogue: 0,{stamp(begin)},{stamp(stop)},Main,,0,0,0,,{pop}{{\\fs70}}{' '.join(words)}\n")
             return
         for i,(start,word) in enumerate(cues):
             stop=cues[i+1][0] if i+1<len(cues) else duration

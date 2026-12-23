@@ -58,6 +58,25 @@ def soundtrack(path, beats, starts):
                 * 0.51
                 * np.exp(-(((x - 0.61) / 0.38) ** 2))
             )
+        elif kind == "rumble":
+            low = np.convolve(noise, np.ones(220) / 220, mode="same")[: len(x)]
+            sound = (low * 9 + 0.5 * ring(41, 0.6)) * np.minimum(x * 2.5, 1) * np.exp(-x * 0.9)
+        elif kind == "step":
+            thud = 0.9 * ring(74, 26) + 0.45 * ring(131, 30)
+            scuff = np.convolve(noise, np.ones(6) / 6, mode="same")[: len(x)] * 0.35 * np.exp(-x * 38)
+            sound = thud + scuff
+        elif kind == "whoosh":
+            sweep = np.exp(-(((x - 0.45) / 0.22) ** 2))
+            band = np.convolve(noise, np.ones(9) / 9, mode="same")[: len(x)]
+            sound = band * 1.4 * sweep + 0.2 * np.sin(tau * (180 + 420 * x) * x) * sweep
+        elif kind == "sting":
+            hit = 1.1 * ring(46, 1.6) + 0.5 * ring(92.5, 2.2)
+            screech = sum(np.sin(tau * f * x) for f in (1244, 1318, 1397)) * 0.11 * np.exp(-x * 2.4)
+            crack = noise * 0.6 * np.exp(-x * 30)
+            sound = hit + screech + crack
+        elif kind == "heart":
+            beat = lambda at: np.exp(-(((x - at) / 0.035) ** 2)) * np.sin(tau * 52 * x)
+            sound = 1.1 * (beat(0.1) + 0.7 * beat(0.32) + beat(0.95) + 0.7 * beat(1.17))
         elif kind == "phone":
             sound = 0.16 * (ring(440, 3) + ring(480, 3))
         elif kind == "wood":
@@ -124,6 +143,16 @@ def soundtrack(path, beats, starts):
             * np.clip((starts[-2] - t) / 4, 0, 1)
         )
         events.append(dict(time=0, effect="rain"))
+    animated = beats[0][0] not in ("cross", "booth00")
+    if animated:
+        from .animate import sound_cues
+
+        bounds = list(starts) + [t[-1]]
+        for at, kind, gain in sound_cues(beats, bounds):
+            cue(at, kind, gain)
+        # A constant low drone and room tone, so the video is never silent.
+        room = np.convolve(rng.standard_normal(len(t)), np.ones(400) / 400, mode="same")
+        bed = bed * 1.35 + room * 2.2 + 0.05 * np.sin(tau * 36.7 * t) * (0.6 + 0.4 * np.sin(t * 0.21))
     for i, ((name, line), start) in enumerate(zip(beats, starts)):
         if name in mapping:
             cue(start + 0.08, mapping[name])

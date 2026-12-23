@@ -256,6 +256,34 @@ def scenes(beats, cues, duration, dest, log, boundaries=None, paintings=None):
     illustrated = beats == BEATS
     place = "railway station" if illustrated else stage(beats)
     ids = cast_for(dest)
+    if not illustrated:
+        # Cut-out puppet animation, drawn frame by frame (see animate.py).
+        from .animate import render
+
+        log("Animating scenes")
+        movie, stills = render(beats, starts, dest, log, place, bool(paintings))
+        shots = [
+            dict(
+                narration=line,
+                picture=(paintings[i]["image"] if paintings else name),
+                shot_type=name,
+                move=still["move"],
+                label=still["label"],
+                prompt="",
+                image=still["image"],
+                start_frame=starts[i],
+                frames=starts[i + 1] - starts[i],
+                seed=0,
+                intensity="scary" if still["move"] in ("rise", "stare") else "tense",
+            )
+            for i, ((name, line), still) in enumerate(zip(beats, stills))
+        ]
+        (dest / "storyboard.json").write_text(
+            json.dumps(
+                dict(model="Cut-out animation", fps=30, shots=shots, cast_ids=ids, location=place)
+            )
+        )
+        return ["-i", movie], "noise=alls=3:allf=t+u,"
     if paintings:
         from . import comfy
         from .cinema import paint_prompt

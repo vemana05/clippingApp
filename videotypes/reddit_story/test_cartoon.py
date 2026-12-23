@@ -3,7 +3,16 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from . import cartoon, episodes
+from . import animate, cartoon, episodes
+
+
+def fake_render(beats, starts, dest, log, place, painted):
+    """Skip frame-by-frame drawing in timing tests."""
+    (dest / "illustrations").mkdir(exist_ok=True)
+    return dest / "illustrations/animation.mp4", [
+        dict(move=m, image=f"illustrations/scene{i:04}.png", label=None)
+        for i, m in enumerate(animate.plan(beats))
+    ]
 
 
 class CartoonTests(unittest.TestCase):
@@ -12,9 +21,7 @@ class CartoonTests(unittest.TestCase):
             with self.subTest(title=title), TemporaryDirectory() as tmp:
                 dest = Path(tmp)
                 cues = [(i * 2, text) for i, (_, text) in enumerate(beats)]
-                with patch.object(
-                    cartoon.resvg_py, "svg_to_bytes", return_value=b"test"
-                ):
+                with patch.object(animate, "render", fake_render):
                     cartoon.scenes(beats, cues, len(beats) * 2, dest, lambda _: None)
                 shots = json.loads((dest / "storyboard.json").read_text())["shots"]
                 self.assertEqual(
@@ -57,9 +64,7 @@ class CartoonTests(unittest.TestCase):
             self.assertTrue(set((keys + " " + COMMON).split()) <= set(cartoon.drawings))
 
     def test_beats_override_estimated_scene_boundaries(self):
-        with TemporaryDirectory() as tmp, patch.object(
-            cartoon.resvg_py, "svg_to_bytes", return_value=b"test"
-        ):
+        with TemporaryDirectory() as tmp, patch.object(animate, "render", fake_render):
             dest = Path(tmp)
             cartoon.scenes(
                 [("phone", "Hello."), ("panic", "Stay.")],
@@ -97,18 +102,14 @@ class CartoonTests(unittest.TestCase):
                 )
 
     def test_painted_original(self):
-        from . import comfy
-
         beats = [("porch", "The porch was empty."), ("phone", "I called home.")]
         items = [
             dict(image="Empty porch at night", actor="none"),
             dict(image="holding telephone", actor="lead"),
         ]
-        with TemporaryDirectory() as tmp, patch.object(comfy, "ensure"), patch.object(
-            comfy, "draw"
-        ) as draw:
+        with TemporaryDirectory() as tmp, patch.object(animate, "render", wraps=fake_render) as render:
             root = Path(tmp)
-            _, motion = cartoon.scenes(
+            inputs, motion = cartoon.scenes(
                 beats,
                 [(0, beats[0][1]), (3, beats[1][1])],
                 6,
@@ -117,13 +118,35 @@ class CartoonTests(unittest.TestCase):
                 [0, 3],
                 items,
             )
-            self.assertEqual(draw.call_count, 2)
-            self.assertTrue(draw.call_args.kwargs["painted"])
-            self.assertIn("holding telephone", draw.call_args.args[0])
-            self.assertIn("lanczos", motion)
-            self.assertEqual(
-                json.loads((root / "storyboard.json").read_text())["shots"][1][
-                    "shot_type"
-                ],
-                "phone",
-            )
+            self.assertTrue(render.call_args.args[5])
+            self.assertEqual(inputs[-1].name, "animation.mp4")
+            shots = json.loads((root / "storyboard.json").read_text())["shots"]
+            self.assertEqual(shots[1]["shot_type"], "phone")
+            self.assertEqual(shots[1]["picture"], "holding telephone")
+
+    def test_threat_escalates(self):
+        beats = [("woman", f"Line {i}.") for i in range(12)]
+        moves = animate.plan(beats)
+        self.assertEqual(moves[0], "lurk")
+        self.assertEqual(moves[-1], "stare")
+        self.assertTrue({"approach", "reach", "rise"} <= set(moves))
+        self.assertIn("steps", animate.plan([("woman", "x"), ("lock", "Wet footprints on the floor."), ("woman", "y")]))
+        self.assertEqual(animate.label_for("He came at 3:12am."), "3:12AM")
+        self.assertEqual(animate.label_for("Rule four: never look."), "RULE FOUR")
+        self.assertIsNone(animate.label_for("Nothing happened."))
+        cues = animate.sound_cues(beats, [i * 4 for i in range(13)])
+        self.assertIn("sting", [kind for _, kind, _ in cues])
+
+    def test_animation_renders_frames(self):
+        import cv2
+
+        beats = [("woman", "It is 3:12."), ("hand", "A hand."), ("self", "It smiled.")]
+        with TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            movie, stills = animate.render(beats, [0, 8, 16, 24], dest, lambda _: None, "apartment", False)
+            video = cv2.VideoCapture(str(movie))
+            self.assertEqual(int(video.get(cv2.CAP_PROP_FRAME_COUNT)), 24)
+            self.assertEqual((video.get(3), video.get(4)), (1080, 1920))
+            video.release()
+            self.assertEqual(stills[0]["label"], "3:12")
+            self.assertTrue(all((dest / s["image"]).is_file() for s in stills))
