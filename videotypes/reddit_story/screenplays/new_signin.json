@@ -1,0 +1,573 @@
+{
+ "title": "New Sign-In",
+ "colors": {
+  "narrator": "#f4f1e8",
+  "thing": "#ff5a5a"
+ },
+ "voices": {
+  "narrator": {
+   "narrator": true,
+   "voice": "narrator",
+   "pace": 1.08,
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 1.0
+   }
+  },
+  "thing": {
+   "creature": true,
+   "voice": "creature",
+   "echo": 0.2,
+   "pace": 0.95,
+   "kokoro": {
+    "voice": "am_onyx",
+    "speed": 0.9
+   }
+  }
+ },
+ "ambience": {
+  "bed": "hum",
+  "bed_gain": 0.22
+ },
+ "cast": {
+  "me": {
+   "height": 560,
+   "build": 70,
+   "neckLength": 54,
+   "headSize": 0.98,
+   "head": "oval",
+   "hair": "slick",
+   "clothes": "sweater",
+   "armLength": 300,
+   "fingers": 26,
+   "colors": {
+    "skin": "#e3bb98",
+    "skinShade": "#b98f6e",
+    "hair": "#2b211a",
+    "cloth": "#3b4652",
+    "clothShade": "#2c353f",
+    "trim": "#3b4652",
+    "legs": "#24272e"
+   },
+   "mouth": "frown"
+  },
+  "girl": {
+   "height": 530,
+   "build": 56,
+   "neckLength": 56,
+   "headSize": 0.95,
+   "head": "oval",
+   "hair": "stringy",
+   "clothes": "dress",
+   "armLength": 290,
+   "fingers": 24,
+   "colors": {
+    "skin": "#c9b6ad",
+    "skinShade": "#a08f88",
+    "hair": "#1a1414",
+    "cloth": "#d8d2c8",
+    "clothShade": "#b0a89c",
+    "trim": "#7a1c1c",
+    "legs": "#c9b6ad"
+   }
+  }
+ },
+ "lines": [
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "narrator",
+     "At 3:12 a.m., your computer turns itself on."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "lit": "deep",
+    "pose": "still",
+    "zoom": 1.12
+   },
+   "sfx": [
+    [
+     0.25,
+     "powerup",
+     0.55
+    ],
+    [
+     0.3,
+     "hum",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "narrator",
+     "A message pops up. New sign-in detected."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "kind": "terminal",
+    "rows": [
+     "> NEW SIGN-IN DETECTED",
+     "> device ..... THIS COMPUTER",
+     "> location ... YOUR BEDROOM",
+     "> status ..... ACTIVE NOW"
+    ]
+   },
+   "sfx": [
+    [
+     0.05,
+     "ping",
+     0.45
+    ],
+    [
+     0.5,
+     "glitch",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "narrator",
+     "Device: this computer. Location: your bedroom."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "kind": "terminal",
+    "rows": [
+     "> NEW SIGN-IN DETECTED",
+     "> device ..... THIS COMPUTER",
+     "> location ... YOUR BEDROOM",
+     "> status ..... ACTIVE NOW"
+    ],
+    "push": true
+   },
+   "sfx": [
+    [
+     0.7,
+     "sting",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "narrator",
+     "You live alone. Nobody else knows your password."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.45,
+    "push": 1.15,
+    "eyes": "wide",
+    "dart": true
+   },
+   "sfx": [
+    [
+     0.3,
+     "heart",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "narrator",
+     "You type: Who is this?"
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "kind": "compose",
+    "typed": "Who is this?",
+    "type_from": 0.35,
+    "type_to": 0.8
+   },
+   "sfx": [
+    [
+     0.35,
+     "typing",
+     0.45
+    ],
+    [
+     0.85,
+     "enter",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "narrator",
+     "The reply comes back instantly."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "text": "Turn around and I'll tell you.",
+      "plain": true,
+      "at": 0.05
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.05,
+     "ping",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "thing",
+     "Turn around, and I'll tell you."
+    ]
+   ],
+   "pause": 0.4,
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "text": "Turn around and I'll tell you.",
+      "plain": true,
+      "at": 0
+     }
+    ],
+    "push": true,
+    "glitch": true
+   },
+   "sfx": [
+    [
+     0.0,
+     "sting",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "narrator",
+     "You don't turn around."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.6,
+    "push": 1.12,
+    "sweat": true,
+    "breath": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "heart",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "unplug",
+   "parts": [
+    [
+     "narrator",
+     "You rip the plug out of the wall."
+    ]
+   ],
+   "pause": 0.25,
+   "sfx": [
+    [
+     0.6,
+     "powerdown",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "reflection",
+   "parts": [
+    [
+     "narrator",
+     "The screen goes black, and in the glass, you can see the room behind you."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "off": 0.05,
+    "ghost": 0.6
+   },
+   "sfx": [
+    [
+     0.6,
+     "sting",
+     0.6
+    ],
+    [
+     0.62,
+     "hiss",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "reflection",
+   "parts": [
+    [
+     "narrator",
+     "Someone is standing right behind your chair."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "off": 0,
+    "ghost": 0,
+    "hold": true
+   },
+   "sfx": [
+    [
+     0.2,
+     "breath",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "reflection",
+   "parts": [
+    [
+     "narrator",
+     "Not moving. Just watching the back of your head."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "off": 0,
+    "ghost": 0,
+    "push": true,
+    "hold": true
+   },
+   "sfx": [
+    [
+     0.4,
+     "heart",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "turned",
+   "parts": [
+    [
+     "narrator",
+     "You spin around."
+    ]
+   ],
+   "pause": 0.2,
+   "sfx": [
+    [
+     0.02,
+     "whoosh",
+     0.6
+    ],
+    [
+     0.2,
+     "creak",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "turned",
+   "parts": [
+    [
+     "narrator",
+     "Nothing. Your room is empty."
+    ]
+   ],
+   "pause": 0.4
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "narrator",
+     "You let out a shaky laugh. You're just tired."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.25
+   }
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "narrator",
+     "Then your other computer turns on."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "lit": "normal",
+    "pose": "still",
+    "ping": 0.55,
+    "show": "board"
+   },
+   "sfx": [
+    [
+     0.2,
+     "powerup",
+     0.5
+    ],
+    [
+     0.55,
+     "ping",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "narrator",
+     "One new message."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "text": "You turned the wrong way.",
+      "plain": true,
+      "at": 0.05
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.05,
+     "ping",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "thing",
+     "You turned the wrong way."
+    ]
+   ],
+   "pause": 0.35,
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "text": "You turned the wrong way.",
+      "plain": true,
+      "at": 0
+     }
+    ],
+    "push": true,
+    "glitch": true
+   },
+   "sfx": [
+    [
+     0.0,
+     "sting",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "narrator",
+     "Something cold breathes on the back of your neck."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.7,
+    "push": 1.15,
+    "drain": true,
+    "eyes": "wide"
+   },
+   "sfx": [
+    [
+     0.2,
+     "breath",
+     0.6
+    ],
+    [
+     0.5,
+     "heart",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "reflection",
+   "parts": [
+    [
+     "thing",
+     "I've been behind you your whole life."
+    ]
+   ],
+   "pause": 0.6,
+   "opt": {
+    "off": 0,
+    "ghost": 0,
+    "push": true,
+    "hold": true
+   },
+   "sfx": [
+    [
+     0.05,
+     "growl",
+     0.5
+    ],
+    [
+     0.85,
+     "glitch_long",
+     0.55
+    ]
+   ]
+  }
+ ]
+}

@@ -673,7 +673,7 @@ export const NET_SHOTS: Record<string, Shot> = {
 		const off = num(c.opt, 'off', 0.12);
 		const g0 = num(c.opt, 'ghost', 0.55);
 		const collapse = clamp((c.u - off) / 0.08);
-		const ghost = c.u > g0 && c.u < g0 + 0.26 ? 1 : 0;
+		const ghost = c.u > g0 && (c.opt.hold || c.u < g0 + 0.26) ? 1 : 0;
 		const gk = ghost * clamp((c.u - g0) * 20) * (rand(Math.floor(c.f / 2), 7) < 0.15 ? 0.4 : 1);
 		const hp = headPoint(c.cast.me ?? {}, 540, 1650, 1.3);
 		return {
@@ -717,7 +717,7 @@ export const NET_SHOTS: Record<string, Shot> = {
 					<rect x={-300} y={1080} width={W + 600} height={60} fill="#241c15" {...ink} />
 					<rect x={120} y={700} width={380} height={280} rx={14} fill="#050608" {...ink} />
 					<rect x={580} y={700} width={380} height={280} rx={14} fill="#050608" {...ink} />
-					<g transform={`translate(0 ${6 * Math.sin(c.f / 3)})`}>{P(c, 'me', 540, 1880, 1.5, {...over, eyeState: 'wide', armAngles: [30, 20, 30, 20]})}</g>
+					<g transform={`translate(0 ${6 * Math.sin(c.f / 3)})`}>{P(c, 'me', 540, 1880, 1.5, {...over, eyeState: 'wide', armAngles: [18, -46, 18, -46]})}</g>
 					<Dark x={hp[0]} y={hp[1]} r={800} d={0.85} />
 				</>
 			),

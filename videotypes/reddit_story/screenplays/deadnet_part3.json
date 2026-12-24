@@ -658,5 +658,6 @@
    ],
    "pause": 1.2
   }
- ]
+ ],
+ "long_form": true
 }

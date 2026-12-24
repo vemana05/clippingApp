@@ -64,6 +64,9 @@ def start():
                 if original:
                     from .episodes import next_episode
                     next_episode(folder,progress)
+                elif parent and sections and json.loads((output/parent/"storyboard.json").read_text()).get("engine")=="screenplay":
+                    from .screenplay import revise as edit_screenplay
+                    edit_screenplay(output/parent,folder,sections,progress)
                 elif parent and sections:
                     from .shorts import revise as edit_sections
                     edit_sections(output/parent,folder,sections,progress)

@@ -55,7 +55,7 @@ export interface CharacterProps extends Extras {
 	clothes?: Clothes;
 	colors?: Partial<Palette>;
 	teeth?: boolean;
-	mouth?: 'line' | 'grin';
+	mouth?: 'line' | 'grin' | 'frown';
 	eyeColor?: string; // pupil color for 'tiny' eyes (glowing eyes on dark faces)
 	fingers?: number; // finger length
 	lean?: number; // whole body lean, degrees
@@ -282,7 +282,7 @@ export const Head: React.FC<{p: Required<Pick<CharacterProps, 'head' | 'headSize
 					<path d={`M${-mw * 1.75} ${mouthY - 24 * s} q${-8 * s} ${-6 * s} ${-10 * s} ${-14 * s} M${mw * 1.75} ${mouthY - 24 * s} q${8 * s} ${-6 * s} ${10 * s} ${-14 * s}`} fill="none" {...ink} strokeWidth={5} />
 				</g>
 			) : jaw < 0.05 ? (
-				<path d={`M${-mw} ${mouthY} Q0 ${mouthY + 8 * s} ${mw} ${mouthY}`} fill="none" {...ink} strokeWidth={6} />
+				<path d={`M${-mw} ${mouthY + (p.mouth === 'frown' ? 4 * s : 0)} Q0 ${mouthY + (p.mouth === 'frown' ? -9 * s : 8 * s)} ${mw} ${mouthY + (p.mouth === 'frown' ? 4 * s : 0)}`} fill="none" {...ink} strokeWidth={6} />
 			) : (
 				<g>
 					<path d={`M${-mw} ${mouthY - 4 * s} Q0 ${mouthY - 10 * s} ${mw} ${mouthY - 4 * s} Q${mw * 0.8} ${mouthY + mh} 0 ${mouthY + mh} Q${-mw * 0.8} ${mouthY + mh} ${-mw} ${mouthY - 4 * s}Z`} fill="#3a0f10" {...ink} strokeWidth={6} />

@@ -54,6 +54,29 @@ def problems(story):
                 said = " ".join(t for _, t in line["parts"]).lower()
                 if t["word"].lower() not in said:
                     out.append(f"line {n}: cut word {t['word']!r} is not in the line")
+    if not story.get("long_form"):
+        out += pacing(story)
+    return out
+
+
+# Pacing taken from the example videos: short, a new picture every few seconds, no dead air.
+MAX_WORDS = 260        # about 90 seconds of narration
+MAX_LINE_WORDS = 16    # a longer line must cut to another shot partway through
+MAX_HOLD = 1.2         # longest silent beat, in seconds
+
+
+def pacing(story):
+    """Pacing problems; a story marked long_form (a multi-part serial) is exempt."""
+    out = []
+    words = len(script(story).split())
+    if words > MAX_WORDS:
+        out.append(f"{words} words is over {MAX_WORDS} (about 90 s): split it into parts or tighten the lines")
+    for n, line in enumerate(story["lines"], 1):
+        said = " ".join(t for _, t in line["parts"]).split()
+        if len(said) > MAX_LINE_WORDS and not _thens(line):
+            out.append(f"line {n}: {len(said)} words on one picture; add a cut (then) or split the line")
+        if line.get("pause", 0.35) > MAX_HOLD:
+            out.append(f"line {n}: {line['pause']} s pause is dead air (max {MAX_HOLD})")
     return out
 
 
@@ -95,7 +118,10 @@ def _speakers(story):
                 out.append((text, dict(id=STATIC)))
                 continue
             v = story["voices"][who]
-            out.append((text, dict(id=who, **{k: v[k] for k in v if k not in ("ref",)})))
+            sp = dict(id=who, **{k: v[k] for k in v if k not in ("ref",)})
+            if story["lines"][n].get("pace"):  # a section edit can slow or speed up one line
+                sp["pace"] = sp.get("pace", 1.0) * story["lines"][n]["pace"]
+            out.append((text, sp))
         return out
 
     return speakers
@@ -277,7 +303,99 @@ def render(story, dest, log=print):
                 title=story["title"], art="Original vector cartoon (Screenplay)", hook_version="original",
                 sound_events=events, beat_times=starts)
     (dest / "story.json").write_text(json.dumps(meta, indent=2))
+    write_board(story, props, dest)
     shutil.rmtree(work, ignore_errors=True)
+    return target
+
+
+def write_board(story, props, dest):
+    """What the dashboard's section editor reads: one section per line, plus the story file to edit."""
+    (dest / "screenplay.json").write_text(json.dumps(story, indent=2))
+    shots = [dict(start_frame=sec["start"], shot_type=f"lib_s{n + 1:02}_{line['shot']}", picture=line["shot"],
+                  narration=" ".join(t for _, t in line["parts"]) or "(silent beat)")
+             for n, (line, sec) in enumerate(zip(story["lines"], props["sections"]))]
+    (dest / "storyboard.json").write_text(json.dumps(dict(model="Drawn library", engine="screenplay", fps=FPS, shots=shots,
+                                                          story=dict(edits={})), indent=2))
+
+
+def interpret(story, n, text):
+    """Turn a plain-language request for line n into concrete changes to the story file."""
+    from .shorts import SOUND_WORDS, _aspects
+    from .storyboard import ask, schema
+
+    t = text.lower()
+    has = _aspects(text)
+    line = story["lines"][n]
+    notes = []
+    if has["sound"] or has["silence"]:
+        kinds = [k for k, rx in SOUND_WORDS.items() if re.search(rx, t)]
+        sfx = line.setdefault("sfx", [])
+        if has["silence"] and not kinds:
+            line["sfx"] = []
+            notes.append("Removed the sound effects here.")
+        elif has["remove"]:
+            line["sfx"] = [e for e in sfx if e[1] not in kinds]
+            notes.append("Removed sound: " + ", ".join(kinds or ["none matched"]) + ".")
+        elif kinds:
+            for i, k in enumerate(kinds):
+                sfx.append([round(0.15 + 0.3 * i, 2), k, 0.55])
+            notes.append("Added sound: " + ", ".join(kinds) + ".")
+    if has["pause"]:
+        m = re.search(r"(\d+(\.\d+)?) ?(s\b|sec)", t)
+        target = story["lines"][n - 1] if re.search(r"\bbefore\b", t) and n else line
+        if re.search(r"short|less|tight|remove|no pause|quick", t):
+            target["pause"] = 0.15
+        else:
+            target["pause"] = min(MAX_HOLD, float(m.group(1)) if m else 0.9)
+        notes.append(f"Pause {'before' if target is not line else 'after'} this line is now {target['pause']} s.")
+    if has["pace"] and not has["pause"]:
+        line["pace"] = 0.85 if re.search(r"slow|rush", t) else 1.15
+        notes.append("Read " + ("slower." if line["pace"] < 1 else "faster."))
+    if re.search(r"flash|jump ?scare|flicker", t) and not has["remove"]:
+        line["flash"] = True
+        notes.append("Added a flash on this cut.")
+    if has["picture"] and re.search(r"show|picture|drawing|image|shot|scene", t):
+        names = _shot_names()
+        got = ask("Pick the shot that best shows what the request asks for. Answer with one shot name from shots.",
+                  dict(request=text, line=" ".join(w for _, w in line["parts"]), current=line["shot"], shots=names),
+                  schema(dict(shot=dict(type="string", enum=names))))["shot"]
+        if got and got != line["shot"]:
+            line["shot"] = got
+            notes.append(f"Now shown with the '{got}' shot.")
+    if has["words"] and line["parts"]:
+        old = [w for _, w in line["parts"]]
+        for _ in range(3):
+            got = ask("Rewrite the spoken parts of one line of a short second-person horror story as the request asks. "
+                      "Return exactly as many parts as given, each short and spoken, never the same as before.",
+                      dict(request=text, parts=old, previous=script(dict(lines=story["lines"][max(0, n - 1):n])),
+                           next=script(dict(lines=story["lines"][n + 1:n + 2]))),
+                      schema(dict(parts=dict(type="array", items=dict(type="string")))))["parts"]
+            got = [g.strip() for g in got]
+            if len(got) == len(old) and got != old and all(1 <= len(g.split()) <= 20 for g in got):
+                line["parts"] = [[who, g] for (who, _), g in zip(line["parts"], got)]
+                notes.append("New line: " + " ".join(got))
+                break
+        else:
+            notes.append("Couldn't rewrite the line, so the words were kept.")
+    if not notes:
+        notes.append("Couldn't tell what to change. Try naming the line, a sound, a pause, the speed or the picture.")
+    return notes
+
+
+def revise(original, dest, requests, log):
+    """Re-render a saved screenplay video with plain-language edits to some lines; the original stays."""
+    story = json.loads((original / "screenplay.json").read_text())
+    results = {}
+    for role, text in requests.items():
+        n = int(role[1:3]) - 1
+        if not 0 <= n < len(story["lines"]):
+            raise ValueError("Unknown section")
+        log(f"Reading your edit for section {n + 1}")
+        results[role] = interpret(story, n, text)
+    target = render(story, dest, log)
+    meta = json.loads((dest / "story.json").read_text())
+    meta.update(revised_from=original.name, edit_requests=requests, edit_results=results)
+    (dest / "story.json").write_text(json.dumps(meta, indent=2))
     return target
 
 

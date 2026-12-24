@@ -1,0 +1,1281 @@
+{
+ "title": "Nine Boats",
+ "voices": {
+  "narrator": {
+   "narrator": true,
+   "voice": "boats_boy",
+   "design": "An eleven year old American boy quietly telling something terrible that happened to him. Small, close, serious and scared, never theatrical.",
+   "ref": "I never told anybody about that night. Nobody would believe me anyway. But I know what I saw, and I know what I heard.",
+   "kokoro": {
+    "voice": "af_sky",
+    "speed": 0.98,
+    "pitch": 1.04
+   }
+  },
+  "dad": {
+   "voice": "boats_dad",
+   "design": "A warm Maine fisherman in his late thirties, low and kind, a little gravel, slight New England accent. A good father.",
+   "ref": "Hey there, sleepy head. Wind's up today, so bundle up warm. We'll go out together on Sunday, you and me.",
+   "kokoro": {
+    "voice": "am_michael",
+    "speed": 0.93
+   }
+  },
+  "radio": {
+   "voice": "boats_dad",
+   "design": "A warm Maine fisherman in his late thirties, low and kind, a little gravel, slight New England accent. A good father.",
+   "ref": "Hey there, sleepy head. Wind's up today, so bundle up warm. We'll go out together on Sunday, you and me.",
+   "kokoro": {
+    "voice": "am_michael",
+    "speed": 0.93
+   },
+   "radio": true
+  },
+  "fake": {
+   "voice": "boats_dad",
+   "design": "A warm Maine fisherman in his late thirties, low and kind, a little gravel, slight New England accent. A good father.",
+   "ref": "Hey there, sleepy head. Wind's up today, so bundle up warm. We'll go out together on Sunday, you and me.",
+   "kokoro": {
+    "voice": "am_michael",
+    "speed": 0.93
+   },
+   "monster": "copy",
+   "pace": 0.92
+  },
+  "try1": {
+   "voice": "boats_dad",
+   "design": "A warm Maine fisherman in his late thirties, low and kind, a little gravel, slight New England accent. A good father.",
+   "ref": "Hey there, sleepy head. Wind's up today, so bundle up warm. We'll go out together on Sunday, you and me.",
+   "kokoro": {
+    "voice": "am_michael",
+    "speed": 0.93
+   },
+   "monster": "learning",
+   "pace": 0.85
+  },
+  "try2": {
+   "voice": "boats_dad",
+   "design": "A warm Maine fisherman in his late thirties, low and kind, a little gravel, slight New England accent. A good father.",
+   "ref": "Hey there, sleepy head. Wind's up today, so bundle up warm. We'll go out together on Sunday, you and me.",
+   "kokoro": {
+    "voice": "am_michael",
+    "speed": 0.93
+   },
+   "monster": "double",
+   "pace": 0.9
+  },
+  "mom": {
+   "voice": "boats_mom",
+   "design": "A gentle New England mother in her thirties, soft and warm.",
+   "ref": "Shh, it's all right. I'm right here with you. Everything is going to be just fine, sweetheart.",
+   "kokoro": {
+    "voice": "af_sarah",
+    "speed": 0.93
+   }
+  },
+  "walt": {
+   "voice": "boats_walt",
+   "design": "A weathered old New England harbor man in his seventies, deep, hoarse and shaky, speaking softly into the dark, frightened and hopeful.",
+   "ref": "Hello? Is somebody there? I waited for you all night. Come out where I can see you, please.",
+   "kokoro": {
+    "voice": "am_onyx",
+    "speed": 0.85
+   }
+  },
+  "mother": {
+   "voice": "boats_mom",
+   "design": "A gentle New England mother in her thirties, soft and warm.",
+   "ref": "Shh, it's all right. I'm right here with you. Everything is going to be just fine, sweetheart.",
+   "kokoro": {
+    "voice": "af_sarah",
+    "speed": 0.93
+   },
+   "monster": "copy",
+   "pace": 0.92
+  }
+ },
+ "ambience": {
+  "bed": "sea",
+  "bed_gain": 0.3
+ },
+ "lines": [
+  {
+   "shot": "eight_boats",
+   "parts": [
+    [
+     "narrator",
+     "This morning, nine boats went out."
+    ],
+    [
+     "narrator",
+     "Only eight came back."
+    ]
+   ],
+   "pause": 0.68,
+   "sfx": [
+    [
+     0.0,
+     "foghorn",
+     0.5
+    ],
+    [
+     0.75,
+     "rumble",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "waits",
+   "parts": [
+    [
+     "narrator",
+     "The portmaster waited all night for the last one."
+    ]
+   ],
+   "pause": 0.51,
+   "sfx": [
+    [
+     0.1,
+     "bell",
+     0.25
+    ],
+    [
+     0.6,
+     "bell",
+     0.2
+    ]
+   ]
+  },
+  {
+   "shot": "wrong_boat",
+   "parts": [
+    [
+     "narrator",
+     "When it finally showed up, it was the wrong boat."
+    ]
+   ],
+   "pause": 0.59,
+   "sfx": [
+    [
+     0.05,
+     "foghorn",
+     0.5
+    ],
+    [
+     0.6,
+     "rumble",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "mary_ellen",
+   "parts": [
+    [
+     "narrator",
+     "It was the Mary Ellen."
+    ],
+    [
+     "narrator",
+     "No lights. No crew."
+    ]
+   ],
+   "pause": 0.59,
+   "sfx": [
+    [
+     0.05,
+     "groan",
+     0.8
+    ],
+    [
+     0.6,
+     "drip",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "photo",
+   "parts": [
+    [
+     "narrator",
+     "His brother died on that boat, thirty years ago."
+    ]
+   ],
+   "pause": 0.59,
+   "sfx": [
+    [
+     0.45,
+     "under",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "boards",
+   "parts": [
+    [
+     "narrator",
+     "He climbed on board and looked around."
+    ],
+    [
+     "narrator",
+     "Nothing."
+    ]
+   ],
+   "pause": 0.68,
+   "sfx": [
+    [
+     0.05,
+     "step",
+     0.5
+    ],
+    [
+     0.2,
+     "step",
+     0.45
+    ],
+    [
+     0.35,
+     "groan",
+     0.6
+    ],
+    [
+     0.7,
+     "drip",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "creak",
+   "parts": [],
+   "pause": 3.4,
+   "sfx": [
+    [
+     0.2,
+     "groan",
+     1.8
+    ],
+    [
+     0.3,
+     "heart",
+     0.8
+    ],
+    [
+     0.6,
+     "heart",
+     0.9
+    ]
+   ],
+   "hush": [
+    0,
+    1
+   ]
+  },
+  {
+   "shot": "quarters",
+   "parts": [
+    [
+     "narrator",
+     "He checked the crew's quarters."
+    ],
+    [
+     "narrator",
+     "Nothing there either."
+    ]
+   ],
+   "pause": 0.68,
+   "sfx": [
+    [
+     0.05,
+     "groan",
+     0.5
+    ],
+    [
+     0.35,
+     "drip",
+     0.7
+    ],
+    [
+     0.7,
+     "drip",
+     0.7
+    ]
+   ]
+  },
+  {
+   "shot": "whistle",
+   "parts": [
+    [
+     "narrator",
+     "Then he heard it."
+    ],
+    [
+     "narrator",
+     "Somebody was whistling."
+    ]
+   ],
+   "pause": 3.0,
+   "sfx": [
+    [
+     0.46,
+     "whistle_far",
+     4.2
+    ]
+   ],
+   "hush": [
+    0.35,
+    1
+   ]
+  },
+  {
+   "shot": "song",
+   "parts": [
+    [
+     "narrator",
+     "It was the song he used to sing with his brother."
+    ]
+   ],
+   "pause": 0.85,
+   "sfx": [
+    [
+     0.0,
+     "whistle_near",
+     1.7
+    ]
+   ]
+  },
+  {
+   "shot": "danny",
+   "parts": [
+    [
+     "walt",
+     "Danny? Is that you?"
+    ]
+   ],
+   "pause": 2.2,
+   "sfx": [
+    [
+     0.0,
+     "whistle_cut",
+     2.2
+    ]
+   ],
+   "hush": [
+    0,
+    1
+   ]
+  },
+  {
+   "shot": "walks_out",
+   "parts": [
+    [
+     "narrator",
+     "He walked back out on deck."
+    ]
+   ],
+   "pause": 2.2,
+   "sfx": [
+    [
+     0.1,
+     "step",
+     0.5
+    ],
+    [
+     0.28,
+     "step",
+     0.5
+    ],
+    [
+     0.4,
+     "groan",
+     1.1
+    ],
+    [
+     0.52,
+     "step",
+     0.5
+    ],
+    [
+     0.64,
+     "groan",
+     1.4
+    ],
+    [
+     0.7,
+     "step",
+     0.5
+    ],
+    [
+     0.86,
+     "groan",
+     1.7
+    ]
+   ],
+   "hush": [
+    0.35,
+    1
+   ]
+  },
+  {
+   "shot": "grabbed",
+   "parts": [],
+   "pause": 3.4,
+   "sfx": [
+    [
+     0.11,
+     "wetstep",
+     1.6
+    ],
+    [
+     0.12,
+     "sting",
+     0.4
+    ],
+    [
+     0.37,
+     "drown_low",
+     3.1
+    ],
+    [
+     0.38,
+     "splash",
+     0.8
+    ],
+    [
+     0.64,
+     "thump",
+     1.0
+    ]
+   ],
+   "hush": [
+    0,
+    1
+   ]
+  },
+  {
+   "shot": "missing",
+   "parts": [
+    [
+     "narrator",
+     "The next morning, the portmaster was missing."
+    ]
+   ],
+   "pause": 0.51,
+   "sfx": [
+    [
+     0.0,
+     "gulls",
+     0.35
+    ],
+    [
+     0.5,
+     "paper",
+     0.5
+    ],
+    [
+     0.62,
+     "paper",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "anyway",
+   "parts": [
+    [
+     "narrator",
+     "The boats went out anyway."
+    ]
+   ],
+   "pause": 0.51,
+   "sfx": [
+    [
+     0.0,
+     "gulls",
+     0.25
+    ],
+    [
+     0.3,
+     "step",
+     0.3
+    ],
+    [
+     0.5,
+     "step",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "goodbye",
+   "parts": [
+    [
+     "narrator",
+     "My dad hugged me goodbye. I could hear his heart."
+    ]
+   ],
+   "pause": 1.7,
+   "sfx": [
+    [
+     0.05,
+     "cloth",
+     0.5
+    ],
+    [
+     0.6,
+     "beat",
+     2.6
+    ]
+   ]
+  },
+  {
+   "shot": "captain",
+   "parts": [
+    [
+     "dad",
+     "I'll be home soon, Captain."
+    ]
+   ],
+   "pause": 0.51,
+   "sfx": [
+    [
+     0,
+     "gulls",
+     0.25
+    ]
+   ]
+  },
+  {
+   "shot": "salute",
+   "parts": [
+    [
+     "narrator",
+     "Only my dad ever called me that."
+    ]
+   ],
+   "pause": 0.51,
+   "sfx": []
+  },
+  {
+   "shot": "leave",
+   "parts": [],
+   "pause": 3.2,
+   "sfx": [
+    [
+     0.05,
+     "bell",
+     0.35
+    ],
+    [
+     0.5,
+     "gulls",
+     0.25
+    ],
+    [
+     0.55,
+     "foghorn",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "came_back",
+   "parts": [
+    [
+     "narrator",
+     "That night, all the boats came back."
+    ],
+    [
+     "narrator",
+     "But my dad looked different."
+    ]
+   ],
+   "pause": 1.1,
+   "sfx": [
+    [
+     0.0,
+     "foghorn",
+     0.5
+    ],
+    [
+     0.6,
+     "rumble",
+     0.7
+    ],
+    [
+     0.75,
+     "sting",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "the_knock",
+   "parts": [
+    [
+     "narrator",
+     "Then came a knock at our door."
+    ],
+    [
+     "narrator",
+     "Mom ran to open it."
+    ]
+   ],
+   "pause": 0.51,
+   "sfx": [
+    [
+     0,
+     "knock",
+     0.8
+    ],
+    [
+     0.09,
+     "knock",
+     0.8
+    ],
+    [
+     0.17,
+     "knock",
+     0.8
+    ],
+    [
+     0.55,
+     "step",
+     0.4
+    ],
+    [
+     0.66,
+     "step",
+     0.4
+    ],
+    [
+     0.78,
+     "step",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "hey_buddy",
+   "parts": [
+    [
+     "fake",
+     "Hey, buddy."
+    ]
+   ],
+   "pause": 0.94,
+   "sfx": [
+    [
+     0,
+     "door",
+     0.7
+    ],
+    [
+     0.05,
+     "creak",
+     0.6
+    ],
+    [
+     0.45,
+     "drip",
+     0.8
+    ],
+    [
+     0.75,
+     "drip",
+     0.8
+    ]
+   ]
+  },
+  {
+   "shot": "not_captain",
+   "parts": [
+    [
+     "narrator",
+     "Not Captain."
+    ],
+    [
+     "narrator",
+     "Buddy."
+    ]
+   ],
+   "pause": 0.68,
+   "sfx": [
+    [
+     0.6,
+     "rumble",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "nothing",
+   "parts": [
+    [
+     "narrator",
+     "He hugged me. I put my ear to his chest."
+    ],
+    [
+     "narrator",
+     "Nothing."
+    ]
+   ],
+   "pause": 1.36,
+   "sfx": [
+    [
+     0.05,
+     "cloth",
+     0.5
+    ]
+   ],
+   "hush": [
+    0.55,
+    1
+   ]
+  },
+  {
+   "shot": "watching",
+   "parts": [
+    [
+     "narrator",
+     "When I looked up, he was watching me listen."
+    ]
+   ],
+   "pause": 0.85,
+   "sfx": [
+    [
+     0.45,
+     "sting",
+     0.35
+    ],
+    [
+     0.7,
+     "drip",
+     0.8
+    ]
+   ]
+  },
+  {
+   "shot": "dinner",
+   "parts": [
+    [
+     "narrator",
+     "At dinner, he stared at Mom's mouth while she chewed."
+    ],
+    [
+     "narrator",
+     "Then he tried it."
+    ]
+   ],
+   "pause": 1.1,
+   "sfx": [
+    [
+     0.1,
+     "metal",
+     0.3
+    ],
+    [
+     0.35,
+     "metal",
+     0.3
+    ],
+    [
+     0.78,
+     "chew",
+     0.9
+    ]
+   ]
+  },
+  {
+   "shot": "practicing",
+   "parts": [
+    [
+     "narrator",
+     "At 3 a.m., I heard talking. He was in my closet, facing the wall."
+    ]
+   ],
+   "pause": 0.59,
+   "sfx": [
+    [
+     0,
+     "tick",
+     0.5
+    ],
+    [
+     0.12,
+     "tick",
+     0.5
+    ],
+    [
+     0.24,
+     "tick",
+     0.5
+    ],
+    [
+     0.6,
+     "creak",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "closer",
+   "parts": [
+    [
+     "try1",
+     "Hey, buddy."
+    ],
+    [
+     "try2",
+     "Hey, buddy."
+    ],
+    [
+     "fake",
+     "Hey... buddy."
+    ]
+   ],
+   "pause": 0.51,
+   "sfx": [
+    [
+     0.0,
+     "drip",
+     0.5
+    ],
+    [
+     0.5,
+     "drip",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "turns",
+   "parts": [
+    [
+     "narrator",
+     "Then he stopped."
+    ],
+    [
+     "narrator",
+     "He knew I was awake."
+    ]
+   ],
+   "pause": 1.02,
+   "sfx": [
+    [
+     0.55,
+     "neck",
+     1.0
+    ],
+    [
+     0.6,
+     "rumble",
+     0.6
+    ]
+   ],
+   "hush": [
+    0,
+    0.5
+   ]
+  },
+  {
+   "shot": "second_hug",
+   "parts": [
+    [
+     "narrator",
+     "He came over and hugged me. And this time, I heard it."
+    ]
+   ],
+   "pause": 1.36,
+   "sfx": [
+    [
+     0.08,
+     "step",
+     0.4
+    ],
+    [
+     0.18,
+     "step",
+     0.4
+    ],
+    [
+     0.66,
+     "beat",
+     3.0
+    ]
+   ]
+  },
+  {
+   "shot": "relief",
+   "parts": [
+    [
+     "narrator",
+     "I almost cried. It was really him."
+    ]
+   ],
+   "pause": 0.59,
+   "sfx": [
+    [
+     0,
+     "beat",
+     0.7
+    ],
+    [
+     0.62,
+     "beat",
+     0.7
+    ]
+   ]
+  },
+  {
+   "shot": "tilt_up",
+   "parts": [
+    [
+     "narrator",
+     "Then I looked up."
+    ],
+    [
+     "narrator",
+     "His lips were moving."
+    ]
+   ],
+   "pause": 1.19,
+   "sfx": [
+    [
+     0,
+     "beats",
+     2.8
+    ]
+   ],
+   "hush": [
+    0.4,
+    1
+   ]
+  },
+  {
+   "shot": "lips",
+   "parts": [
+    [
+     "fake",
+     "Thump. Thump. Thump."
+    ]
+   ],
+   "pause": 0.85,
+   "sfx": [
+    [
+     0.02,
+     "sting",
+     0.4
+    ],
+    [
+     0.2,
+     "rumble",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "radio_on",
+   "parts": [
+    [
+     "narrator",
+     "Mom called him from the hall, and he left. I grabbed Dad's radio."
+    ]
+   ],
+   "pause": 0.42,
+   "sfx": [
+    [
+     0.05,
+     "wetstep",
+     0.7
+    ],
+    [
+     0.2,
+     "wetstep",
+     0.6
+    ],
+    [
+     0.35,
+     "wetstep",
+     0.5
+    ],
+    [
+     0.75,
+     "rstatic",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "buoy",
+   "parts": [
+    [
+     "radio",
+     "Captain? It's Dad. I'm in the water. I can see our lights."
+    ]
+   ],
+   "pause": 0.42,
+   "sfx": [
+    [
+     0,
+     "rstatic",
+     0.35
+    ],
+    [
+     0.2,
+     "bell",
+     0.5
+    ],
+    [
+     0.7,
+     "bell",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "warning",
+   "parts": [
+    [
+     "radio",
+     "Something came home with my face. Whatever you do, don't let it in."
+    ]
+   ],
+   "pause": 0.85,
+   "sfx": [
+    [
+     0,
+     "rstatic",
+     0.3
+    ],
+    [
+     0.85,
+     "rstatic",
+     0.6
+    ],
+    [
+     0.6,
+     "rumble",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "mom_heard",
+   "parts": [
+    [
+     "narrator",
+     "Mom was in the doorway. She'd heard everything."
+    ]
+   ],
+   "pause": 0.42,
+   "sfx": [
+    [
+     0.1,
+     "creak",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "secret_word",
+   "parts": [
+    [
+     "mom",
+     "Get under the bed. Don't come out unless I call you Captain."
+    ]
+   ],
+   "pause": 0.77,
+   "sfx": [
+    [
+     0.35,
+     "drip",
+     0.5
+    ],
+    [
+     0.6,
+     "drip",
+     0.6
+    ],
+    [
+     0.8,
+     "drip",
+     0.7
+    ]
+   ]
+  },
+  {
+   "shot": "under_bed",
+   "parts": [
+    [
+     "narrator",
+     "I heard her go downstairs. I heard water."
+    ],
+    [
+     "narrator",
+     "Then nothing, for an hour."
+    ]
+   ],
+   "pause": 0.85,
+   "sfx": [
+    [
+     0.05,
+     "step",
+     0.4
+    ],
+    [
+     0.15,
+     "step",
+     0.35
+    ],
+    [
+     0.25,
+     "step",
+     0.3
+    ],
+    [
+     0.42,
+     "under",
+     0.7
+    ]
+   ],
+   "hush": [
+    0.72,
+    1
+   ]
+  },
+  {
+   "shot": "her_feet",
+   "parts": [
+    [
+     "mother",
+     "It's okay, Captain. You can come out now."
+    ]
+   ],
+   "pause": 0.59,
+   "sfx": [
+    [
+     0.0,
+     "wetstep",
+     0.4
+    ],
+    [
+     0.12,
+     "wetstep",
+     0.4
+    ],
+    [
+     0.75,
+     "drip",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "runs",
+   "parts": [
+    [
+     "narrator",
+     "She said it. She said Captain. I ran to her."
+    ]
+   ],
+   "pause": 0.42,
+   "sfx": [
+    [
+     0.75,
+     "cloth",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "her_chest",
+   "parts": [
+    [
+     "narrator",
+     "I put my ear to her chest."
+    ]
+   ],
+   "pause": 1.61,
+   "sfx": [
+    [
+     0.42,
+     "beat",
+     3.4
+    ]
+   ]
+  },
+  {
+   "shot": "drip",
+   "parts": [
+    [
+     "narrator",
+     "Then something dripped on my head."
+    ]
+   ],
+   "pause": 0.94,
+   "sfx": [
+    [
+     0.42,
+     "drip",
+     1.3
+    ]
+   ],
+   "hush": [
+    0.55,
+    1
+   ]
+  },
+  {
+   "shot": "smiling",
+   "parts": [],
+   "pause": 3.4,
+   "sfx": [
+    [
+     0.0,
+     "beats",
+     4.2
+    ],
+    [
+     0.45,
+     "rumble",
+     0.5
+    ]
+   ],
+   "hush": [
+    0,
+    1
+   ]
+  },
+  {
+   "shot": "maw",
+   "parts": [
+    [
+     "mother",
+     "Thump."
+    ]
+   ],
+   "pause": 3.0,
+   "sfx": [
+    [
+     0.315,
+     "drown",
+     3.1
+    ],
+    [
+     0.32,
+     "splash",
+     0.8
+    ],
+    [
+     0.6,
+     "thump",
+     1.0
+    ]
+   ]
+  }
+ ]
+}

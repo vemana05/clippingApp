@@ -1667,5 +1667,6 @@
   "title": "FOLLOW FOR PART 2",
   "sub": "It gets worse"
  },
- "card_seconds": 3.0
+ "card_seconds": 3.0,
+ "long_form": true
 }

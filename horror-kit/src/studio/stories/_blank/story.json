@@ -1,0 +1,12 @@
+{
+ "title": "",
+ "voices": {
+  "narrator": {"narrator": true, "voice": "SLUG_narrator", "design": "Who is telling this, their age, and how they sound.", "ref": "A sentence or two in their own voice, about twenty words, not from the story.", "kokoro": {"voice": "af_heart", "speed": 0.94}}
+ },
+ "ambience": {"bed": "ambience", "bed_gain": 0.35},
+ "card": {"q": "WHAT DO\nYOU DO?", "a": "", "b": ""},
+ "card_seconds": 3,
+ "lines": [
+  {"shot": "opening", "parts": [["narrator", "The first line."]], "pause": 0.35, "sfx": [[0.1, "rumble", 0.4]]}
+ ]
+}

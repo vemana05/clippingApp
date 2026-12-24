@@ -17,6 +17,12 @@ import {QuillStory} from './quill/story/Story';
 import {DEMO_TALE} from './quill/story/demo';
 import {DEMO_PLAY, Screenplay} from './screenplay/Screenplay';
 import type {ScreenplayProps} from './screenplay/Screenplay';
+import {Player} from './studio/engine';
+import type {StudioProps} from './studio/engine';
+import {STORIES} from './studio/stories';
+
+const Studio: React.FC<StudioProps> = (p) => <Player {...p} stories={STORIES} />;
+const EMPTY: StudioProps = {story: {title: ''}, sections: [], words: [], talk: [], vol: [], cardStart: 1, total: 90};
 
 const StillTest: React.FC = () => {
 	return (
@@ -70,6 +76,17 @@ export const RemotionRoot: React.FC = () => (
 			height={H}
 			durationInFrames={DEMO_PLAY.total}
 			calculateMetadata={({props}: {props: ScreenplayProps}) => ({durationInFrames: Math.max(1, props.total)})}
+		/>
+		{/* Films drawn from scratch, one folder each in studio/stories (videotypes/reddit_story/films.py). */}
+		<Composition
+			id="Studio"
+			component={Studio}
+			defaultProps={EMPTY}
+			fps={FPS}
+			width={W}
+			height={H}
+			durationInFrames={EMPTY.total}
+			calculateMetadata={({props}: {props: StudioProps}) => ({durationInFrames: Math.max(1, props.total)})}
 		/>
 		<Composition id="MotionTest" component={MotionTest} durationInFrames={120} fps={FPS} width={W} height={H} />
 	</>

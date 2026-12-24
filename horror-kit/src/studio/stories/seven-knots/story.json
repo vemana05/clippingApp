@@ -1,0 +1,705 @@
+{
+ "title": "Seven Knots",
+ "voices": {
+  "narrator": {
+   "narrator": true,
+   "voice": "knots_narrator",
+   "design": "A woman in her thirties quietly telling a true scary story from her childhood. Low, close, calm and uneasy, never theatrical.",
+   "ref": "I was only a child, so nobody believed me. But I remember the house, and I remember the sound.",
+   "kokoro": {
+    "voice": "af_heart",
+    "speed": 0.94
+   }
+  },
+  "grandma": {
+   "voice": "knots_abuela",
+   "design": "A warm Mexican American grandmother in her late seventies from South Texas, soft and slightly shaky, with a gentle Mexican Spanish accent. Not British.",
+   "ref": "Come in, mee-ha, come in. Sit down, the soup is still warm. You must be so tired.",
+   "pace": 0.92,
+   "say": {
+    "mija": "mee-ha"
+   },
+   "kokoro": {
+    "voice": "ef_dora",
+    "speed": 0.86,
+    "pitch": 0.95
+   }
+  },
+  "clerk": {
+   "voice": "knots_clerk",
+   "design": "A serious middle-aged Texas woman, low and hushed, urgent, as if someone might be listening.",
+   "ref": "Listen to me carefully. Do exactly what I say, and do it before dark. Do you understand me?",
+   "kokoro": {
+    "voice": "af_kore",
+    "speed": 0.92
+   }
+  }
+ },
+ "ambience": {
+  "bed": "ambience",
+  "bed_gain": 0.35
+ },
+ "lines": [
+  {
+   "shot": "border",
+   "parts": [
+    [
+     "narrator",
+     "On the Texas border, if you hear a baby crying in a tree, you don't go outside."
+    ]
+   ],
+   "pause": 0.35,
+   "sfx": [
+    [
+     0.0,
+     "rumble",
+     0.42
+    ],
+    [
+     0.7,
+     "breath",
+     0.3
+    ],
+    [
+     0.72,
+     "cry",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "not_baby",
+   "parts": [
+    [
+     "narrator",
+     "It isn't a baby."
+    ]
+   ],
+   "pause": 0.7,
+   "sfx": [
+    [
+     0.2,
+     "hiss",
+     0.42
+    ]
+   ]
+  },
+  {
+   "shot": "reveal",
+   "parts": [
+    [
+     "narrator",
+     "They call her La Lechuza. An owl, seven feet tall, with the face of an old woman."
+    ]
+   ],
+   "pause": 0.7,
+   "sfx": [
+    [
+     0.35,
+     "whoosh",
+     0.6
+    ],
+    [
+     0.8,
+     "sting",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "lure",
+   "parts": [
+    [
+     "narrator",
+     "She cries like a child, until somebody comes to help."
+    ]
+   ],
+   "pause": 0.35,
+   "sfx": [
+    [
+     0.1,
+     "step",
+     0.42
+    ],
+    [
+     0.4,
+     "step",
+     0.42
+    ],
+    [
+     0.7,
+     "step",
+     0.42
+    ],
+    [
+     0.02,
+     "cry",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "taken",
+   "parts": [],
+   "pause": 3.0,
+   "sfx": [
+    [
+     0.06,
+     "whoosh",
+     0.9
+    ],
+    [
+     0.13,
+     "screech",
+     2.2
+    ],
+    [
+     0.27,
+     "thump",
+     1.2
+    ],
+    [
+     0.27,
+     "door",
+     0.6
+    ],
+    [
+     0.42,
+     "thump",
+     0.4
+    ],
+    [
+     0.8,
+     "rattle",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "arrive",
+   "parts": [
+    [
+     "narrator",
+     "The summer I was ten, I stayed with my grandmother. No one else lived for a mile."
+    ]
+   ],
+   "pause": 0.35,
+   "sfx": [
+    [
+     0.1,
+     "step",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "first_night",
+   "parts": [
+    [
+     "narrator",
+     "The first night, I heard it. A baby, crying, up in the mesquite tree."
+    ]
+   ],
+   "pause": 0.6,
+   "sfx": [
+    [
+     0.1,
+     "wood",
+     0.3
+    ],
+    [
+     0.8,
+     "rumble",
+     0.48
+    ],
+    [
+     0.3,
+     "cry",
+     0.375
+    ]
+   ]
+  },
+  {
+   "shot": "feathers",
+   "parts": [
+    [
+     "narrator",
+     "In the morning, Grandma was sweeping feathers off the porch."
+    ]
+   ],
+   "pause": 0.35,
+   "sfx": [
+    [
+     0.1,
+     "paper",
+     0.36
+    ],
+    [
+     0.45,
+     "paper",
+     0.36
+    ],
+    [
+     0.8,
+     "paper",
+     0.36
+    ]
+   ]
+  },
+  {
+   "shot": "ask",
+   "parts": [
+    [
+     "grandma",
+     "Did you hear anything last night, mija?"
+    ]
+   ],
+   "pause": 0.5,
+   "sfx": []
+  },
+  {
+   "shot": "relieved",
+   "parts": [
+    [
+     "narrator",
+     "I said no. She looked relieved."
+    ]
+   ],
+   "pause": 0.35,
+   "sfx": []
+  },
+  {
+   "shot": "store",
+   "parts": [
+    [
+     "narrator",
+     "I told the lady at the store. She stopped smiling."
+    ]
+   ],
+   "pause": 0.6,
+   "sfx": [
+    [
+     0.0,
+     "metal",
+     0.36
+    ],
+    [
+     0.7,
+     "rumble",
+     0.36
+    ]
+   ]
+  },
+  {
+   "shot": "rope_given",
+   "parts": [
+    [
+     "narrator",
+     "She gave me a piece of rope."
+    ],
+    [
+     "clerk",
+     "Tie seven knots."
+    ]
+   ],
+   "pause": 0.35,
+   "sfx": [
+    [
+     0.1,
+     "paper",
+     0.42
+    ]
+   ]
+  },
+  {
+   "shot": "rope_rule",
+   "parts": [
+    [
+     "clerk",
+     "Hang it on your door. She can't come in past seven."
+    ]
+   ],
+   "pause": 0.8,
+   "sfx": [
+    [
+     0.5,
+     "heart",
+     0.42
+    ]
+   ]
+  },
+  {
+   "shot": "alone",
+   "parts": [
+    [
+     "narrator",
+     "That night, Grandma was at church. She was always at church at night."
+    ]
+   ],
+   "pause": 0.35,
+   "sfx": [
+    [
+     0.1,
+     "tick",
+     0.48
+    ],
+    [
+     0.3,
+     "tick",
+     0.48
+    ],
+    [
+     0.5,
+     "tick",
+     0.48
+    ],
+    [
+     0.7,
+     "tick",
+     0.48
+    ]
+   ]
+  },
+  {
+   "shot": "roof",
+   "parts": [
+    [
+     "narrator",
+     "The crying started. Closer. Right on the roof."
+    ]
+   ],
+   "pause": 0.7,
+   "sfx": [
+    [
+     0.6,
+     "whoosh",
+     0.6
+    ],
+    [
+     0.75,
+     "thump",
+     0.78
+    ],
+    [
+     0.85,
+     "creak",
+     0.54
+    ],
+    [
+     0.03,
+     "cry",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "knots_123",
+   "parts": [
+    [
+     "narrator",
+     "I tied one knot."
+    ],
+    [
+     "narrator",
+     "Two."
+    ],
+    [
+     "narrator",
+     "Three."
+    ]
+   ],
+   "pause": 0.9,
+   "sfx": [
+    [
+     0.3,
+     "wood",
+     0.36
+    ],
+    [
+     0.55,
+     "wood",
+     0.36
+    ],
+    [
+     0.8,
+     "wood",
+     0.42
+    ],
+    [
+     0.0,
+     "cry",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "landing",
+   "parts": [
+    [
+     "narrator",
+     "Something landed on the porch. The boards bent."
+    ]
+   ],
+   "pause": 0.8,
+   "sfx": [
+    [
+     0.25,
+     "thump",
+     0.9
+    ],
+    [
+     0.75,
+     "creak",
+     0.72
+    ],
+    [
+     0.0,
+     "cry",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "scratch",
+   "parts": [
+    [
+     "narrator",
+     "Four. Five. It scratched at the door, slowly, like it knew where the handle was."
+    ]
+   ],
+   "pause": 0.6,
+   "sfx": [
+    [
+     0.4,
+     "wood",
+     0.6
+    ],
+    [
+     0.55,
+     "wood",
+     0.6
+    ],
+    [
+     0.7,
+     "wood",
+     0.66
+    ],
+    [
+     0.2,
+     "heart",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "knots_67",
+   "parts": [
+    [
+     "narrator",
+     "Six. Seven. The crying stopped."
+    ]
+   ],
+   "pause": 1.2,
+   "sfx": [
+    [
+     0.1,
+     "heart",
+     0.66
+    ],
+    [
+     0.35,
+     "wood",
+     0.48
+    ],
+    [
+     0.0,
+     "cry",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "sunrise",
+   "parts": [
+    [
+     "narrator",
+     "I hung up the rope, and sat there until sunrise."
+    ]
+   ],
+   "pause": 0.6,
+   "sfx": [
+    [
+     0.2,
+     "wood",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "knock",
+   "parts": [
+    [
+     "narrator",
+     "Then, a knock."
+    ],
+    [
+     "grandma",
+     "Mija? It's Grandma. Why is the door locked shut?"
+    ]
+   ],
+   "pause": 0.7,
+   "sfx": [
+    [
+     0.0,
+     "knock",
+     0.55
+    ],
+    [
+     0.05,
+     "knock",
+     0.55
+    ],
+    [
+     0.1,
+     "knock",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "curtain",
+   "parts": [
+    [
+     "narrator",
+     "I looked through the curtain. No one was there."
+    ]
+   ],
+   "pause": 0.9,
+   "sfx": [
+    [
+     0.05,
+     "paper",
+     0.4
+    ],
+    [
+     0.7,
+     "rumble",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "step_out",
+   "parts": [
+    [
+     "narrator",
+     "I untied one knot, and took a step outside. Nobody."
+    ]
+   ],
+   "pause": 2.6,
+   "sfx": [
+    [
+     0.06,
+     "wood",
+     0.5
+    ],
+    [
+     0.24,
+     "creak",
+     0.6
+    ],
+    [
+     0.36,
+     "step",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "go_in",
+   "parts": [],
+   "pause": 2.0,
+   "sfx": [
+    [
+     0.05,
+     "step",
+     0.5
+    ],
+    [
+     0.25,
+     "step",
+     0.5
+    ],
+    [
+     0.45,
+     "step",
+     0.4
+    ],
+    [
+     0.62,
+     "creak",
+     0.5
+    ],
+    [
+     0.74,
+     "door",
+     0.8
+    ]
+   ]
+  },
+  {
+   "shot": "behind_you",
+   "parts": [
+    [
+     "grandma",
+     "Mija... who is that behind you?"
+    ]
+   ],
+   "pause": 1.7,
+   "sfx": [
+    [
+     0.3,
+     "heart",
+     0.7
+    ],
+    [
+     0.6,
+     "heart",
+     0.9
+    ],
+    [
+     0.55,
+     "rumble",
+     0.6
+    ],
+    [
+     0.8,
+     "breath",
+     0.6
+    ]
+   ]
+  },
+  {
+   "shot": "pounce",
+   "parts": [],
+   "pause": 2.7,
+   "sfx": [
+    [
+     0.0,
+     "scream",
+     3.1
+    ],
+    [
+     0.0,
+     "sting",
+     0.4
+    ],
+    [
+     0.34,
+     "thump",
+     1.0
+    ]
+   ]
+  }
+ ]
+}
