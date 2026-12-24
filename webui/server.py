@@ -49,6 +49,8 @@ import channel_finder  # noqa: E402 - daily channel check -> clipping queue (cha
 app = Flask(__name__)
 from rankings.web import bp as rankings_bp  # noqa: E402 - Rankings tab (rankings/)
 app.register_blueprint(rankings_bp)
+from town.web import bp as town_bp  # noqa: E402 - "In this town" videos (town/)
+app.register_blueprint(town_bp)
 # Horror stories (videotypes/reddit_story/) are served under /stories. Mounted here so
 # the Generate screen can make them however the app is started; if that part
 # can't load (missing packages), the rest of the app still runs.
@@ -1006,7 +1008,7 @@ def _tiktok_status() -> dict:
             a["quota"] = publisher.quota(account=a["id"])
     if st.get("connected"):
         st["quota"] = publisher.quota()
-    st["for_kind"] = {k: tiktok.account_for(k) for k in ("review", "rankings", "stories")}
+    st["for_kind"] = {k: tiktok.account_for(k) for k in ("review", "rankings", "stories", "town")}
     return st
 
 

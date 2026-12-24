@@ -257,6 +257,28 @@ Views.making = async (view, [typeId, id, sub]) => {
   } }, 'Cancel');
   const elapsed = h('span', { class: 'elapsed' });
   let shownNeeds = false;
+  // Time left = time so far x (part still to do / part done), smoothed so it
+  // doesn't jump around between updates. Each type's poll() gives `fraction`.
+  let eta = null, etaAt = 0;
+  function etaBox(s) {
+    const box = h('div', { class: 'panel eta' });
+    const f = s.fraction;
+    if (!(f >= 0.04 && s.elapsed > 20)) {
+      box.append(h('div', { class: 'eta-big', text: 'Working out time left…' }),
+        h('div', { class: 'hint', text: s.elapsed ? `${clock(s.elapsed)} so far` : '' }));
+      return box;
+    }
+    const raw = s.elapsed * (1 - Math.min(f, 0.995)) / f;
+    const now = Date.now();
+    eta = eta == null ? raw : 0.75 * Math.max(0, eta - (now - etaAt) / 1000) + 0.25 * raw;
+    etaAt = now;
+    const min = Math.round(eta / 60);
+    const left = eta < 45 ? 'Almost done' : min < 60 ? `About ${Math.max(1, min)} min left` : `About ${Math.floor(min / 60)} h ${min % 60} min left`;
+    const done = new Date(now + eta * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    box.append(h('div', { class: 'eta-big', text: left }),
+      h('div', { class: 'hint', text: `Done around ${done} · ${clock(s.elapsed)} so far` }));
+    return box;
+  }
   async function tick() {
     let s;
     try { s = await t.poll(id); } catch (e) { head.replaceChildren(h('h1', { text: 'Making your video' }), h('p', { text: e.message })); return; }
@@ -277,6 +299,7 @@ Views.making = async (view, [typeId, id, sub]) => {
     aside.replaceChildren();
     for (const n of s.notes || []) aside.append(h('div', { class: 'notice warn', text: n }));
     if (s.state === 'running') {
+      aside.append(etaBox(s));
       aside.append(h('p', { class: 'hint', text: 'You can leave this page. It keeps going, and the video shows up on Home when it’s ready.' }));
       if (s.canCancel && t.cancel) aside.append(h('div', {}, cancelBtn));
       else if (s.cancelNote) aside.append(h('p', { class: 'hint', text: s.cancelNote }));
@@ -384,7 +407,7 @@ Views.settings = async (view, [section]) => {
     const s = await loadTikTok();
     if (!s) { tkBox.replaceChildren(h('p', { class: 'panel-pad hint', text: "Couldn't load TikTok accounts." })); return; }
     if (!s.configured) { tkBox.replaceChildren(h('p', { class: 'panel-pad', text: 'TikTok isn’t set up on this Mac yet. Follow SETUP_TIKTOK.md once, then come back here.' })); return; }
-    const names = { review: 'Streamer clips', rankings: 'Top 5', stories: 'Horror' };
+    const names = { review: 'Streamer clips', rankings: 'Top 5', stories: 'Horror', town: 'In this town' };
     const accs = s.accounts || [];
     if (!accs.length) { tkBox.replaceChildren(h('p', { class: 'panel-pad hint', text: 'No accounts connected yet.' })); return; }
     tkBox.replaceChildren(...accs.map(a => {

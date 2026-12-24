@@ -267,6 +267,8 @@ details.more > .more-body { display: grid; gap: 20px; margin-top: 16px; padding:
 .steps li.failed .b { border-color: var(--fail); background: var(--fail); }
 .steps .d { font-size: 13px; color: var(--mut); font-weight: 400; }
 .elapsed { font-variant-numeric: tabular-nums; color: var(--mut); }
+.eta { padding: 16px 18px; display: grid; gap: 4px; }
+.eta-big { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 
 /* check the moments (Top 5) */
 .moments { display: grid; gap: 10px; }

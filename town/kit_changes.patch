@@ -1,0 +1,115 @@
+diff --git a/bounce/render/blender_render.py b/bounce/render/blender_render.py
+index 22d0662..154a8d2 100644
+--- a/bounce/render/blender_render.py
++++ b/bounce/render/blender_render.py
+@@ -183,6 +183,46 @@ for aname, rig in rigs.items():
+         BELLY[aname] = shell
+         rig["collection"].objects.link(shell) if shell.name not in rig["collection"].objects else None
+ 
++# four-legged people (clip/legs.json: {"four_legs": true, "two_legs": ["leo", ...]}): a hip block behind the
++# torso and a second pair of legs under it; each back leg copies the opposite front leg (trot gait)
++BACKLEGS = {}
++_legs_cfg = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(bake_path))), "legs.json")
++_legs = json.load(open(_legs_cfg)) if os.path.exists(_legs_cfg) else {}
++if _legs.get("four_legs"):
++    _two = set(_legs.get("two_legs", []))
++    if data.get("name") in set(_legs.get("two_leg_beats", [])):      # e.g. the room of two-footed kids
++        _two |= set(rigs) - set(_legs.get("keep_four", []))
++    _back = float(_legs.get("back", 2.2))          # studs from the front hips to the back hips
++    for aname, rig in rigs.items():
++        if aname in _two or rig.get("type") != "R6" or "Left Leg" not in rig["parts"]:
++            continue
++        tor = rig["parts"]["Torso"]
++        pairs = []
++        for src, mirror in (("Left Leg", "Right Leg"), ("Right Leg", "Left Leg")):
++            sj, so = rig["joints"][src], rig["parts"][src]
++            j = bpy.data.objects.new("%s_back_%s_joint" % (aname, src), None)
++            rig["collection"].objects.link(j)
++            j.parent = tor
++            j.location = (sj.location[0], sj.location[1] - _back, sj.location[2])
++            ob = bpy.data.objects.new("%s_back_%s" % (aname, src), so.data)
++            rig["collection"].objects.link(ob)
++            ob.parent = j
++            ob.location, ob.rotation_euler, ob.scale = so.location.copy(), so.rotation_euler.copy(), so.scale.copy()
++            pairs.append((j, mirror))
++        lg = rig["parts"]["Left Leg"]                 # the hip block: a leg laid flat (pants texture), 2 wide
++        hip = bpy.data.objects.new(aname + "_hipblock", lg.data)
++        rig["collection"].objects.link(hip)
++        hip.parent = tor
++        sj = rig["joints"]["Left Leg"]
++        hip.location = (0.0, sj.location[1] - _back / 2, sj.location[2] - 0.15)
++        hip.rotation_euler = (math.radians(90), 0, 0)
++        hip.scale = (2.0, (_back + 1.0) / 2.0 * 0.98, 0.9)
++        BACKLEGS[aname] = pairs
++    print("FOUR LEGS:", sorted(BACKLEGS))
++for _an, _sc in (_legs.get("scale") or {}).items():         # small people (a baby): shrink toward the feet
++    if _an in rigs:
++        rigs[_an]["root"].scale = (_sc, _sc, _sc)
++
+ # cooties bug kit (baked "bug" 0..3): green spots climb the body (0-1), antennae pop out (2), wings flap (3)
+ BUGS = {}
+ 
+@@ -561,6 +601,11 @@ for i, fr in enumerate(frames):
+             j.rotation_mode = JOINT_ORDER.get(part, "XYZ")
+             j.rotation_euler = e
+             j.keyframe_insert("rotation_euler", frame=f)
++        for j, src in BACKLEGS.get(name, []):
++            if src in st["joints"]:
++                j.rotation_mode = JOINT_ORDER.get(src, "XYZ")
++                j.rotation_euler = st["joints"][src]
++                j.keyframe_insert("rotation_euler", frame=f)
+ if dof_log:
+     print("DOF (frame, framed h, px, f-stop):", dof_log[:: max(1, len(dof_log) // 8)])
+ 
+diff --git a/bounce/render/sets.py b/bounce/render/sets.py
+index f162937..9c6164e 100644
+--- a/bounce/render/sets.py
++++ b/bounce/render/sets.py
+@@ -118,6 +118,9 @@ def look_for(set_name, override=None):
+         base = json.load(open(jp, encoding="utf8")).get("look", base)
+     if isinstance(override, str):
+         base, override = override, None
++    elif isinstance(override, dict) and override.get("base"):      # {"base": "night", "exposure": -0.5}
++        override = dict(override)
++        base = override.pop("base")
+     lk = {k: (dict(v) if isinstance(v, dict) else v) for k, v in LOOKS[base].items()}
+     lk["name"] = base
+     for k, v in (override or {}).items():
+@@ -1332,7 +1335,23 @@ def prop(p, fps=24):
+     if p.get("kind", "box") == "box":
+         sx, sy, sz = p["size"]
+         x, y, z = p["pos"]
+-        return box(p.get("name") or "prop", (x, y, z + sz / 2), (sx, sy, sz), mat("prop", p.get("color", "#a3a2a5")),
++        m = mat("prop", p.get("color", "#a3a2a5"))
++        if p.get("glass"):                  # see-through pane: "glass": 0.25 = how solid it looks
++            b = m.node_tree.nodes["Principled BSDF"]
++            b.inputs["Alpha"].default_value = float(p["glass"])
++            b.inputs["Roughness"].default_value = 0.05
++            for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND"), ("use_backface_culling", False)):
++                try:
++                    setattr(m, attr, val)
++                except Exception:
++                    pass
++            ob = box(p.get("name") or "prop", (x, y, z + sz / 2), (sx, sy, sz), m, p.get("yaw", 0), bevel=p.get("bevel", 0.05))
++            try:
++                ob.visible_shadow = False
++            except Exception:
++                pass
++            return ob
++        return box(p.get("name") or "prop", (x, y, z + sz / 2), (sx, sy, sz), m,
+                    p.get("yaw", 0), bevel=p.get("bevel", 0.05))
+ 
+ 
+diff --git a/bounce/tools/plan_story.py b/bounce/tools/plan_story.py
+index 5d795e3..2a8f8a5 100644
+--- a/bounce/tools/plan_story.py
++++ b/bounce/tools/plan_story.py
+@@ -830,7 +830,7 @@ def build_beat(plan, i):
+         nm = pr.get("name")
+         said = bool(nm) and any(re.search(r"\b%s" % re.escape(w), b["text"].lower()) for w in nm.lower().split())
+         S.props.append(dict(kind="box", pos=tuple(pr["pos"]), size=tuple(pr["size"]), color=pr.get("color", "#a3a2a5"),
+-                            yaw=pr.get("yaw", 0), name=nm, said=said))
++                            yaw=pr.get("yaw", 0), name=nm, said=said, glass=pr.get("glass", 0)))
+     # extras
+     info = setinfo.get(S.set)
+     life = b.get("life", [4, 2] if info.get("lanes") else [0, 0])

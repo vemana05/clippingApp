@@ -29,7 +29,7 @@
     api(`${R}/channels`).then(d => {
       chan.append(...d.channels.map(c => h('option', { value: c.channel_id, text: c.name })));
       noChan.hidden = d.channels.length > 0;
-    }).catch(() => {});
+    }).catch(e => { noChan.textContent = `Couldn't load your channels: ${e.message}`; noChan.hidden = false; });
     const autoBox = h('div', { class: 'stack' }, noChan,
       h('label', { class: 'field' }, h('span', { text: 'Channel' }), chan),
       h('label', { class: 'field' }, h('span', { text: 'Topic (optional)' }), topicA),
@@ -66,12 +66,17 @@
     const j = await api(`${R}/jobs/${id}`);
     const st = j.status || {}, plan = j.plan;
     const topic = (plan && plan.topic) || st.topic || '';
-    const out = { title: topic && !topic.startsWith('(') ? topic : 'Top 5 video', detail: st.stage, elapsed: st.started ? (Date.now() / 1000 - st.started) : null,
+    // Job ids are their start time (YYYYMMDD-HHMMSS), which gives the elapsed timer.
+    const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(id);
+    const startMs = m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
+    const out = { title: topic && !topic.startsWith('(') ? topic : 'Top 5 video', detail: st.stage,
+      elapsed: st.started ? (Date.now() / 1000 - st.started) : startMs ? (Date.now() - startMs) / 1000 : null,
       notes: [] };
     const first = plan && plan.videos && plan.videos[0];
     switch (st.state) {
-      case 'picking': return { ...out, state: 'running', step: 0, canCancel: true };
-      case 'rendering': return { ...out, state: 'running', step: 2, canCancel: true };
+      // Finding moments is ~80% of the time on past runs, rendering ~20%.
+      case 'picking': return { ...out, state: 'running', step: 0, canCancel: true, fraction: 0.8 * (st.pct || 0) / 100 };
+      case 'rendering': return { ...out, state: 'running', step: 2, canCancel: true, fraction: 0.8 + 0.2 * (st.pct || 0) / 100 };
       case 'picked': return { ...out, state: 'needs', step: 1 };
       case 'rendered': return first ? { ...out, state: 'done', next: `#/review/top5/${id}/${encodeURIComponent(first.file)}` } : { ...out, state: 'needs', step: 1 };
       case 'cancelled': return { ...out, state: 'cancelled', resume: plan ? `#/making/top5/${id}/edit` : null };

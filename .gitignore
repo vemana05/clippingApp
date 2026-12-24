@@ -39,3 +39,6 @@ examples/**/*.info.json
 
 # Channel finder per-computer data (channel list, settings, queue, log)
 channel_finder/data/
+
+# Browser test screenshots/logs
+.playwright-mcp/

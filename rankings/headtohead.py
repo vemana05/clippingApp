@@ -81,7 +81,7 @@ def visual_match(fa: np.ndarray, fb: np.ndarray) -> float:
     return float(max(0.0, min(np.median(c.max(axis=1)), np.median(c.max(axis=0)))))
 
 
-def run(shortlist: list, sources: list, topic: str, model: str | None, log=print) -> tuple:
+def run(shortlist: list, sources: list, topic: str, model: str | None, log=print, on_look=None) -> tuple:
     """Returns ({id: win rate 0..1}, [(id, id) pairs that are the same clip]).
     Win rates are empty when there's no AI to ask."""
     ids = [c["id"] for c in shortlist]
@@ -102,8 +102,12 @@ def run(shortlist: list, sources: list, topic: str, model: str | None, log=print
     same_votes = {}
     pairs = list(itertools.combinations(shortlist, 2))
     log(f"  comparing the top {len(shortlist)} clips head to head ({2 * len(pairs)} looks)")
+    looks = 0
     for x, y in pairs:
         for a, b in ((x, y), (y, x)):
+            looks += 1
+            if on_look:
+                on_look(looks, 2 * len(pairs))  # so the progress screen moves during this long step
             if vision and grids.get(a["id"]) and grids.get(b["id"]):
                 j = picker._vision_json(
                     _prompt(topic, "The FIRST image is clip A, the SECOND image is clip B; each shows 8 numbered "
