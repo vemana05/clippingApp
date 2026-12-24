@@ -1,3 +1,33 @@
+diff --git a/bounce/moves/jump.py b/bounce/moves/jump.py
+index 24ab7e2..0d59719 100644
+--- a/bounce/moves/jump.py
++++ b/bounce/moves/jump.py
+@@ -439,3 +439,25 @@ def pop_up(a, t, rise=None, over=None, scene=None):
+     _face(a, t + 3 * F, "joy")
+     _face(a, t + 7 * F, "happy")
+     return t + 10 * F
++
++
++def flip(a, t, scene=None, height=3.2, turns=1):
++    """Front flip (added for the app): a big jump with the whole body spun forward 360 deg in the air.
++    The spin is an additive torso.pitch layer (legs, arms and head hang off the torso, so the body turns as one)
++    from liftoff to just before contact. Returns the end time."""
++    end = jump(a, t, height=height, scene=scene)
++    air = P["air_fr"] * F * math.sqrt(max(0.15, height) / P["clearance"])
++    t0 = t + 4.0 * F
++    t1 = t + 5.0 * F + air - 0.5 * F
++
++    def spin(actor, tt, t0=t0, t1=t1):
++        if tt <= t0 or tt >= t1:
++            return {}
++        u = (tt - t0) / (t1 - t0)
++        u = u * u * (3 - 2 * u)
++        return {"torso.pitch": 360.0 * turns * u}
++    a.layer(spin) if hasattr(a, "layer") else a.layers.append(spin)
++    if scene is not None:                       # a swish through the air, a soft landing
++        scene.effect(t0 + 0.02, "sfx", name="whoosh", gain=0.32)
++        scene.effect(t1 + 0.5 * F, "sfx", name="hit_soft_light", gain=0.4)
++    return end
 diff --git a/bounce/render/blender_render.py b/bounce/render/blender_render.py
 index 22d0662..154a8d2 100644
 --- a/bounce/render/blender_render.py
@@ -61,6 +91,68 @@ index 22d0662..154a8d2 100644
  if dof_log:
      print("DOF (frame, framed h, px, f-stop):", dof_log[:: max(1, len(dof_log) // 8)])
  
+diff --git a/bounce/render/creatures.py b/bounce/render/creatures.py
+index 58ae6df..ffe57f6 100644
+--- a/bounce/render/creatures.py
++++ b/bounce/render/creatures.py
+@@ -16,7 +16,7 @@ import math
+ 
+ import proplib
+ 
+-STYLES = ("beetle", "ladybug", "firefly", "cootie", "queen", "dog", "gatekeeper")
++STYLES = ("beetle", "ladybug", "firefly", "cootie", "queen", "dog", "gatekeeper", "shadow")
+ 
+ 
+ def _eyes(k, x0, y, z, r=0.32, angry=False):
+@@ -143,6 +143,39 @@ def dog(k, coat="#c58a50"):
+     k.box((1.2, 0.2, 0.25), (0, 1.0, 2.0), "#ef4444", bevel=0.06)                          # collar
+ 
+ 
++def shadow(k, collar=True):
++    """The creature (added for the app, 2026-12-23): a tall, thin, dark furry beast standing on two legs, with a
++    long dog-like snout, tall pointed ears, glowing yellow eyes, long arms with pale claws that hang past the knees,
++    and the red collar of the family dog it pretended to be. About 7.6 tall at scale 1 (scale 1.3 = taller than a door).
++    Faces +y at yaw 0."""
++    fur, fur2, claw, eye = "#1d1b24", "#2b2833", "#d9d2c3", "#ffd23a"
++    for sx in (-1, 1):
++        k.box((0.7, 0.8, 2.6), (sx * 0.55, -0.1, 1.3), fur, rough=0.95, bevel=0.15)              # long legs
++        k.box((0.9, 1.4, 0.35), (sx * 0.55, 0.25, 0.18), fur2, rough=0.95, bevel=0.12)           # big feet
++        for cx in (-0.25, 0.0, 0.25):
++            k.box((0.12, 0.35, 0.12), (sx * 0.55 + cx, 1.0, 0.12), claw, rot=(15, 0, 0), bevel=0.03)   # toe claws
++    k.box((1.9, 1.1, 1.0), (0, -0.05, 2.9), fur2, rough=0.95, bevel=0.2)                         # hips
++    k.box((2.3, 1.3, 2.5), (0, 0.15, 4.55), fur, rot=(8, 0, 0), rough=0.95, bevel=0.25)          # thin chest, hunched
++    for sx in (-1, 1):                                                                           # shaggy tufts
++        k.box((0.5, 0.5, 0.5), (sx * 1.15, 0.2, 5.75), fur2, rot=(0, 0, sx * 30), rough=0.95, bevel=0.12)
++    for sx in (-1, 1):                                                                           # long arms + claws
++        k.box((0.55, 0.6, 3.5), (sx * 1.5, 0.25, 3.95), fur, rot=(0, sx * -6, 0), rough=0.95, bevel=0.15)
++        for cy in (-0.18, 0.05, 0.28):
++            k.box((0.1, 0.1, 0.55), (sx * 1.7, 0.25 + cy, 1.95), claw, rot=(0, sx * 10, 0), bevel=0.03)
++    if collar:
++        k.box((1.5, 1.25, 0.28), (0, 0.45, 5.95), "#ef4444", bevel=0.06)                         # Pickles' collar
++        k.sphere(0.15, (0, 1.1, 5.82), "#facc15", rough=0.3)                                     # the tag
++    k.box((1.4, 1.4, 1.2), (0, 0.6, 6.65), fur, rough=0.95, bevel=0.25)                          # head
++    k.box((0.75, 1.1, 0.6), (0, 1.65, 6.45), fur2, rough=0.95, bevel=0.15)                       # long snout
++    k.sphere(0.17, (0, 2.22, 6.6), "#000000", rough=0.3)                                         # nose
++    k.box((0.65, 0.06, 0.08), (0, 2.18, 6.22), "#7a1010", emit=1.5, bevel=0.0)                   # mouth line
++    for sx in (-0.18, 0.0, 0.18):
++        k.box((0.08, 0.06, 0.18), (sx, 2.2, 6.15), claw, bevel=0.0)                              # teeth
++    for sx in (-1, 1):
++        k.box((0.32, 0.1, 0.16), (sx * 0.36, 1.32, 6.95), eye, emit=10.0, rough=0.4, bevel=0.03)  # glowing eyes
++        k.box((0.35, 0.35, 1.0), (sx * 0.5, 0.45, 7.55), fur, rot=(0, sx * 18, 0), rough=0.95, bevel=0.1)   # tall ears
++
++
+ def gatekeeper(k, pose="down", red=False):
+     """The maze's Gatekeeper (2026-11-20): a hunched stone giant, mossy, heavy brow, glowing eyes (cyan, or red when
+     it hunts), a big nose (it sniffs) and arms so long the fists hang by its ankles. Kid-sized like the other
+@@ -209,6 +242,8 @@ def build(style_spec, loc=(0, 0, 0), yaw=0.0, scale=1.0):
+         queen(k)
+     elif style == "dog":
+         dog(k)
++    elif style == "shadow":                          # "shadow" (with the red collar) or "shadow:plain"
++        shadow(k, collar=(arg != "plain"))
+     elif style == "gatekeeper":                      # "gatekeeper", "gatekeeper:reach", "gatekeeper:wide:red"
+         opts = arg.split(":") if arg else []
+         gatekeeper(k, pose=next((o for o in opts if o in ("down", "reach", "wide")), "down"), red="red" in opts)
 diff --git a/bounce/render/sets.py b/bounce/render/sets.py
 index f162937..9c6164e 100644
 --- a/bounce/render/sets.py
@@ -101,10 +193,28 @@ index f162937..9c6164e 100644
  
  
 diff --git a/bounce/tools/plan_story.py b/bounce/tools/plan_story.py
-index 5d795e3..2a8f8a5 100644
+index 5d795e3..eff109b 100644
 --- a/bounce/tools/plan_story.py
 +++ b/bounce/tools/plan_story.py
-@@ -830,7 +830,7 @@ def build_beat(plan, i):
+@@ -533,6 +533,8 @@ def build_beat(plan, i):
+             S.effect(t + 0.7, "sfx", name="boing", gain=0.4)
+         elif verb == "jump":
+             J.jump(a, t, dx=d.get("dx", 0.0), dy=d.get("dy", 0.0), height=d.get("height"), scene=S)
++        elif verb == "flip":                           # front flip (app addition)
++            J.flip(a, t, scene=S, turns=d.get("turns", 1))
+         elif verb == "hop":
+             J.hop(a, t, scene=S)
+         elif verb == "pose":
+@@ -747,6 +749,8 @@ def build_beat(plan, i):
+             S.effect(t, "sfx", name="whoosh", gain=0.5)
+         elif verb == "land":
+             fly_to(a, t, 0.0, d.get("dur", 0.45))
++        elif verb == "lift":                         # (app) a hidden camera stand-in raised to a tall creature's head
++            a.ch["root.z"].default = d.get("h", 5.0)
+         elif verb == "hide":
+             a.show(t, False)
+         elif verb == "vanish":                       # gone forever: poof of sparkles and the person disappears
+@@ -830,7 +834,7 @@ def build_beat(plan, i):
          nm = pr.get("name")
          said = bool(nm) and any(re.search(r"\b%s" % re.escape(w), b["text"].lower()) for w in nm.lower().split())
          S.props.append(dict(kind="box", pos=tuple(pr["pos"]), size=tuple(pr["size"]), color=pr.get("color", "#a3a2a5"),
@@ -113,3 +223,16 @@ index 5d795e3..2a8f8a5 100644
      # extras
      info = setinfo.get(S.set)
      life = b.get("life", [4, 2] if info.get("lanes") else [0, 0])
+diff --git a/make_video.py b/make_video.py
+index f84c353..c28b039 100644
+--- a/make_video.py
++++ b/make_video.py
+@@ -199,6 +199,8 @@ def cmd_check(a):
+ 
+ def _render(a, extra):
+     d = clip_dir(a.name)
++    if os.environ.get("ONLY_SEGS") and "--only-post" not in extra:     # (app) redraw just these scenes
++        extra = extra + ["--segs", os.environ["ONLY_SEGS"]]
+     subprocess.run([sys.executable, os.path.join(B, "tools", "story_render.py"), d] + extra, check=True)
+ 
+ 

@@ -13,7 +13,7 @@
     .tw-sec h3 { margin: 0 0 2px; }
     .tw-line { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--seam); border-radius: 8px; background: var(--bg); }
     .tw-line textarea { width: 100%; font-size: 15px; }
-    .tw-board { display: grid; grid-template-columns: minmax(150px,1.1fr) minmax(260px,2.2fr) minmax(150px,1.1fr) minmax(100px,.7fr) auto; gap: 10px; align-items: end; }
+    .tw-board { display: grid; grid-template-columns: minmax(150px,1.1fr) minmax(260px,2.2fr) minmax(150px,1.1fr) minmax(100px,.7fr) minmax(130px,.9fr) auto; gap: 10px; align-items: end; }
     @media (max-width: 900px) { .tw-board { grid-template-columns: 1fr 1fr; } }
     .tw-board label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
     .tw-board select { width: 100%; min-width: 0; }
@@ -21,7 +21,9 @@
     .tw-who select { flex: 1; }
     .tw-cast { display: flex; flex-wrap: wrap; gap: 10px 18px; }
     .tw-castrow { flex-direction: row; align-items: center; gap: 8px; }
-    .tw-say { font-size: 16px; line-height: 1.45; }`));
+    .tw-say { font-size: 16px; line-height: 1.45; }
+    .tw-new { border-left: 3px solid #e7c76a; padding-left: 10px; }
+    .tw-tag { font-size: 10px; font-weight: 700; letter-spacing: .08em; color: #e7c76a; }`));
 
   function art() {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -118,6 +120,7 @@
                 h('label', {}, h('span', { class: 'hint', text: 'Who (first one acts)' }), h('div', { class: 'tw-who' }, ...who)),
                 h('label', {}, h('span', { class: 'hint', text: 'Does' }), sel(Object.entries(c.actions), l.action, 'Action', v => { l.action = v; })),
                 h('label', {}, h('span', { class: 'hint', text: 'Face' }), sel(c.faces.map(f => [f, f]), l.face, 'Face', v => { l.face = v; })),
+                h('label', {}, h('span', { class: 'hint', text: 'Pacing' }), sel(Object.entries(c.moods || { normal: 'Normal' }), l.mood || 'normal', 'Pacing', v => { l.mood = v; })),
                 h('div', { class: 'row', style: 'gap:4px;align-self:end' },
                   h('button', { class: 'icon-btn', title: 'Up', 'aria-label': 'Move up', onclick: () => mv(-1) }, icon('up')),
                   h('button', { class: 'icon-btn', title: 'Down', 'aria-label': 'Move down', onclick: () => mv(1) }, icon('down')),
@@ -141,22 +144,31 @@
       const r = await postJSON(`${T}/jobs/${id}/listen`, { lines: body().lines });
       player.src = r.url; player.hidden = false; player.play().catch(() => {});
     }) }, '▶ Read it to me');
+    const secs = lines.reduce((n, l) => n + (l.text.trim() ? l.text.trim().split(/\s+/).length : 0), 0) / 2.6;
+    const full = Math.ceil(secs * 27 / 600) * 10;      // measured on this Mac: preview ~5.5x, full ~27x the story
+    const est = { prev: Math.max(3, Math.ceil(secs * 5.5 / 60)),
+                  full: full >= 60 ? `${Math.floor(full / 60)} hr${full % 60 ? ' ' + (full % 60) + ' min' : ''}` : `${Math.max(20, full)} min` };
     const preview = h('button', { class: j.preview ? '' : 'primary big', onclick: (e) => busy(e.currentTarget, async () => {
       await save(); await postJSON(`${T}/jobs/${id}/render`, { quality: 'preview' }); onRender();
-    }) }, j.preview ? 'Make a new preview' : 'Make a preview (3–5 min)');
+    }) }, j.preview ? 'Make a new preview' : `Make a preview (about ${est.prev} min)`);
     // Main view: the video (if any), the story as plain text, and a box for your notes in your own words.
     // The detailed editor only opens with "Edit it myself".
     const vid = j.video ? 'video.mp4' : j.preview ? 'preview.mp4' : null;
+    const stale = !!st.story_newer;            // notes were applied after this preview was drawn
+    const changed = new Set(stale ? (story.changed_lines || []) : []);
     const probs = (st.problems || []);
     const c2 = c;
-    const board = (l) => `📍 ${c2.places[l.place] || l.place} · ${l.who.join(', ')} · ${c2.actions[l.action] || l.action} · ${l.face}`;
+    const board = (l) => `📍 ${c2.places[l.place] || l.place} · ${l.who.join(', ')} · ${c2.actions[l.action] || l.action} · ${l.face}`
+      + (l.mood && l.mood !== 'normal' ? ` · 🎙 ${(c2.moods || {})[l.mood] || l.mood}` : '');
     const readout = h('div', { class: 'panel panel-pad stack tw-read' },
       h('h3', { text: story.title || 'Your story' }),
       ...c.sections.map(sec => {
         const ls = lines.filter(l => l.section === sec.id && l.text.trim());
         if (!ls.length) return null;
         return h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'hint', text: sec.name.toUpperCase() }),
-          ...ls.map(l => h('div', {}, h('div', { class: 'tw-say', text: l.text }), h('div', { class: 'hint', text: board(l) }))));
+          ...ls.map(l => h('div', { class: changed.has(lines.indexOf(l)) ? 'tw-new' : '' },
+            changed.has(lines.indexOf(l)) ? h('span', { class: 'tw-tag', text: 'NEW' }) : null,
+            h('div', { class: 'tw-say', text: l.text }), h('div', { class: 'hint', text: board(l) }))));
       }),
       h('div', { class: 'row' }, listen), player);
     const note = h('textarea', { id: 'twNote', rows: '4', placeholder: vid
@@ -164,13 +176,13 @@
       : 'Tell me what to change, in your own words. E.g. "make the twist scarier", "add a joke about…", "the sister should be in the kitchen scene".' });
     const past = (story.feedback || []).slice().reverse().map(f => h('li', {},
       h('div', { text: f.text }), f.changed ? h('div', { class: 'hint', text: `Changed: ${f.changed}` }) : null));
-    const fix = h('button', { class: vid ? '' : '', onclick: (e) => busy(e.currentTarget, async () => {
+    const fix = h('button', { class: 'primary', onclick: (e) => busy(e.currentTarget, async () => {
       if (!note.value.trim()) throw new Error('Type what you\'d like changed first');
-      await postJSON(`${T}/jobs/${id}/feedback`, { text: note.value.trim(), preview: true }); onRender();
-    }) }, 'Fix it and make a new preview');
+      await postJSON(`${T}/jobs/${id}/feedback`, { text: note.value.trim(), preview: false }); onRender();
+    }) }, 'Rewrite the story with my notes');
     const feedback = h('div', { class: 'panel panel-pad stack' },
       h('h3', { text: vid ? 'Not what you wanted?' : 'Want anything changed first?' }),
-      h('p', { class: 'hint', text: 'Say how you feel about it and point out anything wrong. The free AI changes the story and the scenes to match, then draws a new preview. Your notes are kept here.' }),
+      h('p', { class: 'hint', text: 'Say how you feel about it and point out anything wrong. The free AI rewrites the story and scenes to match (about a minute). You read the new version first: nothing is drawn until you say so.' }),
       note, h('div', { class: 'row' }, fix),
       past.length ? h('details', { class: 'more' }, h('summary', {}, icon('chev'), `Your earlier notes (${past.length})`),
         h('div', { class: 'more-body' }, h('ul', { class: 'stack', style: 'gap:10px' }, past))) : null);
@@ -192,18 +204,21 @@
         probs.length && !j.video ? h('details', { class: 'more' }, h('summary', {}, icon('chev'), `The checker noticed ${probs.length} small thing${probs.length > 1 ? 's' : ''}`),
           h('div', { class: 'more-body' }, h('ul', {}, probs.map(p => h('li', { class: 'hint', text: p }))))) : null,
         j.video ? h('div', { class: 'row' }, h('a', { class: 'btn primary', href: `#/review/town/${id}` }, 'Go to send to drafts'))
+          : stale ? h('p', { class: 'hint', text: 'This preview is the old version. Draw a new preview below to see your changes.' })
           : h('div', { class: 'actions row' },
             h('button', { class: 'primary big', onclick: (e) => busy(e.currentTarget, async () => {
               await postJSON(`${T}/jobs/${id}/render`, { quality: 'final' }); onRender();
-            }) }, 'Looks good: make the full video (20–30 min)'))));
+            }) }, `Looks good: make the full video (about ${est.full})`))));
     }
-    const makePrev = vid ? null : h('div', { class: 'actions row' }, h('button', { class: 'primary big', onclick: (e) => busy(e.currentTarget, async () => {
-      await postJSON(`${T}/jobs/${id}/render`, { quality: 'preview' }); onRender();
-    }) }, 'Looks good: make a preview (3–5 min)'));
+    const makePrev = (vid && !stale) ? null : h('div', { class: 'stack' },
+      stale ? h('p', { class: 'hint', text: 'Your notes were applied: the new lines are marked NEW. Read it (or "Read it to me"). If you like it, draw it. If not, add another note.' }) : null,
+      h('div', { class: 'actions row' }, h('button', { class: 'primary big', onclick: (e) => busy(e.currentTarget, async () => {
+        await postJSON(`${T}/jobs/${id}/render`, { quality: 'preview' }); onRender();
+      }) }, stale ? `Looks good: draw a new preview (about ${est.prev} min)` : `Looks good: make a preview (about ${est.prev} min)`)));
     box.append(
-      h('div', { class: 'step-head' }, h('h1', { text: j.video ? 'Your video' : vid ? 'Check the preview' : 'Your story' }),
+      h('div', { class: 'step-head' }, h('h1', { text: stale ? 'Your new story' : j.video ? 'Your video' : vid ? 'Check the preview' : 'Your story' }),
         h('p', { text: vid ? 'Watch it. If it’s not right, tell me what to change below.' : 'Read or listen to it first. Change anything with a note, then make a preview.' })),
-      h('div', { class: 'form', style: 'max-width:none' }, ...main, readout, makePrev, feedback,
+      h('div', { class: 'form', style: 'max-width:none' }, ...(stale ? [readout, makePrev, feedback, ...main] : [...main, readout, makePrev, feedback]),
         h('div', {}, editBtn), editor));
   }
 

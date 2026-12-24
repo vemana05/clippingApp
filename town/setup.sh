@@ -12,6 +12,7 @@ if [ ! -d "$KIT" ]; then
   git -C "$KIT" checkout -q "$PIN"
   git -C "$KIT" apply "$ROOT/town/kit_changes.patch"
   cp "$ROOT/town/legtest.py" "$KIT/bounce/scenes/legtest.py"
+  cp "$ROOT/town/fliptest.py" "$KIT/bounce/scenes/fliptest.py"
 fi
 PY="$("$ROOT/venv/bin/python" -c 'import sys;print(sys._base_executable)')"
 [ -d "$KIT/.venv" ] || "$PY" -m venv "$KIT/.venv"
@@ -20,7 +21,8 @@ cd "$KIT"
 [ -f settings.json ] || cp settings.example.json settings.json
 # On a Mac the kit must draw with Blender (its other drawing engine needs Windows)
 "$KIT/.venv/bin/python" - <<'E'
-import json; d=json.load(open('settings.json')); d['renderer']='blender'; d.setdefault('team',{})['renderer']='blender'
+import json; d=json.load(open('settings.json')); d['renderer']='blender'; d.setdefault('team',{})['renderer']='blender'; d.setdefault('voice',{})['max_pause']=1.0
 json.dump(d,open('settings.json','w'),indent=2)
 E
 echo "In this town kit ready at $KIT"
+"$KIT/.venv/bin/python" "$ROOT/town/kit_assets/make_sfx.py"
