@@ -46,6 +46,7 @@ def main(mod, out, voice="am_adam", pace="1.2"):
     names = [(p.split(":") + ["1"])[:2] for p in voice.split("+")]
     style = sum(k.get_voice_style(n) * float(w) for n, w in names) / sum(float(w) for _, w in names)
     lines = importlib.import_module(mod).LINES
+    SOUND.update(getattr(importlib.import_module(mod), "SOUND", {}))       # the story's own sound moments
     probe = k.create("In this town, every time you take a shower, you get paid. So nobody has a job anymore.", voice=style, lang="en-us")[0]
     pitch = TARGET / f0(probe)
     chunks = []
