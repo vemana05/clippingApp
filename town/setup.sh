@@ -25,3 +25,4 @@ import json; d=json.load(open('settings.json')); d['renderer']='blender'; d.setd
 json.dump(d,open('settings.json','w'),indent=2)
 E
 echo "In this town kit ready at $KIT"
+"$KIT/.venv/bin/python" "$ROOT/town/kit_assets/make_sfx.py"

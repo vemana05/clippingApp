@@ -123,7 +123,8 @@ def tidy(story: dict) -> dict:
     cast = dict(story.get("cast") or {})
     for ln in lines:
         for w in ln["who"]:
-            cast.setdefault(w, core.ROLES[w])
+            if w not in core.CREATURES:
+                cast.setdefault(w, core.ROLES[w])
     story["cast"] = {k: (v if v in core.AVATARS else core.ROLES.get(k, "red")) for k, v in cast.items()}
     return story
 
@@ -269,6 +270,10 @@ How each line is shown (you pick for every line, from fixed lists):
 - action: what the first person does, timed to the matching word ("I tripped" -> fall). Use flip, jump, fall, point,
   wave, shock etc. when the line says so; "stand" when nothing happens. Don't make people jump for no reason.
 - face: the first person's expression for that line.
+- Special characters: "dog" is a blocky pet dog; "creature" is a tall, dark, furry monster with glowing eyes and a red
+  dog collar. Action "transform" (who: dog, plus anyone watching) shows the dog turning into the creature on screen,
+  timed to a word like "stood", "grew" or "turned". Action "growl" makes the creature growl. Use these for the big
+  monster moments; the creature must actually be SEEN in its scenes.
 - mood: the PACING of the line (the voice itself never changes). normal for most lines; excited (a bit quicker) for
   the funny world gags; scared and whisper for tension (slower, more pauses); sad when something sad happens (slower,
   long pause after); dramatic ONLY for the few big reveal lines (slow, long pause after); angry for shouting.

@@ -35,7 +35,8 @@ def _spots(n: int, y: float):
 # the word an action belongs to: the move starts when the narrator says it ("...I TRIPPED...")
 _CUE = {"flip": r"flip", "fall": r"fell|fall|trip|slip|collaps|crash|faint", "jump": r"jump|leap|hop",
         "shock": r"scream|gasp|froze|shock|saw|heard|realiz|suddenly", "nod": r"nod|yes|agree|okay",
-        "point": r"point|look|saw|that|there", "wave": r"wave|hi|hello|bye", "hug": r"hug|hold|grab"}
+        "point": r"point|look|saw|that|there", "wave": r"wave|hi|hello|bye", "hug": r"hug|hold|grab",
+        "transform": r"stood|grew|grow|turn|stretch|chang|rose|bigger|taller", "growl": r"growl|snarl|roar|whisper"}
 
 
 def _cue(text: str, act: str, default: str) -> str:
@@ -55,11 +56,25 @@ def plan_for(story: dict) -> dict:
         if not text:
             continue
         label, set_name, look, y = core.PLACES[ln["place"]]
-        who = [_rid(w) for w in ln["who"]][:3]
+        who_all = [_rid(w) for w in ln["who"]][:3]
+        crs = [w for w in who_all if w in core.CREATURES]
+        if ln["action"] == "transform" and "dog" in who_all and "creature" not in crs:
+            crs.append("creature")                    # the creature appears where the dog was
+        spots = _spots(len(who_all), y)
+        spot = dict(zip(who_all, spots))
+        if "creature" in crs and "creature" not in spot:
+            spot["creature"] = spot["dog"]
+        who = [w for w in who_all if w not in core.CREATURES]
+        ghost = None
+        if crs and (not who or who_all[0] in core.CREATURES):
+            ghost = "cam%d" % len(beats)              # an invisible stand-in the camera can follow
+            spot[ghost] = spot[crs[0]]
+            who = [ghost] + who
+            cast[ghost] = "red"
         for w in who:
             cast.setdefault(w, core.ROLES.get(w.replace("_", " "), "red"))
-        spots = _spots(len(who), y)
-        wide = ln["action"] in ("fall", "lie", "flip")
+        spots = [spot[w] for w in who]
+        wide = ln["action"] in ("fall", "lie", "flip", "transform", "growl") or bool(crs)
         # wide shots: everyone squarely faces the lens, so the far-back camera stays on the street (not in a yard)
         place = {w: [x, yy, 0.0 if wide else yaw] for w, (x, yy, yaw) in zip(who, spots)}
         n_words = len(text.split())
@@ -67,6 +82,35 @@ def plan_for(story: dict) -> dict:
         main, other = who[0], (who[1] if len(who) > 1 else None)
         do = [{"who": main, "do": "face", "face": ln["face"], "at": 0}]
         act = ln["action"]
+        turk = []
+        tall = None                                   # stand-in raised to the creature's head height
+        if ghost:
+            do.append({"who": ghost, "do": "hide", "at": 0})
+            act = act if act in ("transform", "growl") else "stand"
+        if "creature" in crs:
+            tall = "tall%d" % len(beats)
+            cast[tall] = "red"
+            place[tall] = [spot["creature"][0], spot["creature"][1], 0.0]
+            do += [{"who": tall, "do": "hide", "at": 0}, {"who": tall, "do": "lift", "h": 5.2, "at": 0}]
+        for w in crs:
+            style, sc = core.CREATURES[w]
+            cx, cy, _ = spot[w]
+            turk.append({"id": f"{w}{len(beats)}", "style": style, "at": [cx, cy, 0.0], "scale": sc})
+        if act == "transform" and "dog" in crs:
+            cue = _cue(text, "transform", mid)
+            for tk in turk:
+                if tk["style"] == "dog":
+                    tk["hide"] = cue
+                else:
+                    tk.update(show=cue, scale_keys=[[cue, 0.3], [cue + "+0.9", 1.0]])
+            anchor = ghost or main
+            do += [{"who": anchor, "do": "sfx", "name": "transform", "gain": 0.9, "at": cue},
+                   {"who": anchor, "do": "sfx", "name": "growl", "gain": 0.8, "at": cue + "+0.9"}]
+            if ghost:
+                do.append({"who": ghost, "do": "vanish", "at": cue})          # a burst of sparkles at the dog
+        elif "creature" in crs:
+            do.append({"who": ghost or main, "do": "sfx", "name": "growl" if act == "growl" else "stomp",
+                       "gain": 0.8 if act == "growl" else 0.6, "at": _cue(text, "growl", "w0+0.3")})
         mx, my, _ = spots[0]
         if act in ("walk_in", "run_in"):
             if set_name in _ALONG_Y:
@@ -109,7 +153,19 @@ def plan_for(story: dict) -> dict:
         elif n_words >= 8:            # long line: a second angle so no shot runs past 3 seconds
             shots.append({"at": mid, "on": main, "size": "wide" if (moving or act in ("fall", "lie")) else "close",
                           "height": "high" if act == "lie" else "chest", "az": 20 if moving else 0, "follow": moving})
+        if tall and act == "transform":
+            shots = [{"at": 0, "on": ghost or main, "size": "wide", "height": "chest", "az": 0},
+                     {"at": _cue(text, "transform", mid) + "+0.5", "on": tall, "size": "wide", "height": "chest", "az": 0}]
+            if who_all and who_all[-1] not in core.CREATURES and n_words >= 9:
+                shots.append({"at": "w%d" % max(0, n_words - 3), "on": who_all[-1], "size": "medium", "height": "chest", "az": 0})
+        elif tall:
+            shots = [{"at": 0, "on": tall, "size": "wide", "height": "chest", "az": 0}]
+            people = [w for w in who if w != ghost]
+            if people and n_words >= 6:
+                shots.append({"at": mid, "on": people[0], "size": "medium", "height": "chest", "az": 0})
         b = {"text": text, "set": set_name, "place": place, "do": do, "shots": shots}
+        if turk:
+            b["turkeys"] = turk
         if look:
             b["look"] = look
         if set_name in ("bedroom", "dining_room", "doctor_office") or (look and "night" in str(look)):
@@ -134,7 +190,9 @@ def make_voice(lines, out_mp3, log=print):
     chunks, rate = [], 24000
     for ln in (l for l in lines if l.get("text", "").strip()):
         m = core.MOODS.get(ln.get("mood") or "normal", core.MOODS["normal"])
-        sents = [x for x in re.split(r'(?<=[.!?…])["\u201d]?\s+(?=["\u201c]?[A-Z0-9])', ln["text"].strip()) if x.strip()]
+        said = re.sub(r"\b(Mr|Mrs|Ms|Dr|St)\.\s", lambda m: {"Mr": "Mister ", "Mrs": "Missus ", "Ms": "Miz ",
+                                                              "Dr": "Doctor ", "St": "Saint "}[m.group(1)], ln["text"].strip())
+        sents = [x for x in re.split(r'(?<=[.!?…])["\u201d]?\s+(?=["\u201c]?[A-Z0-9])', said) if x.strip()]
         for j, sent in enumerate(sents):
             samples, rate = k.create(sent.strip(), voice="am_adam", lang="en-us", speed=m["tempo"])
             chunks.append(np.asarray(samples, dtype=np.float32))

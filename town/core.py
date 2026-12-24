@@ -77,6 +77,8 @@ ACTIONS = {
     "phone": "Talk on the phone",
     "hug": "Hug the next person",
     "lie": "Lie down / sleep",
+    "transform": "The dog turns into the creature",
+    "growl": "The creature growls",
 }
 
 FACES = ["neutral", "happy", "joy", "grin", "smug", "sus", "worried", "sad", "teary", "cry", "shock", "scream",
@@ -85,7 +87,10 @@ FACES = ["neutral", "happy", "joy", "grin", "smug", "sus", "worried", "sad", "te
 # role -> default character (assets/avatars_classic/<name>); the tab lets you change both
 ROLES = {"me": "red", "mom": "mom", "dad": "dad", "best friend": "mia", "friend": "jax", "little sister": "lily",
          "brother": "theo", "teacher": "teacher", "principal": "principal", "mayor": "mayor", "doctor": "doctor",
-         "grandma": "grandma", "neighbor": "fogg", "kid": "kai", "stranger": "gary"}
+         "grandma": "grandma", "neighbor": "fogg", "kid": "kai", "stranger": "gary",
+         "dog": "creature:dog", "creature": "creature:shadow"}
+# not people: drawn as creatures (render/creatures.py): role -> (style, scale)
+CREATURES = {"dog": ("dog", 0.8), "creature": ("shadow", 1.3)}
 AVATARS = ["red", "greenhat", "mia", "jax", "nora", "theo", "zoe", "ben", "kai", "lily", "remy", "tess", "skye", "rosa",
            "milo", "ivy", "dex", "mom", "dad", "dad_rain", "teacher", "principal", "lunchlady", "mayor", "grandma",
            "doctor", "doctor_suit", "fogg", "gary", "pizza_guy"]
