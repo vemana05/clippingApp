@@ -21,9 +21,10 @@ shots = [(n, round(a * FPS), round(b * FPS), o) for (a, n, o), b in zip(S, [x[0]
 if "--list" in sys.argv: print(*[(n, round((b - a) / FPS, 2)) for n, a, b, _ in shots]); sys.exit()
 
 
+V = getattr(C, "VERSION", {})
 def draw(s):
     n, a, b, o = s
-    d = W / f"frames_{res}" / ("_".join([n, *map(str, o.values())]) + f"_{a:05d}"); d.mkdir(parents=True, exist_ok=True)
+    d = W / f"frames_{res}" / ("_".join([n, *map(str, o.values())]) + f"_{a:05d}" + (f"_v{V[n]}" if n in V else "")); d.mkdir(parents=True, exist_ok=True)
     if len(list(d.glob("f*.jpg"))) < b - a:
         p = subprocess.run(["blender", "-b", "--python", str(ROOT / "town/world" / C.SCRIPT), "--", n, str(d), "--res", res, "--samples", samples, "--day",
                             "--anim", "0", str((b - a) / FPS), str(FPS), str((b - a) / FPS)], capture_output=True, text=True,

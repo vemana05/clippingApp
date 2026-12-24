@@ -78,7 +78,7 @@ def keys(p, ks):
     ANIM.append(fn)
 
 
-def mouth(p, wav, start, end=99):
+def mouth(p, wav, start, end=1e6):
     """A mouth that opens as loud as the voice is, wide for bright sounds and round for dark ones."""
     for o in list(p.head.children):                             # take the drawn smile off
         if abs(o.location.y - .61) < .03 and o.location.z < -.2: bpy.data.objects.remove(o)

@@ -220,7 +220,7 @@ def ward():
 
 
 def born():
-    ward(); b = babe((0, 4.4, 2.5)); talk(b); keys(b, [(0, dict(z=-1.6, af0=2.8, af1=2.8, ao0=.3, ao1=.3)), (.3, dict(z=.5)), (.5, dict(z=0, af0=2.5, af1=2.5)), (.9, dict(af0=2.9, af1=2.5, hroll=.1)), (1.3, dict(af0=2.4, af1=2.9, hroll=-.1)), (1.9, dict(af0=2.8, af1=2.8))])
+    ward(); b = babe((0, 4.4, 2.5)); talk(b); keys(b, [(0, dict(z=-1.6, ao0=2.4, ao1=2.4)), (.3, dict(z=.5)), (.5, dict(z=0, ao0=1.9, ao1=1.9)), (.9, dict(ao0=2.4, ao1=1.8, hroll=.1)), (1.3, dict(ao0=1.8, ao1=2.4, hroll=-.1)), (1.9, dict(ao0=2.3, ao1=2.3))])
     n = dancer((-4.0, 2.2, 0), PI - .5, "#ffffff", "#7fc6d6", "#c98f66", "#4a2417", 1, "scared"); panic(n); camera((-.4, -4.6, 5.4), (-.1, 4, 4.9), 24)
 
 
@@ -319,10 +319,10 @@ def eaten():
     """The monster tosses someone into its mouth."""
     redsky(); m = monster((0, 0, 0), PI, 5.0); m.head.rotation_quaternion = (1, 0, 0, 0); keys(m, [(0, dict(hpitch=.12, ao0=.8, ao1=.8, el0=1.6, el1=1.6)), (.45, dict(hpitch=.2)), (.6, dict(hpitch=-.05)), (.8, dict(hpitch=.04)), (1, dict(hpitch=-.05))])
     p = (mayor_ if os.environ.get("WHO", "mayor") == "mayor" else teacher)((0, 0, 0), scale=.95); panic(p)
-    A, B = Vector((-5.5, -9.6, 27.5)), Vector((0, -2.0, 20.6))
+    A, B = Vector((-3.6, -9.6, 25.2)), Vector((0, -2.6, 20.2))
     def fn(t, u):
-        q = min(1, t / .5); p.root.location = A.lerp(B, q) + Vector((0, 0, 3.2 * 4 * q * (1 - q) * .5)); p.root.rotation_euler = (0, 5.5 * q, PI); p.root.scale = (max(.001, .95 * (1 - .45 * q)) if t < .52 else .001,) * 3
-    ANIM.append(fn); m.open = lambda t: 1.9 if t < .45 else .12 + .5 * max(0, math.sin((t - .5) * 17)) * (t < 1.4); camera((-3, -23, 21.5), (0, 0, 22.9), 24); quake(.12, .5, .7)
+        q = min(1, t / .75); p.root.location = A.lerp(B, q) + Vector((0, 0, 3.2 * 4 * q * (1 - q) * .5)); p.root.rotation_euler = (0, 5.5 * q, PI); p.root.scale = (max(.001, .95 * (1 - .45 * q)) if t < .76 else .001,) * 3
+    ANIM.append(fn); m.open = lambda t: 1.9 if t < .72 else .12 + .5 * max(0, math.sin((t - .75) * 17)) * (t < 1.5); camera((-3, -23, 21.5), (0, 0, 22.9), 24); quake(.12, .75, .95)
 
 
 def babynope():
@@ -336,7 +336,7 @@ def point():
 
 
 def chopped():
-    m = mstage(6.0, 26); mtalk(m); keys(m, [(0, dict(pitch=-.55, hpitch=.1, ao0=.5, ao1=.5, el0=1, el1=1)), (.5, dict(hroll=.15)), (1, dict(hroll=-.1))]); camera((-1.5, -4, 14), (0, 18, 24.5), 26); PUSH[0] = .35
+    m = mstage(6.0, 26); mtalk(m); keys(m, [(0, dict(pitch=-.55, hpitch=.1, ao0=.5, ao1=.5, el0=1, el1=1)), (.5, dict(hroll=.15)), (1, dict(hroll=-.1))]); camera((-1.5, -6, 14), (0, 18, 24.0), 24); PUSH[0] = .1
 
 
 def tiny():
@@ -410,7 +410,7 @@ def showdown():
 
 def bigshot():
     """I SHOTTA YOU!"""
-    driveway(); redsky(2.2); light((0, 0, 50), "#fff0e2", 3.6, .02, "SUN", (-.8, -.4, 0)); across(); p = joao((0, 0, .05), 0, mood="mad"); aura(p, "#ffd23f"); shoot(p, ball((0, 1, 7)), (0, 1.1, 7.4), (0, 6.6, 15.5), .3, .6, 1); real(p, 2.9, 3.95); camera((-2.6, 6.6, 3.0), (.1, .2, 6.4), 21); PUSH[0] = .15
+    driveway(); redsky(2.2); light((0, 0, 50), "#fff0e2", 3.6, .02, "SUN", (-.8, -.4, 0)).data.use_shadow = False; across(); p = joao((0, 0, .05), 0, mood="mad"); aura(p, "#ffd23f"); shoot(p, ball((0, 1, 7)), (0, 1.1, 7.4), (0, 6.6, 15.5), .3, .6, 1); real(p, 2.9, 3.95); camera((-2.6, 6.6, 3.0), (.1, .2, 6.4), 21); PUSH[0] = .15
 
 
 def trail(b, n=14, col="#ffb02a"):
@@ -423,8 +423,8 @@ def trail(b, n=14, col="#ffb02a"):
 
 
 def fly1():
-    driveway(); b = ball((0, 0, 0), 1.5); fly(b, (.4, 1, 8), (3, -30, 44), 3, 0, .9); trail(b); redsky(); camera((-3.4, 9, 3.2), (.4, 0, 8), 20)
-    CAMSHAKE.append(lambda t, u: setattr(S.camera, "rotation_euler", ((b.location * .8 + Vector((0, 0, 6)) * .2) - S.camera.location).to_track_quat("-Z", "Y").to_euler()))
+    driveway(); b = ball((0, 0, 0), 1.5); fly(b, (.4, 1, 8), (1.5, -13, 25), 2, 0, .85); trail(b); redsky(); camera((-3.4, 9, 3.2), (.4, 0, 8), 20)
+    CAMSHAKE.append(lambda t, u: setattr(S.camera, "rotation_euler", ((b.location * .75 + Vector((0, 0, 7)) * .25) - S.camera.location).to_track_quat("-Z", "Y").to_euler()))
     across(); j = joao((0, 0, .05), 0); keys(j, [(0, dict(af0=2.7, af1=2.6, z=.4, hpitch=.4)), (.4, dict(z=0))])
 
 
@@ -450,7 +450,7 @@ def cough():
     m = mstage(5.0, 24); m.open = lambda t: 1.8 if (t % .8) < .4 else .4; keys(m, [(j * .4, dict(pitch=-.45 if j % 2 else -.2, hpitch=0, ao0=.6, ao1=.6, el0=1.2, el1=1.2)) for j in range(9)])
     a, t_ = mayor_((0, 0, 0)), teacher((0, 0, 0)); panic(a); panic(t_, 1); g = _empty((0, 0, 0), None)
     for o in (box((0, 0, 0), (3.6, .5, 4.6), M("#1a1230", .3)), box((0, -.27, 0), (3.3, .05, 4.3), M("#ff5fa8", .4, .3)), text("GTA", (0, -.34, .75), 1.35, "#ffffff"), text("6", (0, -.34, -.95), 2.1, "#ffe04a", emit=.4)): attach(o, g)
-    for o, to, t0, s in ((a.root, (-3.6, 0, 0), .1, 1), (t_.root, (3.6, .5, 0), .65, 1), (g, (0, -2.4, 2.8), 1.3, 1)):
+    for o, to, t0, s in ((a.root, (-3.0, 1.0, 0), .1, 1), (t_.root, (2.7, 1.0, 0), .65, 1), (g, (-.2, 1.0, 9.0), 1.2, 1)):
         yw, A, B = (PI if o is not g else 0), Vector((0, 15.5, 20)), Vector(to)
         def fn(t, u, o=o, A=A, B=B, t0=t0, yw=yw):
             q = min(1, max(0, (t - t0) / .75)); o.location = A.lerp(B, q) + Vector((0, 0, 14 * q * (1 - q))); o.rotation_euler = (6.28 * q if q < 1 else 0, 0, yw); o.scale = (min(1, max(.001, q * 4)),) * 3

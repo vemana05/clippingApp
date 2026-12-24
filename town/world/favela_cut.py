@@ -10,6 +10,7 @@ SHOTS = [("opening", 0, 0), ("line", 1, 0), ("nebraska", 2, 0), ("rule", 4, 0), 
          ("eaten", 29, 0, dict(WHO="teacher")), ("babynope", 31, 0), ("point", 32, 0), ("tiny", 32, "#1"), ("chopped", 32, "you're"), ("roll", 33, 0), ("pickup", 34, 0), ("joaosay", 35, 0),
          ("laugh", 36, 0), ("actually", 37, 0), ("grandma", 37, "my"), ("stopped", 38, 0), ("forreal", 39, 0), ("showdown", 40, 0), ("bigshot", 40, 1.48), ("fly1", 41, 0), ("fly2", 41, "#1"), ("fly3", 41, "#2"),
          ("swish", 42, 0), ("cough", 43, 0), ("silent", 44, 0), ("honest", 45, 0), ("corneverywhere", 46, 0), ("newrule", 47, 0), ("nebr", 48, 0), ("disrespect", 49, 0), ("cornyou", 50, 0)]
+VERSION = dict(bigshot=2, fly1=2, eaten=2, cough=2, born=2, chopped=2)    # raise a number to redraw that shot in a fresh folder
 FAV = ((0, .14, "I"), (.14, .38, "FROM"), (.38, 1.1, "FAVELA"))
 DIS = ((1.38, 1.5, "YOU"), (1.5, 2.02, "DISRESPECT"), (2.02, 2.6, "ME"))
 SHO = ((2.92, 3.1, "I"), (3.1, 3.66, "SHOTTA"), (3.66, 3.95, "YOU"))
@@ -29,7 +30,7 @@ def make_sounds(W):
     a = x(.45); whoosh = sm(nz(.45), 10) * np.sin(3.1416 * a / .45) ** 2 * .8
     a = x(.5); chomp = (sm(nz(.5), 12) * (np.exp(-a * 45) + (a > .19) * np.exp(-np.maximum(0, a - .19) * 45)) * 2.2 + np.sin(6.283 * 95 * a) * np.exp(-a * 14) * .5)
     a = x(.5); boink = np.sin(6.283 * (260 * a + 340 * a ** 2 + 5 * np.sin(6.283 * 11 * a) / 11)) * np.exp(-a * 7) * .5
-    a = x(.9); f = nz(.9); gasp = sum((sm(f, k) - sm(f, k * 3)) for k in (14, 22, 34)) * np.sin(3.1416 * np.minimum(1, a / .55)) ** 1.5 * (a < .55) * .8
+    a = x(.9); f = nz(.9); gasp = sum((sm(f, k) - sm(f, k * 3)) for k in (14, 22, 34)) * np.abs(np.sin(3.1416 * np.minimum(1, a / .55))) ** 1.5 * (a < .55) * .8
     a = x(2.0); rollb = sm(nz(2), 50) * (.6 + .4 * np.sin(6.283 * 5 * a)) * np.minimum(1, a * 5) * np.clip((2 - a) * 2, 0, 1) * 1.8
     a = x(3.0); drone = (np.sin(6.283 * 49 * a) + .6 * np.sin(6.283 * 73.4 * a) + .35 * np.sin(6.283 * 98.7 * a)) * np.minimum(1, a * 3) * np.clip((3 - a) * 2, 0, 1) * .16
     a = x(.8); ding = (np.sin(6.283 * 1318 * a) + .5 * np.sin(6.283 * 1976 * a)) * np.exp(-a * 6) * .16
@@ -56,7 +57,7 @@ def sounds(P, at):
     P(D2, 1.0, 1.0 + at(23) - at(22), at(22), 2.6, .1)
     P(D1, 3.3, 3.3 + at(24) - at(23), at(23), .5, .02); P(D1, 3.3 + at(24) - at(23), 3.3 + at(25) - at(23), at(24), 1.4, .02)
     s = at(27); P(D1, 9.6, 9.6 + at(28) - s, s, .5, .02); P(D1, 9.6 + at(28) - s, 9.6 + at(29) - s, at(28), 1.4, .02)
-    for l in (25, 29): fx("chomp", at(l, .5), 1.3)
+    for l in (25, 29): fx("whoosh", at(l, .1), .7); fx("chomp", at(l, .74), 1.3)
     for a in ("#1", "tiny", "you're"): fx("boom", at(32, a), .5)
     fx("gasp", at(33, .15), 1.2); fx("roll", at(33, .1), .9)
     P(C1, 1.38, 3.98, at(40), 1.0, .05); fx("boom", at(40, 1.8), .8)
