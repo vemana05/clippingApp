@@ -265,7 +265,9 @@ Then the Mayor turned around, looked straight at me, and smiled. "Hello, Leo. We
 
 How each line is shown (you pick for every line, from fixed lists):
 - text: ONLY the words the narrator says. Never put the place, action or any label in it.
-- place: where it happens. Night lines use the night places. Stay in one place for a few lines when the story does.
+- place: where it happens. Night lines use the night places. A continuous scene stays in ONE place for every line,
+  including the narrator's thoughts and realizations ("That's why..."), so the video never cuts to a daytime place in
+  the middle of a night scene. "void" is only for a cold open or an aside outside any scene.
 - who: 1 to 3 people; "me" is the narrator. The first one does the action. Use the person the line is about.
 - action: what the first person does, timed to the matching word ("I tripped" -> fall). Use flip, jump, fall, point,
   wave, shock etc. when the line says so; "stand" when nothing happens. Don't make people jump for no reason.
