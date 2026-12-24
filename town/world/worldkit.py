@@ -577,9 +577,10 @@ def update(t, dur):
     u = t / max(dur, .01)
     for fn in ANIM: fn(t, u)
     if CAM: S.camera.location = CAM[0].lerp(CAM[1], PUSH[0] * (u * u * (3 - 2 * u) * .5 + u * .5))
+    for fn in CAMSHAKE: fn(t, u)
 
 
-PIH, CAM, PUSH = math.pi / 2, [], [.13]
+PIH, CAM, PUSH, CAMSHAKE = math.pi / 2, [], [.13], []
 
 
 def render_anim(out, t0, dur, fps, total):
@@ -601,6 +602,7 @@ def render_still():
     if "--anim" in A:                                          # --anim <start> <seconds> <fps> <shot length>
         i = A.index("--anim")
         return render_anim(OUT, *(float(v) for v in A[i + 1:i + 5]))
+    update(1.1, 2)
     render_setup()
     S.render.filepath = OUT
     t = time.time()
