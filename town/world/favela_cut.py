@@ -14,7 +14,7 @@ SHOTS = [("opening", 0, 0), ("line", "*line", 0), ("nebraska", "nobody", 0), ("r
          ("roll", "*roll", 0), ("pickup", "i picked", 0), ("joaosay", "*favela/5", 0), ("laugh", "the monster laughed", 0), ("actually", "i said", 0), ("grandma", "i said", "my"), ("stopped", "the monster stopped", 0), ("forreal", "...for", 0),
          ("showdown", "*disrespectshotta", 0), ("bigshot", "*disrespectshotta", 1.48), ("fly1", "from the", 0), ("fly2", "from the", "#1"), ("fly3", "from the", "#2"), ("swish", "swish", 0), ("cough", "he coughed", 0), ("silent", "the whole", 0),
          ("honest", "joão", 0), ("corneverywhere", "i said/2", 0), ("newrule", "so now", 0), ("nebr", "i from nebraska", 0), ("disrespect", "*disrespect/2", 0), ("cornyou", "i corn", 0)]
-VERSION = {"sign": 2}                                                    # {"scene": 2} redraws that scene in a fresh folder
+VERSION = {"sign": 3}                                                    # {"scene": 2} redraws that scene in a fresh folder
 FAV = ((0, .14, "I"), (.14, .38, "FROM"), (.38, 1.1, "FAVELA"))
 DIS = ((1.38, 1.5, "YOU"), (1.5, 2.02, "DISRESPECT"), (2.02, 2.6, "ME"))
 SHO = ((2.92, 3.1, "I"), (3.1, 3.66, "SHOTTA"), (3.66, 3.95, "YOU"))

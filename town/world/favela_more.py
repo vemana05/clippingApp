@@ -601,9 +601,9 @@ def finallysay():
 
 def sign():
     """DISRESPECT ME (please): and everybody is just being nice."""
-    day(); street(); j = joao((0, 0, 0)); talk(j); keys(j, [(0, dict(af0=1.2, af1=1.2, el0=.7, el1=.7, ao0=-.02, ao1=-.02)), (.8, dict(hyaw=.35, z=.1)), (1.2, dict(z=0)), (1.6, dict(hyaw=-.35))])
+    day(); street(); j = joao((0, 0, 0)); talk(j); keys(j, [(0, dict(af0=1.2, af1=1.2, el0=.7, el1=.7, ao0=.24, ao1=.24)), (.8, dict(hyaw=.35, z=.1)), (1.2, dict(z=0)), (1.6, dict(hyaw=-.35))])
     e = _empty((0, -1.7, 3.0), None)
-    for o in (box((0, 0, 0), (4.3, .15, 2.3), M("#ffffff", .5)), box((0, -.09, 0), (4.05, .05, 2.05), M("#ffd23f", .5)), text("DISRESPECT", (0, -.14, .72), .62, "#17191f"), text("ME", (0, -.14, .2), .62, "#e23b3b"), text("(please)", (0, -.14, -.8), .42, "#17191f")): attach(o, e)
+    for o in (box((0, 0, 0), (4.6, .15, 2.3), M("#ffffff", .5)), box((0, -.09, 0), (4.35, .05, 2.05), M("#ffd23f", .5)), text("DISRESPECT", (0, -.14, .72), .42, "#17191f"), text("ME", (0, -.14, .2), .62, "#e23b3b"), text("(please)", (0, -.14, -.8), .42, "#17191f")): attach(o, e)
     for k, (x, y) in enumerate(((-4.2, 1.6), (4.2, 1.8), (-3, 6), (3.2, 6.4))):
         q = T(k + 1, (x, y, 0), PI + (-.6 if x < 0 else .6)); keys(q, [(0, dict(af0=.3)), (.35 + k * .1, dict(ao0=.2, af0=2.5, el0=.4, hroll=.1)), (.7 + k * .1, dict(af0=2.6, el0=.9)), (1.05 + k * .1, dict(af0=2.5, el0=.3)), (1.4 + k * .1, dict(af0=2.6, el0=.9))])
     camera((-.4, -10.4, 4.2), (0, 0, 4.4), 23)
