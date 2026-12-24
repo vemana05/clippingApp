@@ -14,7 +14,7 @@ SHOTS = [("opening", 0, 0), ("line", "*line", 0), ("nebraska", "nobody", 0), ("r
          ("roll", "*roll", 0), ("pickup", "i picked", 0), ("joaosay", "*favela/5", 0), ("laugh", "the monster laughed", 0), ("actually", "i said", 0), ("grandma", "i said", "my"), ("stopped", "the monster stopped", 0), ("forreal", "...for", 0),
          ("showdown", "*disrespectshotta", 0), ("bigshot", "*disrespectshotta", 1.48), ("fly1", "from the", 0), ("fly2", "from the", "#1"), ("fly3", "from the", "#2"), ("swish", "swish", 0), ("cough", "he coughed", 0), ("silent", "the whole", 0),
          ("honest", "joão", 0), ("corneverywhere", "i said/2", 0), ("newrule", "so now", 0), ("nebr", "i from nebraska", 0), ("disrespect", "*disrespect/2", 0), ("cornyou", "i corn", 0)]
-VERSION = {}                                                    # {"scene": 2} redraws that scene in a fresh folder
+VERSION = {"sign": 2}                                                    # {"scene": 2} redraws that scene in a fresh folder
 FAV = ((0, .14, "I"), (.14, .38, "FROM"), (.38, 1.1, "FAVELA"))
 DIS = ((1.38, 1.5, "YOU"), (1.5, 2.02, "DISRESPECT"), (2.02, 2.6, "ME"))
 SHO = ((2.92, 3.1, "I"), (3.1, 3.66, "SHOTTA"), (3.66, 3.95, "YOU"))
@@ -55,7 +55,7 @@ def sounds(P, at):
     fx("whoosh", at("airball", .1)); P(C1, 43.0, 44.6, at("airball", .15), .5, .3)
     fx("whoosh", at("half court", .1)); fx("swish", at("half court", .75), 1.8); P(C1, 31.0, 32.6, at("half court", "#2"), .4, .5)
     fx("swish", at("nothing but", .55), 2.0); P(C1, 31.0, 32.2, at("nothing but", .5), .5, .5)
-    for f in ("*fail", "*fail/2"): fx("sad", at(f) - .12, 1.1)
+    for f in ("*fail", "*fail/2"): fx("sad", at(f) - .12, 2.4)
     fx("boom", at("zero aura", .28), .5); fx("ding", F[3] - .1, 1.2); P(C1, 31.0, 32.0, F[3] + .8, .4, .5)
     for r in (0, 1.38): P(D1, 2.26, 2.98, at("*huss", r), 2.6 if r else 2.1); P(C1, 3.02, 3.72, at("*huss", r + .70), .8)
     P(D1, 3.28, 9.95, at("*dance"), 1.5, .2)
