@@ -223,3 +223,16 @@ index 5d795e3..eff109b 100644
      # extras
      info = setinfo.get(S.set)
      life = b.get("life", [4, 2] if info.get("lanes") else [0, 0])
+diff --git a/make_video.py b/make_video.py
+index f84c353..c28b039 100644
+--- a/make_video.py
++++ b/make_video.py
+@@ -199,6 +199,8 @@ def cmd_check(a):
+ 
+ def _render(a, extra):
+     d = clip_dir(a.name)
++    if os.environ.get("ONLY_SEGS") and "--only-post" not in extra:     # (app) redraw just these scenes
++        extra = extra + ["--segs", os.environ["ONLY_SEGS"]]
+     subprocess.run([sys.executable, os.path.join(B, "tools", "story_render.py"), d] + extra, check=True)
+ 
+ 

@@ -214,8 +214,10 @@ def voice_lines(story: dict) -> list:
     return [{"text": ln["text"], "mood": ln.get("mood", "normal")} for ln in story.get("lines", []) if ln["text"].strip()]
 
 
-def _kit(args: list, log, logfile):
+def _kit(args: list, log, logfile, only=None):
     env = dict(os.environ, PATH=f"{core.ROOT / '.bin'}:{os.environ.get('PATH', '')}")
+    if only:
+        env["ONLY_SEGS"] = ",".join(str(i) for i in only)
     p = subprocess.run([str(core.KIT_PY), "make_video.py", *args], cwd=str(core.KIT), env=env,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     with open(logfile, "a", encoding="utf-8") as f:
@@ -244,8 +246,14 @@ def build(job_id: str, story: dict, quality: str, log=print):
         log("Recording the narration...")
         _kit(["new", name, "--text", text], log, logfile)
         make_voice(voice_lines(story), cd / "audio" / "vo_raw.mp3", log)
-    elif old != plan:
-        shutil.rmtree(cd / "segs", ignore_errors=True)       # storyboard changed: redraw every scene
+    only = None
+    drawn_q = (cd / "drawn_quality.txt").read_text().strip() if (cd / "drawn_quality.txt").exists() else ""
+    if same_words and old and drawn_q == quality and (cd / "segs").exists() and old.get("cast") == plan.get("cast") \
+            and len(old.get("beats", [])) == len(plan["beats"]):
+        changed = [i for i, (a, b) in enumerate(zip(old["beats"], plan["beats"])) if a != b]
+        only = changed                                        # same words, same quality: redraw only changed scenes
+    elif same_words:
+        shutil.rmtree(cd / "segs", ignore_errors=True)        # cast or quality changed: redraw every scene
     (cd / "moods.json").write_text(moods)
     core.write_json(cd / "plan.json", plan)
     core.write_json(cd / "meta.json", {"title": story.get("title", ""), "keywords": []})
@@ -255,9 +263,17 @@ def build(job_id: str, story: dict, quality: str, log=print):
     out = _kit(["check", name], log, logfile)
     problems = [ln.strip("- ").strip() for ln in out.splitlines() if ln.startswith("    - ")]
     core.set_status(d, problems=problems[:20])
-    log("Drawing the preview (about 3 to 5 minutes)..." if quality == "preview"
-        else "Drawing the full video (about 20 to 30 minutes)...")
-    _kit(["preview" if quality == "preview" else "final", name], log, logfile)
+    if only == []:
+        log("Nothing changed on screen: reusing every scene.")
+        only = None if not (cd / "out.mp4").exists() else []
+    if only:
+        log(f"Redrawing only the {len(only)} changed scene{'s' if len(only) > 1 else ''}...")
+    elif only is None:
+        log("Drawing the preview..." if quality == "preview" else "Drawing the full video...")
+    if only != []:
+        (cd / "drawn_quality.txt").unlink(missing_ok=True)
+        _kit(["preview" if quality == "preview" else "final", name], log, logfile, only=only)
+        (cd / "drawn_quality.txt").write_text(quality)
     dst = d / ("preview.mp4" if quality == "preview" else "video.mp4")
     shutil.copy(cd / "out.mp4", dst)
     return dst
