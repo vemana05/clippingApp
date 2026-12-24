@@ -64,7 +64,7 @@ def mayor_(loc, yaw=PI, glasses=True, **k):
     return p
 
 
-def night_court(n=26):
+def night_court(n=20):
     """The night court from the real clip: floodlight, palms, a crowd all around."""
     K.DAY = False
     world("#0c2a35", "#2f6f73", .55, False)
@@ -96,7 +96,7 @@ def says(start, end):
           (2.95, dict(af0=.6, el0=.9, af1=.6, el1=.9)), (3.3, dict(af0=1.75, el0=.25, ao0=.1, af1=1.5, el1=.6, ao1=-.05, hpitch=-.04, pitch=-.1)), (3.95, dict(af0=1.4, el0=.6, af1=1.2, el1=.9, pitch=-.05))]
     keys(a, [(t - start, d) for t, d in K1 if t >= start - .4])
     keys(b, [(0, dict(hroll=.05, pitch=-.03, el0=.3, el1=.3)), (1.2, dict(hroll=-.06, hpitch=.04)), (2.4, dict(hroll=.05, pitch=-.08)), (3.4, dict(hroll=0, hpitch=-.08, pitch=.04))])
-    camera((-.35, -10.6, 6.2), (.0, 1, 5.75), 22); PUSH[0] = .08
+    camera((-.35, -9.6, 5.0), (.0, 1, 5.0), 26); PUSH[0] = .08
 
 
 def line(): says(0.0, 3.98)
@@ -229,5 +229,6 @@ def party():
     camera((0, -9, 6.2), (0, 4, 4.8), 21); PUSH[0] = .15
 
 
+exec(open(os.path.join(HERE, "favela_more.py")).read())
 globals()[SHOT]()
 render_still()

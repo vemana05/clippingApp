@@ -11,7 +11,11 @@ FF, FPS, R = str(ROOT / ".bin/ffmpeg"), 30, 48000
 FONT = ROOT / ".bin/town_kit/assets/fonts/Montserrat-900.ttf"
 C = importlib.import_module(sys.argv[1]); out, res, samples = sys.argv[2], sys.argv[3], sys.argv[4]
 W = ROOT / C.DIR; T = json.loads((W / "timing.json").read_text()); L = T["lines"]; total = T["seconds"] + getattr(C, "TAIL", 0)
-at = lambda l, add=0.0: (next(w[0] for w in L[l]["words"] if w[2].lower().startswith(add)) if isinstance(add, str) else L[l]["t0"] + add)
+def at(l, add=0.0):
+    """A moment in line l: seconds after it starts, "#2" = its third sentence, or a word in it."""
+    if not isinstance(add, str): return L[l]["t0"] + add
+    if add[0] == "#": return L[l]["sents"][int(add[1:])]["t0"]
+    return next(w[0] for w in L[l]["words"] if w[2].lower().strip('".,').startswith(add))
 S = sorted((at(l, a), n, (o[0] if o else {})) for n, l, a, *o in C.SHOTS)
 shots = [(n, round(a * FPS), round(b * FPS), o) for (a, n, o), b in zip(S, [x[0] for x in S[1:]] + [total])]
 if "--list" in sys.argv: print(*[(n, round((b - a) / FPS, 2)) for n, a, b, _ in shots]); sys.exit()
@@ -23,7 +27,7 @@ def draw(s):
     if len(list(d.glob("f*.jpg"))) < b - a:
         p = subprocess.run(["blender", "-b", "--python", str(ROOT / "town/world" / C.SCRIPT), "--", n, str(d), "--res", res, "--samples", samples, "--day",
                             "--anim", "0", str((b - a) / FPS), str(FPS), str((b - a) / FPS)], capture_output=True, text=True,
-                           env=dict(os.environ, TOWN_FONT=FONT.name, **{k: str(v) for k, v in o.items()}))
+                           env=dict(os.environ, TOWN_FONT=FONT.name, VOICE_WAV=str(W / "voice.wav"), TS=str(a / FPS), **{k: str(v) for k, v in o.items()}))
         got = [x for x in p.stdout.splitlines() if x.startswith("RENDERED")]
         print(got[0] if got else (p.stdout + p.stderr)[-1500:], flush=True)
     return d
@@ -67,6 +71,7 @@ def place(f, a, b, when, vol=1.0, fade=.012, duck=False):
 
 
 place(str((W / "voice.wav").relative_to(ROOT)), 0, 9999, 0, getattr(C, "VOICE", 1.0))
+if hasattr(C, "make_sounds"): C.make_sounds(W)
 C.sounds(place, at)
 mix = np.tanh(mix[:N] * 1.05)
 subprocess.run([FF, "-loglevel", "error", "-y", "-i", str(W / "silent.mp4"), "-f", "f32le", "-ar", str(R), "-ac", "2", "-i", "-", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k",
