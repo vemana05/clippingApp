@@ -1,3 +1,30 @@
+diff --git a/bounce/moves/jump.py b/bounce/moves/jump.py
+index 24ab7e2..ad3fb7a 100644
+--- a/bounce/moves/jump.py
++++ b/bounce/moves/jump.py
+@@ -439,3 +439,22 @@ def pop_up(a, t, rise=None, over=None, scene=None):
+     _face(a, t + 3 * F, "joy")
+     _face(a, t + 7 * F, "happy")
+     return t + 10 * F
++
++
++def flip(a, t, scene=None, height=3.2, turns=1):
++    """Front flip (added for the app): a big jump with the whole body spun forward 360 deg in the air.
++    The spin is an additive torso.pitch layer (legs, arms and head hang off the torso, so the body turns as one)
++    from liftoff to just before contact. Returns the end time."""
++    end = jump(a, t, height=height, scene=scene)
++    air = P["air_fr"] * F * math.sqrt(max(0.15, height) / P["clearance"])
++    t0 = t + 4.0 * F
++    t1 = t + 5.0 * F + air - 0.5 * F
++
++    def spin(actor, tt, t0=t0, t1=t1):
++        if tt <= t0 or tt >= t1:
++            return {}
++        u = (tt - t0) / (t1 - t0)
++        u = u * u * (3 - 2 * u)
++        return {"torso.pitch": 360.0 * turns * u}
++    a.layer(spin) if hasattr(a, "layer") else a.layers.append(spin)
++    return end
 diff --git a/bounce/render/blender_render.py b/bounce/render/blender_render.py
 index 22d0662..154a8d2 100644
 --- a/bounce/render/blender_render.py
@@ -101,10 +128,19 @@ index f162937..9c6164e 100644
  
  
 diff --git a/bounce/tools/plan_story.py b/bounce/tools/plan_story.py
-index 5d795e3..2a8f8a5 100644
+index 5d795e3..7ead9b2 100644
 --- a/bounce/tools/plan_story.py
 +++ b/bounce/tools/plan_story.py
-@@ -830,7 +830,7 @@ def build_beat(plan, i):
+@@ -533,6 +533,8 @@ def build_beat(plan, i):
+             S.effect(t + 0.7, "sfx", name="boing", gain=0.4)
+         elif verb == "jump":
+             J.jump(a, t, dx=d.get("dx", 0.0), dy=d.get("dy", 0.0), height=d.get("height"), scene=S)
++        elif verb == "flip":                           # front flip (app addition)
++            J.flip(a, t, scene=S, turns=d.get("turns", 1))
+         elif verb == "hop":
+             J.hop(a, t, scene=S)
+         elif verb == "pose":
+@@ -830,7 +832,7 @@ def build_beat(plan, i):
          nm = pr.get("name")
          said = bool(nm) and any(re.search(r"\b%s" % re.escape(w), b["text"].lower()) for w in nm.lower().split())
          S.props.append(dict(kind="box", pos=tuple(pr["pos"]), size=tuple(pr["size"]), color=pr.get("color", "#a3a2a5"),

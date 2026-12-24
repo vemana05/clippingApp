@@ -18,14 +18,23 @@ APP_PY = ROOT / "venv" / "bin" / "python"
 # ---------------------------------------------------------------- the template
 # The shape the viral ones follow. Each section lists how many lines it wants and a hint
 # shown next to its boxes. "joke": True marks the spots meant for your own jokes / trends.
-SECTIONS = [
-    dict(id="hook", name="The rule", lines=1, hint='Start with "In this town, ..." Say the rule in one punchy sentence.'),
-    dict(id="world", name="How the town lives with it", lines=3, joke=True,
-         hint="Quick examples of everyday life with the rule. Best spot for jokes and trends."),
-    dict(id="me", name="But me...", lines=2, hint='"But me? ..." What makes the narrator different, or their secret.'),
-    dict(id="problem", name="The problem", lines=3, joke=True, hint="What it costs them: a rule, a secret, someone who can't find out."),
-    dict(id="night", name="The night it goes wrong", lines=4, hint="Something happens. Tension builds, line by line."),
-    dict(id="twist", name="The twist", lines=2, hint="The last line people repeat in the comments. A shock, a reveal, or a cliffhanger."),
+SECTIONS = [   # about 3 minutes of story (~60 lines); ids of the older short template still work
+    dict(id="hook", name="The rule (the hook)", lines=2,
+         hint='"In this town, ..." State the rule plainly in the first seconds. Creative enough to make people stay.'),
+    dict(id="world", name="How the town lives with it", lines=6, joke=True,
+         hint="The rule taken literally into everyday life. Specific, visual gags that escalate. Joke spot."),
+    dict(id="me", name="But me...", lines=4, hint='"But me? ..." The narrator is the exception, and has to hide it.'),
+    dict(id="plant", name="The clue (foreshadowing)", lines=3,
+         hint="A small detail that seems like nothing now. The twists pay it off later."),
+    dict(id="problem", name="The secret and the stakes", lines=6, joke=True,
+         hint="Who hides it, how, the one rule. Show what happens to people who get caught."),
+    dict(id="trigger", name="Something changes", lines=5, hint="An announcement, a phone call, a friend who notices. The clock starts."),
+    dict(id="deeper", name="Digging deeper", lines=8, hint="Clues pile up. Each one points somewhere new, so nobody can guess the ending."),
+    dict(id="night", name="The night it goes wrong", lines=8, hint="Following someone, an open door, short tense lines."),
+    dict(id="twist", name="The first twist", lines=5, hint="The reveal: it pays off the clue from the start."),
+    dict(id="fallout", name="After the twist", lines=7, hint="It gets worse. A choice, a chase, someone it changes."),
+    dict(id="final", name="The callback and the bigger twist", lines=4,
+         hint="Call back to the very start, then an even bigger twist. The last line people quote in the comments."),
 ]
 
 # ---------------------------------------------------------------- storyboard choices
@@ -64,6 +73,7 @@ ACTIONS = {
     "fall": "Fall over",
     "nod": "Nod",
     "jump": "Jump",
+    "flip": "Front flip (everyone in the line)",
     "phone": "Talk on the phone",
     "hug": "Hug the next person",
     "lie": "Lie down / sleep",
@@ -80,12 +90,23 @@ AVATARS = ["red", "greenhat", "mia", "jax", "nora", "theo", "zoe", "ben", "kai",
            "milo", "ivy", "dex", "mom", "dad", "dad_rain", "teacher", "principal", "lunchlady", "mayor", "grandma",
            "doctor", "doctor_suit", "fogg", "gary", "pizza_guy"]
 
-VOICE_PITCH = 1.1     # Adam pitched up like the trend; talking speed stays normal (voice B)
+VOICE_PITCH = 1.15    # Adam sped up + pitched up together, like the trend (the user asked: fast and higher)
+
+# how each line is read. pitch/tempo multiply the base voice; pause = silence after the line (seconds)
+MOODS = {
+    "normal":   dict(label="Normal", pitch=1.0, tempo=1.0, pause=0.12, gain=0),
+    "excited":  dict(label="Excited / funny", pitch=1.06, tempo=1.08, pause=0.08, gain=1),
+    "sad":      dict(label="Sad (deeper, slower)", pitch=0.84, tempo=0.84, pause=0.45, gain=-1),
+    "scared":   dict(label="Scared / tense", pitch=0.94, tempo=0.92, pause=0.25, gain=-2),
+    "whisper":  dict(label="Quiet / creepy", pitch=0.9, tempo=0.88, pause=0.3, gain=-5),
+    "dramatic": dict(label="Big reveal (deep, slow)", pitch=0.79, tempo=0.8, pause=0.6, gain=1),
+    "angry":    dict(label="Angry / shouting", pitch=0.97, tempo=1.06, pause=0.12, gain=3),
+}
 
 
 def choices() -> dict:
     return {"sections": SECTIONS, "places": {k: v[0] for k, v in PLACES.items()}, "actions": ACTIONS,
-            "faces": FACES, "roles": ROLES, "avatars": AVATARS}
+            "faces": FACES, "moods": {k: v["label"] for k, v in MOODS.items()}, "roles": ROLES, "avatars": AVATARS}
 
 
 # ---------------------------------------------------------------- jobs on disk

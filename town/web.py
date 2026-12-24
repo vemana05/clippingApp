@@ -6,6 +6,7 @@ status.json (progress), preview.mp4 / video.mp4. One drawing job runs at a time.
 from __future__ import annotations
 
 import subprocess
+import json
 import threading
 import time
 
@@ -43,8 +44,10 @@ def _spawn(job_id, cmd):
     proc = subprocess.Popen([str(core.APP_PY), "-u", "-m", "town.pipeline", cmd, job_id], cwd=str(core.ROOT),
                             stdout=logf, stderr=subprocess.STDOUT, start_new_session=True)
     _run["proc"] = proc
-    core.set_status(d, started=time.time(), state="drafting" if cmd == "draft" else "rendering",
-                    quality=None if cmd == "draft" else cmd, error=None)
+    writing = cmd in ("draft", "revise", "revise_preview")
+    core.set_status(d, started=time.time(), state="drafting" if writing else "rendering",
+                    quality=None if writing else cmd, error=None,
+                    stage="Applying your notes..." if cmd.startswith("revise") else None)
 
     def wait():
         code = proc.wait()
@@ -113,7 +116,10 @@ def save(job_id):
     old = core.read_json(d / "story.json", {}) or {}
     new = draft.tidy({**old, **{k: b[k] for k in ("title", "lines", "cast", "caption") if k in b}})
     new["feedback"] = old.get("feedback", [])
+    new["changed_lines"] = []
     core.write_json(d / "story.json", new)
+    if (d / "preview.mp4").exists() and core.script_text(new) + json.dumps(new["lines"]) != core.script_text(old) + json.dumps(old.get("lines")):
+        core.set_status(d, story_newer=True)       # edited by hand: the preview is now the old version
     return jsonify(ok=True, story=new)
 
 
@@ -131,7 +137,7 @@ def feedback(job_id):
     story.setdefault("feedback", []).append({"text": text, "at": time.time(),
                                              "on": "preview" if (d / "preview.mp4").exists() else "story"})
     core.write_json(d / "story.json", story)
-    _spawn(job_id, "revise_preview" if b.get("preview", True) else "revise")
+    _spawn(job_id, "revise_preview" if b.get("preview") else "revise")
     return jsonify(ok=True)
 
 
@@ -145,7 +151,7 @@ def listen(job_id):
     if not text:
         return jsonify(error="There are no lines to read yet"), 400
     out = d / "listen.mp3"
-    stage.make_voice(text, out)
+    stage.make_voice(stage.voice_lines(story), out)
     return jsonify(url=f"/api/town/media/{job_id}/listen.mp3?t={int(time.time())}")
 
 
