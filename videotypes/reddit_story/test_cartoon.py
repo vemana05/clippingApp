@@ -29,7 +29,8 @@ class CartoonTests(unittest.TestCase):
                 )
                 self.assertTrue(all(s["frames"] == 60 for s in shots))
 
-    def test_skip_completed_episode(self):
+    @patch("videotypes.reddit_story.kit.available", new=lambda: False)
+    def test_skip_completed_fallback_episode(self):
         with TemporaryDirectory() as tmp, patch.object(episodes, "render") as render:
             from .shorts import STORIES
 
