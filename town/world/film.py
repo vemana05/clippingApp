@@ -11,8 +11,16 @@ FF, FPS, R = str(ROOT / ".bin/ffmpeg"), 30, 48000
 FONT = ROOT / ".bin/town_kit/assets/fonts/Montserrat-900.ttf"
 C = importlib.import_module(sys.argv[1]); out, res, samples = sys.argv[2], sys.argv[3], sys.argv[4]
 W = ROOT / C.DIR; T = json.loads((W / "timing.json").read_text()); L = T["lines"]; total = T["seconds"] + getattr(C, "TAIL", 0)
+def row(l):
+    """A line by number, or by how it begins ("*favela/2" = the second one)."""
+    if not isinstance(l, str): return l
+    t, n = (l.split("/") + ["1"])[:2]
+    return [i for i, x in enumerate(L) if x["text"].strip('"').lower().startswith(t.lower())][int(n) - 1]
+
+
 def at(l, add=0.0):
     """A moment in line l: seconds after it starts, "#2" = its third sentence, or a word in it."""
+    l = row(l)
     if not isinstance(add, str): return L[l]["t0"] + add
     if add[0] == "#": return L[l]["sents"][int(add[1:])]["t0"]
     return next(w[0] for w in L[l]["words"] if w[2].lower().strip('".,').startswith(add))

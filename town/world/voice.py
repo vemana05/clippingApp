@@ -53,7 +53,9 @@ def main(mod, out, voice="am_adam", pace="1.2"):
     for part, pause in paragraphs(lines):
         if isinstance(part, str):
             chunks.append(np.zeros(int(R * SOUND[part] * pitch), np.float32)); marks.append((part, pos, pos + len(chunks[-1]))); pos = marks[-1][2]; continue
-        a = k.create(" ".join(part), voice=style, lang="en-us", speed=float(pace) / pitch)[0]
+        say = k.tokenizer.phonemize(" ".join(part), "en-us")       # sounds, so single words can be corrected
+        for wrong, right in getattr(importlib.import_module(mod), "SAY", {}).items(): say = re.sub(wrong, right, say)
+        a = k.create(say, voice=style, lang="en-us", speed=float(pace) / pitch, is_phonemes=True)[0]
         i = np.where(np.abs(a) > .01)[0]
         a = a[max(0, i[0] - 900):i[-1] + 2400].copy()
         a[:300] *= np.linspace(0, 1, 300); a[-1500:] *= np.linspace(1, 0, 1500)

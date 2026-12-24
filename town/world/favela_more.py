@@ -219,9 +219,17 @@ def ward():
         box((x, 4.4, 2.4), (3.6, 2.4, .3), M("#ffffff", .3), bevel=.1); box((x, 3.25, 3.2), (3.6, .12, 1.4), M("#cfeaf5", .05)); box((x, 5.6, 3.2), (3.6, .12, 1.6), M("#ffffff", .3)); cyl((x, 4.4, 1.2), .2, 2.4, CHROME(), 10)
 
 
+def mom(loc, yaw=PI, **k):
+    """The baby's mom, with a big round belly."""
+    p = dancer(loc, yaw, "#ff9ec4", "#6a5acd", "#f0bd94", "#a8562a", 1, **k)
+    b = blob((0, .5, .62), 1, M("#ff9ec4", .85, kind="noise", scale=14, color2="#ff9ec4", bump=.18), 0, 0); b.scale = (.98, .95, .82); b.parent = p.hip; p.belly = b
+    return p
+
+
+HUG = dict(ao0=.12, af0=.75, el0=1.0, at0=.75, ao1=.12, af1=.75, el1=1.0, at1=.75)
 def born():
-    ward(); b = babe((0, 4.4, 2.5)); talk(b); keys(b, [(0, dict(z=-1.6, ao0=2.4, ao1=2.4)), (.3, dict(z=.5)), (.5, dict(z=0, ao0=1.9, ao1=1.9)), (.9, dict(ao0=2.4, ao1=1.8, hroll=.1)), (1.3, dict(ao0=1.8, ao1=2.4, hroll=-.1)), (1.9, dict(ao0=2.3, ao1=2.3))])
-    n = dancer((-4.0, 2.2, 0), PI - .5, "#ffffff", "#7fc6d6", "#c98f66", "#4a2417", 1, "scared"); panic(n); camera((-.4, -4.6, 5.4), (-.1, 4, 4.9), 24)
+    ward(); m = mom((3.0, 3.4, 0), PI - .3, mood="scared"); keys(m, [(0, HUG), (.4, dict(HUG, hroll=.12, hyaw=.4)), (1, dict(HUG, hroll=-.05, hyaw=.45)), (2, dict(HUG, hroll=.1))]); b = babe((0, 4.4, 2.5)); talk(b); keys(b, [(0, dict(z=-1.6, ao0=2.4, ao1=2.4)), (.3, dict(z=.5)), (.5, dict(z=0, ao0=1.9, ao1=1.9)), (.9, dict(ao0=2.4, ao1=1.8, hroll=.1)), (1.3, dict(ao0=1.8, ao1=2.4, hroll=-.1)), (1.9, dict(ao0=2.3, ao1=2.3))])
+    n = dancer((-4.0, 2.2, 0), PI - .5, "#ffffff", "#7fc6d6", "#c98f66", "#4a2417", 1, "scared"); panic(n); camera((.2, -7.6, 5.4), (1.0, 4, 4.8), 21)
 
 
 def babysay():
@@ -326,8 +334,10 @@ def eaten():
 
 
 def babynope():
-    redsky(); street(); b = babe((0, 0, 0), mood="scared", scale=.8); talk(b); keys(b, [(0, dict(ao0=.3, ao1=.3, el0=1, el1=1)), (.4, dict(af0=.9, af1=.9, el0=1.8, el1=1.8, hroll=.1)), (1.0, dict(ao0=.9, ao1=.9, el0=1.1, el1=1.1, hroll=-.12)), (1.6, dict(hpitch=-.25))])
-    camera((-.4, -6.6, 3.0), (0, 0, 3.4), 24); PUSH[0] = .3
+    """The baby points at mom's belly: he should've stayed in there."""
+    redsky(); street(); b = babe((-1.6, 0, 0), PI + .5, mood="scared", scale=.72); talk(b); m = mom((1.35, .9, 0), PI + .35, mood="scared")
+    keys(b, [(0, dict(ao0=.2, ao1=.2, hyaw=0)), (.4, dict(hyaw=.15, af0=.6)), (1.1, dict(ao1=.05, af1=1.65, el1=.05)), (1.5, dict(af1=1.45, el1=.25)), (1.8, dict(af1=1.65, el1=.05)), (2.2, dict(af1=1.5, hpitch=-.15))])
+    keys(m, [(0, HUG), (.8, dict(HUG, hpitch=-.15, hyaw=.2)), (1.6, dict(HUG, hpitch=-.3, hyaw=.45)), (2.4, dict(HUG, hroll=.12, hyaw=.4))]); camera((-.5, -9.4, 3.4), (-.15, 0, 3.8), 23); PUSH[0] = .12
 
 
 def point():
@@ -515,3 +525,107 @@ def cornyou():
     A, B = Vector((-1.6, -.4, 6.4)), Vector((-.3, -6.5, 5.0))
     ANIM.append(lambda t, u: (setattr(f, "location", A.lerp(B, min(1.0, max(0, (t - .55) / .35)))), setattr(f, "rotation_euler", (max(0, t - .5) * 14 if t < .9 else 5.0, .4, 0)), setattr(f, "scale", (1.0 if t < 1.0 else .001,) * 3)))
     camera((.3, -8.0, 4.3), (0, 0, 4.9), 23)
+
+
+# ---------- version 2: the election, the mirror, the sign, the monster's reason
+def dog(c, yaw=PI):
+    e = _empty(c, None); e.rotation_euler.z = yaw; B, W_, K_ = M("#c98a4b", .85), M("#fff3e0", .8), M("#1a1218", .3); A = lambda o: attach(o, e)
+    A(box((0, 0, 1.3), (1.2, 2.2, 1.1), B, bevel=.15)); A(box((0, 1.3, 2.3), (1.2, 1.1, 1.1), B, bevel=.15)); A(box((0, 1.95, 2.05), (.6, .5, .5), W_, bevel=.1)); A(box((0, 2.22, 2.2), (.26, .1, .18), K_, bevel=.03))
+    for q in (-1, 1): A(box((q * .55, 1.2, 2.95), (.3, .25, .6), M("#8a5a2c", .8), (0, q * .3, 0), .06)); A(cyl((q * .3, 1.87, 2.5), .1, .05, K_, 12, rot=(-PI / 2, 0, 0)))
+    for x, y in ((-.4, -.8), (.4, -.8), (-.4, .8), (.4, .8)): A(box((x, y, .4), (.34, .34, .8), W_, bevel=.06))
+    A(box((0, -1.3, 2.0), (.22, .22, .9), B, (.5, 0, 0), .06)); return e
+
+
+def rally(won=False):
+    day(); street(); box((0, 3, .5), (13, 6, 1), M("#e23b3b", .5), bevel=.1); box((0, 5.6, 10.2), (11.6, .3, 6.2), M("#ffffff", .5)); box((0, 5.4, 10.2), (11.1, .1, 5.7), M("#1f4fb8", .5))
+    if won: text("STILL", (0, 5.28, 11.5), 1.5, "#ffffff"); text("THE MAYOR", (0, 5.28, 9.5), 1.45, "#ffe04a"); return
+    text("ELECTION RESULTS", (0, 5.28, 12.2), .92, "#ffffff"); text("A DOG   900", (0, 5.28, 10.7), 1.3, "#7dff8a"); text("MAYOR   1", (0, 5.28, 9.1), 1.3, "#ff6b6b")
+
+
+def election():
+    rally(); m = mayor_((-1.9, 1.6, 1), PI, glasses=False, mood="scared"); keys(m, [(0, dict(hpitch=.2)), (.4, dict(hpitch=-.1, ao0=.8, ao1=.8, el0=1.6, el1=1.6)), (.8, dict(hroll=.12)), (1.2, dict(hpitch=-.3, hroll=0))])
+    d = dog((2.1, 1.8, 1)); ANIM.append(lambda t, u: setattr(d, "location", (2.1, 1.8, 1 + .5 * abs(math.sin(t * 8))))); cash_rain(26, (-7, 7), (0, 5), (1, 15), .7); camera((-.6, -12.4, 4.2), (0, 2, 7.0), 21)
+
+
+def mayorsay():
+    rally(); m = mayor_((0, 1.6, 1), PI, glasses=False, mood="mad"); real(m, 0, 1.1); aura(m, "#ffd23f"); keys(m, [(0, dict(af0=1.0, el0=1.5, ao0=.2)), (.35, dict(af0=1.5, el0=.4, pitch=-.1)), (.7, dict(af0=1.1, el0=1.4)), (1.0, dict(af0=1.5, el0=.4))])
+    camera((-.4, -5.8, 5.2), (0, 1.6, 6.0), 23); PUSH[0] = .3
+
+
+def halfcourt():
+    court(); m = mayor_((0, -4, .1), 0); shoot(m, ball((0, 1, 7)), (0, -2.9, 7.4), (0, 21.9, 10.6), .15, .62, 6); camera((2.4, -14.5, 5.0), (-.2, 6, 7.6), 24)
+
+
+def stillmayor():
+    rally(True); m = mayor_((0, 1.6, 1)); g = cyl((0, .1, -1.75), .5, 1.0, M("#ffd23f", .2), 20, .7, (PI, 0, 0), parent=m.J["e0"]); attach(box((0, .1, -1.35), (.25, .25, .4), M("#ffd23f", .2)), m.J["e0"])
+    keys(m, [(0, dict(ao0=.3, af0=2.0, el0=.4)), (.2, dict(ao0=.45, af0=2.8, el0=.1, z=.35)), (.45, dict(z=0)), (.7, dict(z=.35)), (.95, dict(z=0))]); d = dog((3.4, 1.0, 1)); cash_rain(30, (-7, 7), (-1, 5), (1, 16), .8); camera((-.5, -11.6, 4.4), (0, 2, 7.2), 21)
+
+
+def mirror(mood="ok", night_=True):
+    """João at the bathroom mirror; we look out of the mirror at him."""
+    room(13, 12, 11, wall="#5aa5c8", floor="#dfe8ee"); box((0, 5.7, 6), (12.6, .2, 10.4), M("#3f8fb5", .4, kind="brick", scale=1.1, color2="#6fb9d8", bump=.2)); box((4.0, 5.4, 6.6), (2.8, .3, 3.6), M("#ffffff", .4)); box((4.0, 5.25, 6.6), (2.3, .1, 3.1), M("#0d1440", .3), bevel=0)
+    blob((4.4, 5.1, 7.3), .4, M("#fff3c0", .3, 2), 0, 0)
+    j = joao((0, 1.2, 0), mood=mood); box((0, -1.0, 2.5), (6.4, 1.8, .4), M("#ffffff", .25), bevel=.12); cyl((0, -1.0, 2.75), .95, .15, M("#dff4ff", .1), 24)
+    cyl((2.1, -1.0, 3.2), .28, .8, M("#ff8ab0", .4), 16); box((2.1, -1.0, 3.9), (.1, .1, .8), M("#33b6ff", .4), (0, .2, 0))
+    F = M("#ffd23f", .25)                                      # the mirror's golden frame around the picture
+    for c, s in (((0, -4.6, 7.2), (2.7, .15, .22)), ((-1.24, -4.6, 5.0), (.22, .15, 4.6)), ((1.24, -4.6, 5.0), (.22, .15, 4.6)), ((0, -4.6, 2.8), (2.7, .15, .22))): box(c, s, F, bevel=.08)
+    camera((0, -9.2, 5.0), (0, 0, 5.0), 24); PUSH[0] = 0; return j
+
+
+def practice():
+    j = mirror(); talk(j); keys(j, [(0, dict(af0=.4, el0=.6)), (.4, dict(af0=1.7, el0=1.9, at0=-.7)), (.8, dict(af0=.5, el0=.6, pitch=-.1)), (1.2, dict(hroll=.08))])
+
+
+def stutter(word, col):
+    j = mirror("scared"); talk(j); keys(j, [(0, dict(af0=.9, el0=1.4)), (.2, dict(hpitch=.05, pitch=-.1))] + [(.25 + k * .07, dict(hroll=.1 * (-1) ** k, ao0=.3, ao1=.3, el0=1.8, el1=1.8, hpitch=.12)) for k in range(9)] + [(1.0, dict(hpitch=.2, hroll=0)), (1.35, dict(hpitch=-.35, ao0=.1, ao1=.1, el0=.2, el1=.2, pitch=-.15)), (1.8, dict(hpitch=-.4))])
+    for k in range(5):                                         # sweat
+        d = blob((0, 0, 0), .11, M("#8fdcff", .1, .3), k, 0, 1.4); a = -1 if k % 2 else 1; hop(d, (a * .8, .6, 6.0), (a * 1.6, -.4, 2.5), .5, k * .2, 14)
+    x = text(word, (0, -1.6, 7.0), .78, col, emit=.6); grow(x, float(os.environ.get("POP", 1.0))); return j
+
+
+def stutter1(): stutter("FAJITA?!", "#ff5b5b")
+def stutter2(): stutter("FALAFEL?!", "#ff5b5b")
+
+
+def zeroaura():
+    j = mirror("scared"); keys(j, [(0, dict(hpitch=-.2)), (.3, dict(pitch=-.75, hpitch=-.4, ao0=.1, ao1=.1)), (.5, dict(pitch=-.7))]); x = text("AURA: 0", (0, -1.6, 7.0), .85, "#ff5b5b", emit=.6); grow(x, .1)
+
+
+def cameout():
+    j = mirror(); talk(j); keys(j, [(0, dict(hpitch=-.2)), (.5, dict(hpitch=0)), (.9, dict(hpitch=.12, pitch=-.05, af0=.9, el0=1.6, af1=.9, el1=1.6)), (1.4, dict(hpitch=.05, pitch=-.12))])
+
+
+def finallysay():
+    j = mirror("mad"); real(j, 0, 1.12); aura(j, "#ffd23f", 34); keys(j, [(0, dict(af0=1.0, el0=1.5, af1=.7, el1=1.3)), (.35, dict(af0=1.55, el0=.3, pitch=-.12)), (.7, dict(af0=1.1, el0=1.4, z=.1)), (1.0, dict(af0=1.6, el0=.2, z=0))]); PUSH[0] = .12; quake(.06, .3)
+
+
+def sign():
+    """DISRESPECT ME (please): and everybody is just being nice."""
+    day(); street(); j = joao((0, 0, 0)); talk(j); keys(j, [(0, dict(af0=1.2, af1=1.2, el0=.7, el1=.7, ao0=-.02, ao1=-.02)), (.8, dict(hyaw=.35, z=.1)), (1.2, dict(z=0)), (1.6, dict(hyaw=-.35))])
+    e = _empty((0, -1.7, 2.75), None)
+    for o in (box((0, 0, 0), (4.3, .15, 2.3), M("#ffffff", .5)), box((0, -.09, 0), (4.05, .05, 2.05), M("#ffd23f", .5)), text("DISRESPECT", (0, -.14, .5), .62, "#17191f"), text("ME", (0, -.14, -.12), .62, "#e23b3b"), text("(please)", (0, -.14, -.7), .42, "#17191f")): attach(o, e)
+    for k, (x, y) in enumerate(((-4.2, 1.6), (4.2, 1.8), (-3, 6), (3.2, 6.4))):
+        q = T(k + 1, (x, y, 0), PI + (-.6 if x < 0 else .6)); keys(q, [(0, dict(af0=.3)), (.35 + k * .1, dict(ao0=.2, af0=2.5, el0=.4, hroll=.1)), (.7 + k * .1, dict(af0=2.6, el0=.9)), (1.05 + k * .1, dict(af0=2.5, el0=.3)), (1.4 + k * .1, dict(af0=2.6, el0=.9))])
+    camera((-.4, -10.4, 4.2), (0, 0, 4.4), 23)
+
+
+def laughed():
+    """Why he's like this: the talent show where everybody laughed at his dance."""
+    K.DAY = False; world("#160b33", "#3b1a5e", .5, False); box((0, 20, -.25), (80, 80, .5), M("#33203f", .7), bevel=0); box((0, 14, 1), (18, 9, 2.4), M("#b9753f", .5, kind="plank", scale=.7, color2="#9c5f30", bump=.2)); box((0, 18.8, 11), (24, .5, 18), M("#b01e35", .85))
+    for k in range(12): cyl((-11 + k * 2, 18.4, 11), .7, 18, M("#c92a42" if k % 2 else "#a01a30", .85), 10)
+    box((0, 17.6, 16.4), (13, .3, 2.6), M("#ffffff", .4)); text("TALENT SHOW", (0, 17.3, 16.4), 1.6, "#e23b3b"); m = monster((0, 14, 2.2), PI, 1.55); alien_dance(m); m.open = .3
+    for b in m.brow: b.rotation_euler.y *= -.9
+    light((0, 2, 17), "#fff2cc", 9000, 1); light((0, -6, 9), "#cdb8ff", 1500, 2); light((-9, 6, 9), "#ff8ad0", 1800, 1)
+    for k in range(9):
+        x, y = -5 + (k % 5) * 2.5 + (k // 5) * 1.2, 5.0 - (k // 5) * 2.6; q = T(k, (x, y, 0), rng.uniform(-.2, .2)); keys(q, [(j * .13, dict(af0=1.6 if k % 2 else .7, el0=.1 if k % 2 else 1.9, af1=.7, el1=1.9, pitch=.12 * (-1) ** (j + k), z=.1 * ((j + k) % 2))) for j in range(18)])
+    for k, (x, z) in enumerate(((-2.9, 9.2), (2.9, 10.4))): w = text("HA HA", (x, 8, z), 1.05, "#ffe04a", emit=.6); grow(w, .1 + .3 * k)
+    camera((-.6, -7.4, 6.4), (0, 14, 8.6), 21)
+
+
+def verdict():
+    m = mface(0); mtalk(m); keys(m, [(0, dict(hyaw=.25)), (.25, dict(hyaw=-.25)), (.5, dict(hyaw=.2)), (.75, dict(hyaw=0))]); PUSH[0] = .15
+
+
+def finally_():
+    """Somebody finally disrespected him: best day of his life."""
+    redsky(); street(); j = joao((0, 0, 0)); talk(j); aura(j, "#ffd23f", 30); keys(j, [(0, dict(hpitch=-.3)), (.35, dict(hpitch=.05)), (.7, dict(hpitch=.12, ao0=.5, ao1=.5, el0=2.0, el1=2.0)), (1.0, dict(z=.2)), (1.2, dict(z=0)), (1.5, dict(hroll=.12))]); camera((-.4, -7.0, 3.6), (0, 0, 4.6), 24); PUSH[0] = .3
