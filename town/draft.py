@@ -269,10 +269,10 @@ How each line is shown (you pick for every line, from fixed lists):
 - action: what the first person does, timed to the matching word ("I tripped" -> fall). Use flip, jump, fall, point,
   wave, shock etc. when the line says so; "stand" when nothing happens. Don't make people jump for no reason.
 - face: the first person's expression for that line.
-- mood: how the narrator's voice reads the line. normal for most lines; excited for the funny world gags; scared
-  and whisper for tension; sad when something sad happens (deeper and slower); dramatic ONLY for the few big reveal
-  lines (deep, slow, with a pause after); angry for shouting. Moods make the voice feel alive: use them, but most
-  lines stay normal."""
+- mood: the PACING of the line (the voice itself never changes). normal for most lines; excited (a bit quicker) for
+  the funny world gags; scared and whisper for tension (slower, more pauses); sad when something sad happens (slower,
+  long pause after); dramatic ONLY for the few big reveal lines (slow, long pause after); angry for shouting.
+  Write for the ear: storytelling rhythm, short sentences, "..." where the narrator should hold a beat."""
 
 
 def _choices_text() -> str:

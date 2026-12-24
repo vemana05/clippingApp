@@ -121,37 +121,35 @@ def plan_for(story: dict) -> dict:
 
 
 def make_voice(lines, out_mp3, log=print):
-    """Kokoro Adam, sped up and pitched up together (VOICE_PITCH), read line by line so each line gets its mood:
-    sad and big-reveal lines drop deeper and slow down, excited ones rise, with a pause after the heavy ones.
-    `lines`: list of {"text", "mood"} (or plain text = all normal)."""
+    """Kokoro Adam, sped up and pitched up together (VOICE_PITCH), the SAME voice for the whole video.
+    Read sentence by sentence (each one ends naturally, like someone telling a story) with real pauses between
+    sentences and longer ones between lines; a line's mood only changes the pacing (see core.MOODS).
+    `lines`: list of {"text", "mood"} (or plain text)."""
     import numpy as np
     from kokoro_onnx import Kokoro
     if isinstance(lines, str):
         lines = [{"text": lines, "mood": "normal"}]
     k = Kokoro(str(core.ROOT / ".bin" / "voices" / "kokoro.onnx"), str(core.ROOT / ".bin" / "voices" / "voices.bin"))
     P = core.VOICE_PITCH
-    parts = []
-    tmp = Path(str(out_mp3) + "_parts").resolve()
-    tmp.mkdir(parents=True, exist_ok=True)
-    for i, ln in enumerate(l for l in lines if l.get("text", "").strip()):
+    chunks, rate = [], 24000
+    for ln in (l for l in lines if l.get("text", "").strip()):
         m = core.MOODS.get(ln.get("mood") or "normal", core.MOODS["normal"])
-        samples, rate = k.create(ln["text"].strip(), voice="am_adam", lang="en-us", speed=1.0)
-        wav = tmp / f"{i:03d}.wav"
-        with wave.open(str(wav), "wb") as o:
-            o.setparams((1, 2, rate, 0, "NONE", ""))
-            o.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
-        pitch = P * m["pitch"]                    # asetrate shifts pitch AND speed by `pitch`
-        tempo = P * m["tempo"] / pitch            # then atempo sets the speed we actually want
-        out = tmp / f"{i:03d}_m.wav"
-        subprocess.run([str(core.FFMPEG), "-loglevel", "error", "-y", "-i", str(wav), "-af",
-                        f"asetrate={int(rate * pitch)},aresample=44100,atempo={tempo:.4f},volume={m['gain']}dB,"
-                        f"apad=pad_dur={m['pause']}", "-ac", "1", str(out)], check=True)
-        parts.append(out)
-    lst = tmp / "list.txt"
-    lst.write_text("".join(f"file '{p}'\n" for p in parts))
-    subprocess.run([str(core.FFMPEG), "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
-                    "-b:a", "192k", str(out_mp3)], check=True)
-    shutil.rmtree(tmp, ignore_errors=True)
+        sents = [x for x in re.split(r'(?<=[.!?…])["\u201d]?\s+(?=["\u201c]?[A-Z0-9])', ln["text"].strip()) if x.strip()]
+        for j, sent in enumerate(sents):
+            samples, rate = k.create(sent.strip(), voice="am_adam", lang="en-us", speed=m["tempo"])
+            chunks.append(np.asarray(samples, dtype=np.float32))
+            gap = m["gap"] if j < len(sents) - 1 else m["pause"]
+            if sent.rstrip().endswith(("...", "…")):
+                gap += 0.25
+            chunks.append(np.zeros(int(rate * gap / P), dtype=np.float32))   # pauses shrink with the speed-up
+    audio = np.concatenate(chunks) if chunks else np.zeros(rate, dtype=np.float32)
+    wav = Path(str(out_mp3) + ".wav").resolve()
+    with wave.open(str(wav), "wb") as o:
+        o.setparams((1, 2, rate, 0, "NONE", ""))
+        o.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
+    subprocess.run([str(core.FFMPEG), "-loglevel", "error", "-y", "-i", str(wav), "-af",
+                    f"asetrate={int(rate * P)},aresample=44100", "-b:a", "192k", str(out_mp3)], check=True)
+    os.remove(wav)
 
 
 def voice_lines(story: dict) -> list:

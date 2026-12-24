@@ -120,7 +120,7 @@
                 h('label', {}, h('span', { class: 'hint', text: 'Who (first one acts)' }), h('div', { class: 'tw-who' }, ...who)),
                 h('label', {}, h('span', { class: 'hint', text: 'Does' }), sel(Object.entries(c.actions), l.action, 'Action', v => { l.action = v; })),
                 h('label', {}, h('span', { class: 'hint', text: 'Face' }), sel(c.faces.map(f => [f, f]), l.face, 'Face', v => { l.face = v; })),
-                h('label', {}, h('span', { class: 'hint', text: 'Voice' }), sel(Object.entries(c.moods || { normal: 'Normal' }), l.mood || 'normal', 'Voice', v => { l.mood = v; })),
+                h('label', {}, h('span', { class: 'hint', text: 'Pacing' }), sel(Object.entries(c.moods || { normal: 'Normal' }), l.mood || 'normal', 'Pacing', v => { l.mood = v; })),
                 h('div', { class: 'row', style: 'gap:4px;align-self:end' },
                   h('button', { class: 'icon-btn', title: 'Up', 'aria-label': 'Move up', onclick: () => mv(-1) }, icon('up')),
                   h('button', { class: 'icon-btn', title: 'Down', 'aria-label': 'Move down', onclick: () => mv(1) }, icon('down')),

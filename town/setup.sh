@@ -21,7 +21,7 @@ cd "$KIT"
 [ -f settings.json ] || cp settings.example.json settings.json
 # On a Mac the kit must draw with Blender (its other drawing engine needs Windows)
 "$KIT/.venv/bin/python" - <<'E'
-import json; d=json.load(open('settings.json')); d['renderer']='blender'; d.setdefault('team',{})['renderer']='blender'; d.setdefault('voice',{})['max_pause']=0.75
+import json; d=json.load(open('settings.json')); d['renderer']='blender'; d.setdefault('team',{})['renderer']='blender'; d.setdefault('voice',{})['max_pause']=1.0
 json.dump(d,open('settings.json','w'),indent=2)
 E
 echo "In this town kit ready at $KIT"

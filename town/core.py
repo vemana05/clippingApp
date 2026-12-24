@@ -92,15 +92,16 @@ AVATARS = ["red", "greenhat", "mia", "jax", "nora", "theo", "zoe", "ben", "kai",
 
 VOICE_PITCH = 1.15    # Adam sped up + pitched up together, like the trend (the user asked: fast and higher)
 
-# how each line is read. pitch/tempo multiply the base voice; pause = silence after the line (seconds)
+# how each line is read. The voice itself never changes (same pitch the whole video, the user asked); a mood only
+# changes the pacing: tempo (small), the pause between its sentences, and the pause after the line (seconds)
 MOODS = {
-    "normal":   dict(label="Normal", pitch=1.0, tempo=1.0, pause=0.12, gain=0),
-    "excited":  dict(label="Excited / funny", pitch=1.06, tempo=1.08, pause=0.08, gain=1),
-    "sad":      dict(label="Sad (deeper, slower)", pitch=0.84, tempo=0.84, pause=0.45, gain=-1),
-    "scared":   dict(label="Scared / tense", pitch=0.94, tempo=0.92, pause=0.25, gain=-2),
-    "whisper":  dict(label="Quiet / creepy", pitch=0.9, tempo=0.88, pause=0.3, gain=-5),
-    "dramatic": dict(label="Big reveal (deep, slow)", pitch=0.79, tempo=0.8, pause=0.6, gain=1),
-    "angry":    dict(label="Angry / shouting", pitch=0.97, tempo=1.06, pause=0.12, gain=3),
+    "normal":   dict(label="Normal", tempo=1.0, gap=0.28, pause=0.38),
+    "excited":  dict(label="Excited / funny (a bit quicker)", tempo=1.05, gap=0.22, pause=0.3),
+    "sad":      dict(label="Sad (slower, longer pause)", tempo=0.9, gap=0.4, pause=0.7),
+    "scared":   dict(label="Tense (short pauses)", tempo=0.97, gap=0.32, pause=0.45),
+    "whisper":  dict(label="Creepy (slower)", tempo=0.92, gap=0.4, pause=0.55),
+    "dramatic": dict(label="Big reveal (slow, long pause after)", tempo=0.88, gap=0.55, pause=1.0),
+    "angry":    dict(label="Angry (quicker)", tempo=1.06, gap=0.2, pause=0.3),
 }
 
 
