@@ -12,4 +12,4 @@ LINES = [
  ("Slowly... they all turned... and looked at me.", .9, .6), ("They carried me to the shower like a king. In gas masks.", 1.0, .35),
  ("I turned the handle. One drop hit my forehead.", .92, .2), ("*silence", 0, 0), ("*chaching", 0, 0),
  ("Money blew the roof off. It rained hundreds for three days.", 1.03, .25), ("I bought the school. I bought the moon. My mushroom got a mansion.", 1.03, .3),
- ("Dad hugged me for the first time ever. He said, \"Son, you're the richest kid in the world.\"", .95, .5), ("Then the water bill came.", .92, .8), ("I have eleven cents.", .92, .8)]
+ ("Dad hugged me for the first time ever. He said, \"Son, you're the richest kid in the world.\"", .95, .5), ("Then the water bill came.", .92, .8), ("I'm back to eleven cents.", .92, .8)]
