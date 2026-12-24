@@ -224,8 +224,228 @@ def _kit(args: list, log, logfile, only=None):
         f.write(p.stdout)
     if p.returncode != 0:
         tail = "\n".join(p.stdout.strip().splitlines()[-6:])
-        raise RuntimeError(f"The video kit stopped ({args[0]}):\n{tail}")
+        err = RuntimeError(f"The video kit stopped ({args[0]}):\n{tail}")
+        err.output = p.stdout
+        raise err
     return p.stdout
+
+
+_VERBS = None
+_NEEDS = {"walk": ("to",), "run": ("to",), "scurry": ("to",), "carry": ("to",), "pose": ("pose",), "hold": ("item",),
+          "sit": ("on",), "give": ("to", "item"), "hug": ("to",), "high_five": ("to",), "eat": ("item",),
+          "ride": ("to",), "sfx": ("name",), "lie": (("x", "on"),), "face": ("face",)}
+_POSES = {"arms_crossed", "both_arms_up", "carry", "cover", "facepalm", "flex_l", "flex_r", "hands_on_face",
+          "hands_on_head", "headscrub", "hips", "hold_forward", "neutral", "point", "rest", "scrub", "shrug", "ta-da",
+          "tada", "think", "wave"}
+_CREATURE_STYLES = {"turkey", "pigeon", "beetle", "ladybug", "firefly", "cootie", "queen", "dog", "gatekeeper", "shadow"}
+_PROPS = {"bike", "bleachers", "camera", "cereal_bowl", "console", "controller", "cookie", "cookie_jar", "door_leaf",
+          "exam_bed", "fallen_slab", "finish_ribbon", "homework", "homework_desk", "jungle_gym", "knife", "lamp",
+          "lamp_broken", "mailbag", "map_paper", "map_pile", "map_stack", "marker", "maze_door", "maze_slab",
+          "medical_cabinet", "microphone", "mud", "mug", "nest", "night_light", "oven_mitt", "phone", "pizza_box",
+          "pizza_box_open", "pizza_slice", "plate_stack", "plates_broken", "pool_noodle", "puddle", "remote",
+          "remote_floor", "rocking_chair", "sandbox", "shelf_photo", "skateboard", "slide", "soccer_ball", "soda",
+          "stairs", "statue_broken", "swing_set", "ticket", "toothbrush", "tray", "wedding_arch"}
+
+
+def _known_verbs() -> set:
+    global _VERBS
+    if _VERBS is None:
+        src = (core.KIT / "bounce" / "tools" / "plan_story.py").read_text(encoding="utf-8")
+        v = set(re.findall(r'verb == "(\w+)"', src))
+        for grp in re.findall(r"verb in \(([^)]*)\)", src):
+            v |= set(re.findall(r'"(\w+)"', grp))
+        _VERBS = v
+    return _VERBS
+
+
+def _validate(plan: dict) -> dict:
+    """Catches what would crash the kit (unknown people or moves) before it runs. {beat: [problem]}"""
+    out = {}
+    verbs = _known_verbs()
+    for i, b in enumerate(plan["beats"]):
+        p = []
+        place = b.get("place") or {}
+        if not place:
+            p.append("the beat has no 'place' (nobody on stage): put at least one person (or a hidden stand-in)")
+        for r in place:
+            if r not in plan["cast"]:
+                p.append(f"'{r}' is in place but not in the cast {sorted(plan['cast'])}")
+        for d in b.get("do", []):
+            if d.get("who") and d["who"] not in place:
+                p.append(f"do: '{d['who']}' is not in this beat's place")
+            v = d.get("do")
+            if v not in verbs:
+                p.append(f"unknown verb {v!r}")
+            for need in _NEEDS.get(v, ()):
+                if isinstance(need, tuple):
+                    if not any(k in d for k in need):
+                        p.append(f"'{v}' needs one of {list(need)}: {d}")
+                elif need not in d:
+                    p.append(f"'{v}' needs \"{need}\": {d}")
+            if v == "pose" and d.get("pose") not in _POSES:
+                p.append(f"pose {d.get('pose')!r} doesn't exist; use one of {sorted(_POSES)}")
+            if v in ("wave", "point") and d.get("side") not in (None, "l", "r"):
+                p.append(f"'side' must be \"l\" or \"r\": {d}")
+            if v == "loop" and d.get("kind") not in ("scrub", "headscrub", "swat", "draw", "tantrum"):
+                p.append(f"loop kind {d.get('kind')!r} doesn't exist")
+            if d.get("who") and d["who"] not in place and d["who"] not in plan["cast"]:
+                pass
+        for tk in b.get("turkeys", []):
+            if str(tk.get("style", "turkey")).partition(":")[0] not in _CREATURE_STYLES:
+                p.append(f"creature style {tk.get('style')!r} doesn't exist; use one of {sorted(_CREATURE_STYLES)}")
+        for pr in b.get("props", []):
+            if pr.get("prop") and pr["prop"] not in _PROPS:
+                p.append(f"prop {pr['prop']!r} doesn't exist (use a box prop instead)")
+            if not pr.get("prop") and not ("pos" in pr and "size" in pr):
+                p.append(f"a box prop needs pos and size: {pr}")
+        for sh in b.get("shots", []):
+            on = sh.get("on")
+            for o in (on if isinstance(on, list) else [on]):
+                if isinstance(o, str) and not o.startswith("prop:") and o not in place:
+                    p.append(f"shot on '{o}', who is not in this beat's place")
+        if p:
+            out[i] = p
+    return out
+
+
+def _check(name: str, log, logfile):
+    """Runs the kit's checker. Returns (problems {beat: [...]}, beat times [(t0, t1)])."""
+    try:
+        out = _kit(["check", name], log, logfile)
+    except RuntimeError as e:
+        full = getattr(e, "output", str(e))
+        done = re.findall(r"^beat\s+(\d+)\s", full, re.M)             # the crash is in the beat after the last one printed
+        m = re.findall(r"in beat (\d+)", full)
+        bi = int(m[-1]) if m else (int(done[-1]) + 1 if done else 0)
+        return {bi: [f"the kit crashed on this beat: {full.strip()[-400:]}"]}, []
+    probs, times, cur = {}, [], None
+    for ln in out.splitlines():
+        m = re.match(r"beat\s+(\d+)\s+\S+\s+([\d.]+)-\s*([\d.]+)", ln)
+        if m:
+            cur = int(m.group(1))
+            while len(times) < cur:
+                times.append(times[-1] if times else (0.0, 0.0))
+            times[cur:cur + 1] = [(float(m.group(2)), float(m.group(3)))]
+            continue
+        if ln.startswith("    - ") and cur is not None:
+            t = ln[6:].strip()
+            if re.search(r"(mcam|cam\d*|_spot)\w* overlaps", t):          # hidden camera stand-ins: harmless
+                continue
+            m2 = re.search(r"is ([\d.]+)s long", t)
+            if m2 and float(m2.group(1)) <= 3.4:                         # a hair over 3 s is fine
+                continue
+            probs.setdefault(cur, []).append(t)
+    return probs, times
+
+
+def _directed(job_id: str, story: dict, log):
+    """The director's plan for these exact lines (made once, then kept and improved)."""
+    from town import director
+    d = core.job_dir(job_id)
+    key = json.dumps([ln["text"].strip() for ln in story["lines"] if ln["text"].strip()])
+    saved = core.read_json(d / "directed.json", {}) or {}
+    if saved.get("key") == key and saved.get("plan"):
+        return saved
+    saved = {"key": key, "plan": director.direct(story, log), "checked": False, "reviewed": False}
+    core.write_json(d / "directed.json", saved)
+    return saved
+
+
+def _kit_plan(plan: dict) -> dict:
+    return {k: v for k, v in plan.items() if not k.startswith("_")}
+
+
+def _qc(mp4: Path, times: list) -> dict:
+    """Blank / blocked frames (camera inside a wall or body, aimed at nothing): {beat: [problem]}"""
+    import numpy as np
+    W, H, FPS = 72, 128, 4
+    raw = subprocess.run([str(core.FFMPEG), "-loglevel", "error", "-i", str(mp4), "-vf",
+                          f"fps={FPS},scale={W}:{H},format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    if not raw:
+        return {}
+    f = np.frombuffer(raw, np.uint8).reshape(-1, H, W).astype(float)
+    rows = [r for r in range(0, H, 8) if not 48 <= r < 80]          # skip the caption band
+    bad = []
+    for k, x in enumerate(f):                                      # share of 8x8 blocks with no detail at all
+        flat = np.mean([x[r:r + 8, c:c + 8].std() < 4 for r in rows for c in range(0, W, 8)])
+        if flat > 0.8:
+            bad.append(k / FPS)
+    out = {}
+    for i, (t0, t1) in enumerate(times):
+        hits = [t - t0 for t in bad if t0 <= t < t1]
+        if len(hits) >= 2:
+            out[i] = [f"BLANK FRAMES at {hits[0]:.1f}-{hits[-1] + 0.25:.1f} s into this line: the camera is inside a "
+                      f"wall/body/prop or aimed at nothing (the frame is almost one flat colour). Re-stage that shot."]
+    return out
+
+
+def _fix_until_valid(plan, story, director, log, shots=None):
+    for _ in range(3):
+        bad = _validate(plan)
+        if not bad:
+            return plan, set()
+        plan = director.fix(plan, story, bad, log, shots)
+    return plan, set(_validate(plan))
+
+
+def _polish(d, story, saved, plan, cd, name, log, logfile, rounds=2):
+    """Look -> fix -> redraw only what changed, until the preview is clean (or rounds run out)."""
+    from town import director
+    for rnd in range(rounds):
+        probs, times = _check(name, log, logfile)
+        if not times:
+            break
+        qc = _qc(cd / "out.mp4", times)
+        shots = director.stills(cd, times)
+        seen = director.review(story, shots, len(times), log)
+        allp = {}
+        for src in (probs, qc, seen):
+            for k, v in src.items():
+                allp.setdefault(k, []).extend(v)
+        log(f"Polish round {rnd + 1}: {len(qc)} scenes with blank frames, {len(seen)} the director wants to "
+            f"re-stage, {len(probs)} with checker notes")
+        core.write_json(d / f"polish_{rnd + 1}.json", {str(k): v for k, v in sorted(allp.items())})
+        serious = {k: v for k, v in allp.items() if k in qc or k in seen or any(
+            re.search(r"BACK|BLOCK|INSIDE|EDGE|TINY|PROP|crashed", x) for x in v)}
+        if not serious:
+            break
+        before = json.dumps(plan["beats"])
+        old_beats = [json.dumps(b, sort_keys=True) for b in plan["beats"]]
+        plan = director.fix(plan, story, serious, log, shots)
+        plan, still_bad = _fix_until_valid(plan, story, director, log, shots)
+        for i in still_bad:                                   # give up on a broken fix: keep the old beat
+            plan["beats"][i] = json.loads(old_beats[i])
+        saved["plan"] = plan
+        core.write_json(d / "directed.json", saved)
+        core.write_json(cd / "plan.json", _kit_plan(plan))
+        changed = [i for i, b in enumerate(plan["beats"]) if json.dumps(b, sort_keys=True) != old_beats[i]]
+        if not changed or json.dumps(plan["beats"]) == before:
+            break
+        p2, _t = _check(name, log, logfile)
+        crash = {k: v for k, v in p2.items() if any("crashed" in x for x in v)}
+        for i in crash:                                       # a fix that crashes the kit: keep the old beat
+            plan["beats"][i] = json.loads(old_beats[i])
+        if crash:
+            core.write_json(cd / "plan.json", _kit_plan(plan))
+            changed = [i for i in changed if i not in crash]
+        core.set_status(d, problems=[x for v in p2.values() for x in v][:20])
+        log(f"Redrawing the {len(changed)} scenes the director fixed...")
+        _kit(["preview", name], log, logfile, only=changed)
+        shutil.copy(cd / "out.mp4", d / "preview.mp4")
+    # last resort for scenes that still show blank frames: the kit's own automatic camera (always safe)
+    probs, times = _check(name, log, logfile)
+    if times:
+        qc = _qc(cd / "out.mp4", times)
+        if qc:
+            for i in qc:
+                plan["beats"][i].pop("shots", None)
+            core.write_json(cd / "plan.json", _kit_plan(plan))
+            log(f"Using the automatic camera for {len(qc)} stubborn scenes...")
+            _kit(["preview", name], log, logfile, only=sorted(qc))
+            shutil.copy(cd / "out.mp4", d / "preview.mp4")
+    saved.update(plan=plan, reviewed=True)
+    core.write_json(d / "directed.json", saved)
+    return plan
 
 
 def build(job_id: str, story: dict, quality: str, log=print):
@@ -234,7 +454,9 @@ def build(job_id: str, story: dict, quality: str, log=print):
     cd = clip_dir(job_id)
     name = cd.name
     text = core.script_text(story)
-    plan = plan_for(story)
+    directed = story.get("directed", story.get("writer") == "claude")
+    saved = _directed(job_id, story, log) if directed else None
+    plan = saved["plan"] if saved else plan_for(story)
     logfile = d / "run.log"
     old = core.read_json(cd / "plan.json") if cd.exists() else None
     moods = json.dumps([l["mood"] for l in voice_lines(story)])
@@ -255,13 +477,31 @@ def build(job_id: str, story: dict, quality: str, log=print):
     elif same_words:
         shutil.rmtree(cd / "segs", ignore_errors=True)        # cast or quality changed: redraw every scene
     (cd / "moods.json").write_text(moods)
-    core.write_json(cd / "plan.json", plan)
+    core.write_json(cd / "plan.json", _kit_plan(plan))
     core.write_json(cd / "meta.json", {"title": story.get("title", ""), "keywords": []})
     if not same_words:
         _kit(["voice", name, "--target", "400"], log, logfile)
     log("Checking the scenes...")
-    out = _kit(["check", name], log, logfile)
-    problems = [ln.strip("- ").strip() for ln in out.splitlines() if ln.startswith("    - ")]
+    if saved and not saved.get("checked"):
+        from town import director
+        for rnd in range(3):                                   # the director fixes what the checker finds
+            probs = _validate(plan)
+            if not probs:
+                core.write_json(cd / "plan.json", _kit_plan(plan))
+                probs, _times = _check(name, log, logfile)
+            log(f"Checker round {rnd + 1}: {sum(len(v) for v in probs.values())} problem(s) in {len(probs)} scene(s)")
+            if not probs or rnd == 2:
+                break
+            plan = director.fix(plan, story, probs, log)
+            saved["plan"] = plan
+            core.write_json(d / "directed.json", saved)
+        saved["checked"] = True
+        core.write_json(d / "directed.json", saved)
+        core.write_json(cd / "plan.json", _kit_plan(plan))
+        if same_words and old and len(old.get("beats", [])) == len(plan["beats"]) and only is not None:
+            only = [i for i, (a, b) in enumerate(zip(old["beats"], plan["beats"])) if a != b]
+    probs, times = _check(name, log, logfile)
+    problems = [p for v in probs.values() for p in v]
     core.set_status(d, problems=problems[:20])
     if only == []:
         log("Nothing changed on screen: reusing every scene.")
@@ -274,6 +514,9 @@ def build(job_id: str, story: dict, quality: str, log=print):
         (cd / "drawn_quality.txt").unlink(missing_ok=True)
         _kit(["preview" if quality == "preview" else "final", name], log, logfile, only=only)
         (cd / "drawn_quality.txt").write_text(quality)
+    if saved and quality == "preview" and not saved.get("reviewed"):
+        shutil.copy(cd / "out.mp4", d / "preview.mp4")             # a first look while the director polishes
+        plan = _polish(d, story, saved, plan, cd, name, log, logfile)
     dst = d / ("preview.mp4" if quality == "preview" else "video.mp4")
     shutil.copy(cd / "out.mp4", dst)
     return dst
