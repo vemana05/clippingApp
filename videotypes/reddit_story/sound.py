@@ -1,7 +1,39 @@
 """Local synthesis of restrained ambience and scene-specific Foley."""
 
 import wave
+from pathlib import Path
+
 import numpy as np
+
+
+SFX = Path(__file__).with_name("sfx")
+
+
+def _bank(rate):
+    """Recorded effects by name, resampled to the voice's rate."""
+    out = {}
+    for f in SFX.glob("*.wav"):
+        with wave.open(str(f), "rb") as w:
+            x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float) / 32767
+            if w.getframerate() != rate:
+                x = np.interp(np.arange(0, len(x), w.getframerate() / rate), np.arange(len(x)), x)
+        out[f.stem] = x
+    return out
+
+
+def _loop(clip, n):
+    """Repeat a clip with short crossfades to fill n samples."""
+    fade = min(len(clip) // 4, 4800)
+    ramp = np.linspace(0, 1, fade)
+    out = np.zeros(n + len(clip))
+    at = 0
+    while at < n:
+        piece = clip.copy()
+        piece[:fade] *= ramp
+        piece[-fade:] *= ramp[::-1]
+        out[at : at + len(piece)] += piece
+        at += len(clip) - fade
+    return out[:n]
 
 
 def soundtrack(path, beats, starts, picks=None):
@@ -21,9 +53,17 @@ def soundtrack(path, beats, starts, picks=None):
     bed *= 0.105 + 0.045 * np.sin(t * 0.61)
     fx = np.zeros(len(t))
     events = []
+    # Drawn horror shorts use recorded effects (sfx/); everything else keeps the synthesised ones.
+    recorded = _bank(rate) if beats and beats[0][0].startswith("lib_") else None
 
     def cue(at, kind, gain=1):
         start = int(max(at, 0) * rate)
+        if recorded and kind in recorded:
+            clip = recorded[kind]
+            dest = fx[start : start + len(clip)]
+            dest += clip[: len(dest)] * gain
+            events.append(dict(time=round(at, 3), effect=kind))
+            return
         dest = fx[start : start + int(rate * 2.25)]
         x = np.arange(len(dest)) / rate
         noise = rng.standard_normal(len(x))
@@ -170,19 +210,22 @@ def soundtrack(path, beats, starts, picks=None):
         bounds = list(starts) + [t[-1]]
         for at, kind, gain in sound_cues(beats, bounds, picks):
             cue(at, kind, gain)
-        if beats[0][0].startswith("lib_"):
+        if recorded:
             # Library shorts lean on their effects: louder, soft-limited so they never clip the voice.
             fx[:] = 1.9 * np.tanh(fx * 1.6)
+            # A dark room tone and a slow tension drone under the whole story.
+            bed[:] = 0.9 * _loop(recorded["ambience"], len(t)) + 0.7 * _loop(recorded["drone"], len(t))
         # A constant low drone and room tone, so the video is never silent.
-        room = np.convolve(rng.standard_normal(len(t)), np.ones(400) / 400, mode="same")
-        bed = bed * 1.35 + room * 2.2 + 0.05 * np.sin(tau * 36.7 * t) * (0.6 + 0.4 * np.sin(t * 0.21))
+        if not recorded:
+            room = np.convolve(rng.standard_normal(len(t)), np.ones(400) / 400, mode="same")
+            bed = bed * 1.35 + room * 2.2 + 0.05 * np.sin(tau * 36.7 * t) * (0.6 + 0.4 * np.sin(t * 0.21))
     for i, ((name, line), start) in enumerate(zip(beats, starts)):
         if name in mapping:
             cue(start + 0.08, mapping[name])
             if name in ("bell", "earring", "stairs", "handprint"):
                 cue(start + 0.29, mapping[name], 0.57)
-    cue(0.02, "bass", 0.6)
-    cue(t[-1] - 2.32, "bass", 0.86)
+    cue(0.02, "rumble" if recorded else "bass", 0.6)
+    cue(t[-1] - 2.32, "sting" if recorded else "bass", 0.86)
     # Follow 25ms dialogue levels with a smoothed ducking envelope.
     n = max(1, rate // 40)
     env = np.maximum.reduceat(np.abs(voice), np.arange(0, len(t), n))

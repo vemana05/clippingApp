@@ -1,0 +1,844 @@
+{
+ "title": "Professor Fordney and the Valet",
+ "card": {
+  "title": "WHAT GAVE HIM AWAY?",
+  "sub": "Comment your answer"
+ },
+ "card_seconds": 3.0,
+ "colors": {
+  "narrator": "#f4f1e8",
+  "valet": "#f5d547",
+  "fordney": "#9fd0f5"
+ },
+ "voices": {
+  "narrator": {
+   "narrator": true,
+   "voice": "mystery_narrator",
+   "design": "A warm, mature male storyteller with a rich, clear mid-low voice, like an old-time radio mystery narrator. Calm, confident and measured.",
+   "ref": "The rain had stopped by morning, and the old house was very still. Inside the library, two men stood facing each other.",
+   "kokoro": {
+    "voice": "am_onyx",
+    "speed": 0.92
+   }
+  },
+  "valet": {
+   "voice": "valet_wilkins",
+   "design": "A thin, proper English butler in his forties with a crisp British accent. Polite and formal, but a little too quick and nervous, slightly defensive.",
+   "ref": "Very good, sir. I shall see to it at once. The master left early this morning, and I've been rather busy since.",
+   "pace": 1.05,
+   "kokoro": {
+    "voice": "bm_lewis",
+    "speed": 1.0
+   }
+  },
+  "fordney": {
+   "voice": "prof_fordney",
+   "design": "A sharp older American professor in his sixties. Dry, calm and precise, quietly amused, with a slight rasp. Unhurried.",
+   "ref": "Now, let me see. You say you heard a noise, and the door was open. Interesting. Very interesting indeed.",
+   "pace": 0.96,
+   "kokoro": {
+    "voice": "am_michael",
+    "speed": 0.92
+   }
+  }
+ },
+ "ambience": {
+  "bed": "ambience",
+  "bed_gain": 0.35,
+  "present": "tick",
+  "present_gain": 0.22
+ },
+ "cast": {
+  "valet": {
+   "height": 570,
+   "build": 60,
+   "neckLength": 66,
+   "headSize": 0.92,
+   "head": "long",
+   "hair": "slick",
+   "clothes": "butler",
+   "armLength": 300,
+   "fingers": 26,
+   "colors": {
+    "skin": "#ecc8a6",
+    "skinShade": "#c29d7c",
+    "hair": "#1c1712",
+    "cloth": "#1b1a20",
+    "clothShade": "#2c2b33",
+    "trim": "#1b1a20",
+    "legs": "#1b1a20"
+   }
+  },
+  "fordney": {
+   "height": 520,
+   "build": 76,
+   "neckLength": 50,
+   "headSize": 1.0,
+   "head": "oval",
+   "hair": "side",
+   "glasses": true,
+   "mustache": true,
+   "clothes": "suit",
+   "armLength": 290,
+   "fingers": 26,
+   "colors": {
+    "skin": "#e2b48c",
+    "skinShade": "#b98663",
+    "hair": "#d8d4ca",
+    "cloth": "#7a6247",
+    "clothShade": "#5c4934",
+    "trim": "#8a2a2a",
+    "legs": "#5c4934"
+   }
+  },
+  "walker": {
+   "height": 575,
+   "build": 78,
+   "neckLength": 52,
+   "headSize": 0.98,
+   "head": "square",
+   "hair": "slick",
+   "mustache": true,
+   "hat": "fedora",
+   "clothes": "overcoat",
+   "armLength": 310,
+   "fingers": 26,
+   "colors": {
+    "skin": "#d9a882",
+    "skinShade": "#b0805e",
+    "hair": "#3a2a20",
+    "cloth": "#4b4f5a",
+    "clothShade": "#383b44",
+    "trim": "#6b5a2a",
+    "legs": "#2f2a26"
+   }
+  },
+  "thief": {
+   "height": 560,
+   "build": 70,
+   "neckLength": 54,
+   "headSize": 0.95,
+   "head": "oval",
+   "hair": "none",
+   "hat": "cap",
+   "mask": true,
+   "clothes": "sweater",
+   "armLength": 310,
+   "fingers": 26,
+   "colors": {
+    "skin": "#d9a982",
+    "skinShade": "#b0805e",
+    "hair": "#1d1c20",
+    "cloth": "#26252b",
+    "clothShade": "#1a191e",
+    "trim": "#26252b",
+    "legs": "#1d1c20"
+   }
+  }
+ },
+ "lines": [
+  {
+   "shot": "kitchen_enter",
+   "parts": [
+    [
+     "valet",
+     "Mr. Walker hurried into the kitchen,"
+    ]
+   ],
+   "flash": true,
+   "sfx": [
+    [
+     0.05,
+     "step",
+     0.5
+    ],
+    [
+     0.17,
+     "step",
+     0.55
+    ],
+    [
+     0.29,
+     "step",
+     0.6
+    ],
+    [
+     0.41,
+     "step",
+     0.6
+    ]
+   ],
+   "pause": 0.25
+  },
+  {
+   "shot": "two_shot",
+   "parts": [
+    [
+     "narrator",
+     "said the valet to Professor Fordney,"
+    ]
+   ],
+   "pause": 0.25
+  },
+  {
+   "shot": "kitchen_talk",
+   "parts": [
+    [
+     "valet",
+     "and told me he was called away unexpectedly"
+    ]
+   ],
+   "flash": true,
+   "sfx": [
+    [
+     0.2,
+     "metal",
+     0.35
+    ]
+   ],
+   "pause": 0.2
+  },
+  {
+   "shot": "kitchen_talk",
+   "parts": [
+    [
+     "valet",
+     "and that I was to go to his library and take the money he had won last night to the bank."
+    ]
+   ],
+   "opt": {
+    "point": true
+   },
+   "flash": true,
+   "then": {
+    "shot": "money_table",
+    "word": "money"
+   },
+   "sfx": [
+    [
+     0.6,
+     "paper",
+     0.5
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "valet",
+     "I was busy,"
+    ],
+    [
+     "narrator",
+     "he continued,"
+    ]
+   ],
+   "opt": {
+    "who": "valet",
+    "brows": "flat",
+    "lx": 0.6,
+    "zoom": 2.2
+   },
+   "pause": 0.2
+  },
+  {
+   "shot": "hall_walk",
+   "parts": [
+    [
+     "valet",
+     "but in about five minutes I went through the hall,"
+    ]
+   ],
+   "opt": {
+    "stop": 0.85
+   },
+   "flash": true,
+   "sfx": [
+    [
+     0.0,
+     "step",
+     0.45
+    ],
+    [
+     0.1,
+     "step",
+     0.45
+    ],
+    [
+     0.2,
+     "step",
+     0.45
+    ],
+    [
+     0.3,
+     "step",
+     0.45
+    ],
+    [
+     0.4,
+     "step",
+     0.45
+    ],
+    [
+     0.5,
+     "step",
+     0.45
+    ],
+    [
+     0.6,
+     "step",
+     0.45
+    ],
+    [
+     0.7,
+     "step",
+     0.45
+    ],
+    [
+     0.8,
+     "step",
+     0.45
+    ]
+   ],
+   "pause": 0.2
+  },
+  {
+   "shot": "door_listen",
+   "parts": [
+    [
+     "valet",
+     "and, thinking I heard a noise, I stopped and listened at the study door."
+    ]
+   ],
+   "flash": true,
+   "sfx": [
+    [
+     0.12,
+     "creak",
+     0.35
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "door_gap",
+   "parts": [
+    [
+     "valet",
+     "There was someone moving about."
+    ]
+   ],
+   "opt": {
+    "shadow": true
+   },
+   "flash": true,
+   "sfx": [
+    [
+     0.15,
+     "step",
+     0.4
+    ],
+    [
+     0.4,
+     "step",
+     0.45
+    ],
+    [
+     0.62,
+     "wood",
+     0.3
+    ]
+   ],
+   "pause": 0.4
+  },
+  {
+   "shot": "door_gap",
+   "parts": [
+    [
+     "valet",
+     "The door was open."
+    ]
+   ],
+   "opt": {
+    "push": true
+   },
+   "flash": true,
+   "sfx": [
+    [
+     0.3,
+     "creak",
+     0.7
+    ]
+   ],
+   "pause": 0.35
+  },
+  {
+   "shot": "peek",
+   "parts": [
+    [
+     "valet",
+     "As I peered around it, I saw a masked man, gun in hand, hesitating near the fireplace."
+    ]
+   ],
+   "flash": true,
+   "sfx": [
+    [
+     0.35,
+     "sting",
+     0.45
+    ],
+    [
+     0.4,
+     "heart",
+     0.6
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "thief_table",
+   "parts": [
+    [
+     "valet",
+     "Then he went over to the table in the center of the room, picked up the stacks of ten- and twenty-dollar bills,"
+    ]
+   ],
+   "flash": true,
+   "sfx": [
+    [
+     0.3,
+     "paper",
+     0.5
+    ],
+    [
+     0.47,
+     "paper",
+     0.5
+    ],
+    [
+     0.64,
+     "paper",
+     0.5
+    ],
+    [
+     0.8,
+     "paper",
+     0.5
+    ]
+   ],
+   "pause": 0.2
+  },
+  {
+   "shot": "thief_window",
+   "parts": [
+    [
+     "valet",
+     "and left by the window."
+    ]
+   ],
+   "flash": true,
+   "sfx": [
+    [
+     0.12,
+     "step",
+     0.4
+    ],
+    [
+     0.24,
+     "step",
+     0.4
+    ],
+    [
+     0.36,
+     "wood",
+     0.8
+    ],
+    [
+     0.6,
+     "whoosh",
+     0.5
+    ],
+    [
+     0.72,
+     "thump",
+     0.6
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "shot": "phone",
+   "parts": [
+    [
+     "valet",
+     "I called the police immediately and gave them a description."
+    ]
+   ],
+   "flash": true,
+   "sfx": [
+    [
+     0.03,
+     "metal",
+     0.4
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "fordney",
+     "Exactly what time was that?"
+    ],
+    [
+     "narrator",
+     "asked Fordney."
+    ]
+   ],
+   "opt": {
+    "who": "fordney",
+    "brows": "flat",
+    "lx": -0.5,
+    "zoom": 2.1
+   },
+   "pause": 0.3
+  },
+  {
+   "shot": "clock",
+   "parts": [
+    [
+     "valet",
+     "Just about ten o’clock, sir."
+    ]
+   ],
+   "opt": {
+    "time": "10:00"
+   },
+   "flash": true,
+   "sfx": [
+    [
+     0.0,
+     "tick",
+     0.5
+    ],
+    [
+     0.16666666666666666,
+     "tick",
+     0.5
+    ],
+    [
+     0.3333333333333333,
+     "tick",
+     0.5
+    ],
+    [
+     0.5,
+     "tick",
+     0.5
+    ],
+    [
+     0.6666666666666666,
+     "tick",
+     0.5
+    ],
+    [
+     0.8333333333333334,
+     "tick",
+     0.5
+    ]
+   ],
+   "pause": 0.35
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "fordney",
+     "Had you been in the library before that, this morning?"
+    ]
+   ],
+   "opt": {
+    "who": "fordney",
+    "brows": "flat",
+    "lx": -0.6,
+    "zoom": 2.2
+   },
+   "pause": 0.3
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "valet",
+     "No, I hadn’t."
+    ]
+   ],
+   "opt": {
+    "who": "valet",
+    "brows": "flat",
+    "lx": 0.7,
+    "zoom": 2.3
+   },
+   "pause": 0.35
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "fordney",
+     "Were you in your master’s room today?"
+    ]
+   ],
+   "opt": {
+    "who": "fordney",
+    "brows": "narrow",
+    "lx": -0.7,
+    "zoom": 2.45,
+    "glint": 0.6
+   },
+   "pause": 0.3
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "valet",
+     "No. What’s that got to do with it?"
+    ]
+   ],
+   "opt": {
+    "who": "valet",
+    "brows": "flat",
+    "brows_to": "angry",
+    "snap": 0.08,
+    "lx": 0.7,
+    "zoom": 2.45,
+    "sweat": 0.1
+   },
+   "sfx": [
+    [
+     0.06,
+     "thump",
+     0.3
+    ]
+   ],
+   "pause": 0.35
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "fordney",
+     "Nothing,"
+    ],
+    [
+     "narrator",
+     "murmured Fordney,"
+    ],
+    [
+     "fordney",
+     "nothing at all! Does your master gamble often?"
+    ]
+   ],
+   "opt": {
+    "who": "fordney",
+    "brows": "flat",
+    "brows_to": "raised",
+    "snap": 0.55,
+    "lx": -0.2,
+    "lx_to": -0.7,
+    "zoom": 2.25
+   },
+   "pause": 0.3
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "valet",
+     "I don’t think so."
+    ]
+   ],
+   "opt": {
+    "who": "valet",
+    "brows": "worried",
+    "lx": 0.8,
+    "zoom": 2.4,
+    "sweat": 0.3,
+    "dart": true
+   },
+   "pause": 0.3
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "fordney",
+     "How much did he win last night?"
+    ]
+   ],
+   "opt": {
+    "who": "fordney",
+    "brows": "narrow",
+    "lx": -0.7,
+    "zoom": 2.5
+   },
+   "pause": 0.3
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "valet",
+     "He didn’t say."
+    ]
+   ],
+   "opt": {
+    "who": "valet",
+    "brows": "worried",
+    "lx": 0.9,
+    "ly": 0.3,
+    "zoom": 2.55,
+    "sweat": 0.55
+   },
+   "pause": 0.4
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "fordney",
+     "Humph,"
+    ],
+    [
+     "narrator",
+     "said Fordney, as he pointed to a bill on the floor,"
+    ],
+    [
+     "fordney",
+     "the thief dropped one."
+    ]
+   ],
+   "opt": {
+    "who": "fordney",
+    "brows": "raised",
+    "lx": -0.3,
+    "ly": 0.7,
+    "zoom": 2.3
+   },
+   "then": {
+    "shot": "bill",
+    "word": "pointed",
+    "opt": {
+     "who": "fordney"
+    }
+   },
+   "sfx": [
+    [
+     0.45,
+     "paper",
+     0.45
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "wide",
+   "parts": [
+    [
+     "fordney",
+     "I see your master has quite a library,"
+    ],
+    [
+     "narrator",
+     "he continued, glancing around the large, beautifully furnished room."
+    ]
+   ],
+   "pause": 0.35
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "fordney",
+     "Do you read much, Wilkins?"
+    ]
+   ],
+   "opt": {
+    "who": "fordney",
+    "brows": "flat",
+    "lx": -0.7,
+    "zoom": 2.3
+   },
+   "pause": 0.3
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "valet",
+     "A bit, sir."
+    ]
+   ],
+   "opt": {
+    "who": "valet",
+    "brows": "worried",
+    "lx": 0.8,
+    "zoom": 2.5,
+    "sweat": 0.7
+   },
+   "pause": 0.45
+  },
+  {
+   "shot": "close",
+   "parts": [
+    [
+     "fordney",
+     "Did you ever read, “Honesty is the best policy”?"
+    ]
+   ],
+   "opt": {
+    "who": "fordney",
+    "brows": "raised",
+    "lx": -0.7,
+    "zoom": 2.4,
+    "push": 1.22,
+    "glint": 0.72
+   },
+   "sfx": [
+    [
+     0.9,
+     "rumble",
+     0.5
+    ]
+   ],
+   "pause": 0.25
+  },
+  {
+   "shot": "close",
+   "parts": [],
+   "opt": {
+    "who": "valet",
+    "brows": "worried",
+    "eyes": "wide",
+    "lx": 0.9,
+    "ly": 0.2,
+    "zoom": 2.7,
+    "push": 1.08,
+    "sweat": 0.85,
+    "dart": true
+   },
+   "sfx": [
+    [
+     0.0,
+     "heart",
+     0.8
+    ]
+   ],
+   "pause": 1.6
+  }
+ ]
+}

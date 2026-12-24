@@ -1,0 +1,1882 @@
+{
+ "title": "The Dead Internet — Part 2",
+ "colors": {
+  "me": "#f4f1e8",
+  "me_dead": "#cfd8e0",
+  "hex1": "#7fe08c",
+  "hex2": "#ff8f7a",
+  "bin1": "#f2c38f",
+  "bin2": "#b9c8ff"
+ },
+ "voices": {
+  "me": {
+   "narrator": true,
+   "voice": "net_me",
+   "design": "An American man in his late twenties telling a true scary story to a friend late at night. Hushed, uneasy and natural, conversational, slightly breathy, never theatrical.",
+   "ref": "I didn't think anything of it at first. It was late, the room was dark, and the only light was coming from my screen.",
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 0.95
+   }
+  },
+  "me_dead": {
+   "voice": "net_me",
+   "design": "An American man in his late twenties telling a true scary story to a friend late at night. Hushed, uneasy and natural, conversational, slightly breathy, never theatrical.",
+   "ref": "I didn't think anything of it at first. It was late, the room was dark, and the only light was coming from my screen.",
+   "echo": 0.3,
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 0.95
+   }
+  },
+  "hex1": {
+   "voice": "net_hex1",
+   "design": "A cheerful, curious little American boy about eight years old. Bright, quick and friendly, a little hollow and far away.",
+   "ref": "Hey, look! Somebody new is here. Can you hear me? I've been waiting a really long time.",
+   "echo": 0.18,
+   "pace": 1.05,
+   "kokoro": {
+    "voice": "af_sky",
+    "speed": 1.05
+   }
+  },
+  "bin1": {
+   "voice": "net_bin1",
+   "design": "A kind, gentle elderly woman in her late seventies with a soft, warm, slightly shaky voice, like a loving grandmother.",
+   "ref": "Now, now, sweetheart, don't you fret. Let's give him a little time. He'll come around, you'll see.",
+   "echo": 0.18,
+   "pace": 0.95,
+   "kokoro": {
+    "voice": "bf_isabella",
+    "speed": 0.92
+   }
+  },
+  "hex2": {
+   "voice": "net_hex2",
+   "design": "A gruff, stern older man from the eighteen hundreds, deep and gravelly, old-fashioned and suspicious, speaking slowly.",
+   "ref": "Mind yourself, boy. We don't know who he is, nor what he wants with us. I'll not trust a stranger.",
+   "echo": 0.18,
+   "pace": 0.95,
+   "kokoro": {
+    "voice": "bm_george",
+    "speed": 0.9
+   }
+  },
+  "bin2": {
+   "voice": "net_bin2",
+   "design": "A frightened young American woman in her early twenties, trembling and pleading, on the edge of tears, soft and breathy.",
+   "ref": "Please, I don't understand what's happening. Where am I? I just want to go home. Please help me.",
+   "echo": 0.18,
+   "kokoro": {
+    "voice": "af_nicole",
+    "speed": 1.0
+   }
+  }
+ },
+ "cast": {
+  "me": {
+   "height": 560,
+   "build": 70,
+   "neckLength": 54,
+   "headSize": 0.98,
+   "head": "oval",
+   "hair": "slick",
+   "clothes": "sweater",
+   "armLength": 300,
+   "fingers": 26,
+   "colors": {
+    "skin": "#e3bb98",
+    "skinShade": "#b98f6e",
+    "hair": "#2b211a",
+    "cloth": "#3b4652",
+    "clothShade": "#2c353f",
+    "trim": "#3b4652",
+    "legs": "#24272e"
+   }
+  },
+  "girl": {
+   "height": 530,
+   "build": 56,
+   "neckLength": 56,
+   "headSize": 0.95,
+   "head": "oval",
+   "hair": "stringy",
+   "clothes": "dress",
+   "armLength": 290,
+   "fingers": 24,
+   "colors": {
+    "skin": "#c9b6ad",
+    "skinShade": "#a08f88",
+    "hair": "#1a1414",
+    "cloth": "#d8d2c8",
+    "clothShade": "#b0a89c",
+    "trim": "#7a1c1c",
+    "legs": "#c9b6ad"
+   }
+  },
+  "child": {
+   "height": 360,
+   "build": 52,
+   "neckLength": 34,
+   "headSize": 1.12,
+   "head": "round",
+   "hair": "shaggy",
+   "clothes": "shirt",
+   "armLength": 200,
+   "fingers": 22,
+   "colors": {
+    "skin": "#d8c0ae",
+    "skinShade": "#b29c8b",
+    "hair": "#6b4a2a",
+    "cloth": "#4f7a5a",
+    "clothShade": "#3b5e44",
+    "trim": "#4f7a5a",
+    "legs": "#3a3a44"
+   }
+  },
+  "grandma": {
+   "height": 490,
+   "build": 66,
+   "neckLength": 44,
+   "headSize": 0.98,
+   "head": "round",
+   "hair": "bun",
+   "glasses": true,
+   "clothes": "dress",
+   "armLength": 270,
+   "fingers": 24,
+   "colors": {
+    "skin": "#dcc4b4",
+    "skinShade": "#b49d8d",
+    "hair": "#d9d6d0",
+    "cloth": "#6a4d6e",
+    "clothShade": "#523b56",
+    "trim": "#e0d6c4",
+    "legs": "#dcc4b4"
+   }
+  },
+  "oldman": {
+   "height": 560,
+   "build": 74,
+   "neckLength": 50,
+   "headSize": 1.0,
+   "head": "square",
+   "hair": "side",
+   "mustache": true,
+   "hat": "fedora",
+   "clothes": "overcoat",
+   "armLength": 300,
+   "fingers": 26,
+   "colors": {
+    "skin": "#d2b8a4",
+    "skinShade": "#aa907c",
+    "hair": "#8a8580",
+    "cloth": "#3d3428",
+    "clothShade": "#2c251c",
+    "trim": "#5a4a30",
+    "legs": "#2a2520"
+   }
+  }
+ },
+ "ambience": {
+  "bed": "hum",
+  "bed_gain": 0.22
+ },
+ "lines": [
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "As I asked myself this question, the ping of a new message popped up on message board."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "still",
+    "ping": 0.55
+   },
+   "sfx": [
+    [
+     0.55,
+     "ping",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "code": "48 65 27 73 20 62 61 63 6B 21 20 43 61 6E 20 79 6F 75 20 73 65 65 20 75 73 3F",
+      "at": 0.03
+     }
+    ],
+    "push": true
+   },
+   "sfx": [
+    [
+     0.03,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 2.4,
+   "shown": "48 65 27 73 20 62 61 63 6B 21 20 43 61 6E 20 79 6F 75 20 73 65 65 20 75 73 3F"
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex1",
+     "“He’s back! Can you see us?”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "He's back! Can you see us?",
+      "at": 0.02,
+      "dec": 0.12,
+      "code": "48 65 27 73 20 62 61 63 6B 21 20 43 61 6E 20 79 6F 75 20 73 65 65 20 75 73 3F"
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "I sat there staring at the message board more than confused."
+    ]
+   ],
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.35,
+    "eyes": "wide"
+   }
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "I noticed that it looked like different people talking in the message board with at least four different people."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": null,
+      "code": "48 65 27 73 20 62 61 63 6B 21",
+      "at": 0.05
+     },
+     {
+      "who": "BIN-1",
+      "code": "01000011 01100001 01101110 00100000 01111001 01101111 01110101",
+      "at": 0.2,
+      "text": null
+     },
+     {
+      "who": "HEX-2",
+      "code": "49 73 20 69 74 20 68 69 6D 3F",
+      "at": 0.35,
+      "text": null
+     },
+     {
+      "who": "BIN-2",
+      "code": "01001000 01100101 01101100 01101100 01101111 00111111",
+      "at": 0.5,
+      "text": null
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.05,
+     "ping",
+     0.25
+    ],
+    [
+     0.2,
+     "ping",
+     0.25
+    ],
+    [
+     0.35,
+     "ping",
+     0.25
+    ],
+    [
+     0.49999999999999994,
+     "ping",
+     0.25
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "Two in Hexadecimal and two in Binary, one of them being the “newbie”."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": null,
+      "code": "48 65 27 73 20 62 61 63 6B 21",
+      "at": 0
+     },
+     {
+      "who": "BIN-1",
+      "code": "01000011 01100001 01101110 00100000 01111001 01101111 01110101",
+      "at": 0,
+      "text": null
+     },
+     {
+      "who": "HEX-2",
+      "code": "49 73 20 69 74 20 68 69 6D 3F",
+      "at": 0,
+      "text": null
+     },
+     {
+      "who": "BIN-2",
+      "code": "01001000 01100101 01101100 01101100 01101111 00111111",
+      "at": 0,
+      "text": null
+     }
+    ]
+   }
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "(for sake of brevity I will write out the responses in text with a designation of who may be talking next to the responses)"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "He's back!",
+      "code": "48 65 27 73 20 62 61 63 6B 21",
+      "at": 0,
+      "dec": 0.1
+     },
+     {
+      "who": "BIN-1",
+      "code": "01000011 01100001 01101110 00100000 01111001 01101111 01110101",
+      "at": 0,
+      "text": "Can you",
+      "dec": 0.25
+     },
+     {
+      "who": "HEX-2",
+      "code": "49 73 20 69 74 20 68 69 6D 3F",
+      "at": 0,
+      "text": "Is it him?",
+      "dec": 0.4
+     },
+     {
+      "who": "BIN-2",
+      "code": "01001000 01100101 01101100 01101100 01101111 00111111",
+      "at": 0,
+      "text": "Hello?",
+      "dec": 0.5499999999999999
+     }
+    ]
+   }
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "I then decided that I would do the one thing I promised I would never do on the Deep Web, and I began to type."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "type"
+   },
+   "sfx": [
+    [
+     0.7,
+     "typing",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "“This is all very funny, but who the hell are you and how did you get past my security?”"
+    ]
+   ],
+   "opt": {
+    "kind": "compose",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "He's back! Can you see us?",
+      "at": 0,
+      "dec": 0,
+      "code": "48 65 27 73 20 62 61 63 6B 21 20 43 61 6E 20 79 6F 75 20 73 65 65 20 75 73 3F"
+     }
+    ],
+    "typed": "This is all very funny, but who the hell are you and how did you get past my security?",
+    "type_from": 0.04,
+    "type_to": 0.85
+   },
+   "sfx": [
+    [
+     0.04,
+     "typing",
+     0.4
+    ],
+    [
+     0.88,
+     "enter",
+     0.4
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "Almost immediately multiple messages popped up, too fast to have read my message and typed the reply, especially in code."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "code": "48 65 20 63 61 6E 20 73 65 65 20 75 73 21",
+      "at": 0.05
+     },
+     {
+      "who": "BIN-1",
+      "code": "01001000 01101111 01110111 00100000 01101001 01110011 00100000 01110100 01101000 01101001 01110011 00100000 01110000 01101111 01110011 01110011 01101001 01100010 01101100 01100101 00111111",
+      "at": 0.13
+     },
+     {
+      "who": "HEX-2",
+      "code": "49 74 20 73 68 6F 75 6C 64 6E 27 74 20 62 65 2C 20 77 65 27 72 65 20 64 65 61 64",
+      "at": 0.21000000000000002
+     },
+     {
+      "who": "HEX-1",
+      "code": "48 69 20 74 68 65 72 65 20 77 68 61 74 27 73 20 79 6F 75 72 20 6E 61 6D 65 3F",
+      "at": 0.29
+     }
+    ],
+    "glitch": true
+   },
+   "sfx": [
+    [
+     0.05,
+     "ping",
+     0.3
+    ],
+    [
+     0.13,
+     "ping",
+     0.3
+    ],
+    [
+     0.21000000000000002,
+     "ping",
+     0.3
+    ],
+    [
+     0.29,
+     "ping",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex1",
+     "“He can see us!”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "He's back! Can you see us?",
+      "at": 0,
+      "dec": 0,
+      "code": "48 65 27 73 20 62 61 63 6B 21 20 43 61 6E 20 79 6F 75 20 73 65 65 20 75 73 3F"
+     },
+     {
+      "who": "YOU",
+      "text": "This is all very funny, but who the hell are you and how did you get past my security?",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "He can see us!",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin1",
+     "“How is this possible?”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "YOU",
+      "text": "This is all very funny, but who the hell are you and how did you get past my security?",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "He can see us!",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "How is this possible?",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“It shouldn’t be, we’re dead”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "He can see us!",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "How is this possible?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "It shouldn't be, we're dead",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex1",
+     "“Hi there what’s your name?”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "BIN-1",
+      "text": "How is this possible?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "It shouldn't be, we're dead",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "Hi there what's your name?",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“Don’t be so friendly, how do we know he’s a friend”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-2",
+      "text": "It shouldn't be, we're dead",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "Hi there what's your name?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "Don't be so friendly, how do we know he's a friend",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin2",
+     "“I still don’t understand what do you mean I’m dead?”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "Hi there what's your name?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "Don't be so friendly, how do we know he's a friend",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-2",
+      "text": "I still don't understand what do you mean I'm dead?",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“There’s not much else to it, you died and now you’re here. I’m more concerned with what he’s doing here”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-2",
+      "text": "Don't be so friendly, how do we know he's a friend",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-2",
+      "text": "I still don't understand what do you mean I'm dead?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "There's not much else to it, you died and now you're here. I'm more concerned with what he's doing here",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "The messages continued to be fighting with each other while I struggled to keep up with the decoding."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "type",
+    "ping": 0.2
+   },
+   "sfx": [
+    [
+     0.2,
+     "ping",
+     0.3
+    ],
+    [
+     0.45,
+     "ping",
+     0.3
+    ],
+    [
+     0.7,
+     "ping",
+     0.3
+    ],
+    [
+     0.3,
+     "typing",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex1",
+     "“Do you think he has trouble reading and that’s why he hasn’t said anything?”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "BIN-2",
+      "text": "I still don't understand what do you mean I'm dead?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "There's not much else to it, you died and now you're here. I'm more concerned with what he's doing here",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "Do you think he has trouble reading and that's why he hasn't said anything?",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin1",
+     "“No look he’s writing on something else, let’s give him a bit to catch up”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-2",
+      "text": "There's not much else to it, you died and now you're here. I'm more concerned with what he's doing here",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "Do you think he has trouble reading and that's why he hasn't said anything?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "No look he's writing on something else, let's give him a bit to catch up",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "The color must have drained from my face when I read the most recent message."
+    ]
+   ],
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.4,
+    "drain": true
+   },
+   "sfx": [
+    [
+     0.4,
+     "heart",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "They could see me… but I couldn’t see them."
+    ]
+   ],
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.55,
+    "push": 1.15,
+    "eyes": "wide",
+    "dart": true
+   },
+   "sfx": [
+    [
+     0.5,
+     "sting",
+     0.45
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "How? This computer didn’t have a webcam. How could they see me?"
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "still",
+    "zoom": 1.2
+   },
+   "pause": 0.6
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "“You can see me? How, I don’t have a webcam on this computer? Did you jump devices? Seriously this isn’t funny!”"
+    ]
+   ],
+   "opt": {
+    "kind": "compose",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "Do you think he has trouble reading and that's why he hasn't said anything?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "No look he's writing on something else, let's give him a bit to catch up",
+      "at": 0,
+      "dec": 0
+     }
+    ],
+    "typed": "You can see me? How, I don't have a webcam on this computer? Did you jump devices? Seriously this isn't funny!",
+    "type_from": 0.04,
+    "type_to": 0.85
+   },
+   "sfx": [
+    [
+     0.04,
+     "typing",
+     0.4
+    ],
+    [
+     0.88,
+     "enter",
+     0.4
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“What the hell is he talking about? What’s a webcam?”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "BIN-1",
+      "text": "No look he's writing on something else, let's give him a bit to catch up",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "YOU",
+      "text": "You can see me? How, I don't have a webcam on this computer? Did you jump devices? Seriously this isn't funny!",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "What the hell is he talking about? What's a webcam?",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin2",
+     "“It’s a camera that shows your face on the internet for other people to see”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "YOU",
+      "text": "You can see me? How, I don't have a webcam on this computer? Did you jump devices? Seriously this isn't funny!",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "What the hell is he talking about? What's a webcam?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-2",
+      "text": "It's a camera that shows your face on the internet for other people to see",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“Interesting, the progress people have made in the past 150 years is astounding”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-2",
+      "text": "What the hell is he talking about? What's a webcam?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-2",
+      "text": "It's a camera that shows your face on the internet for other people to see",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "Interesting, the progress people have made in the past 150 years is astounding",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex1",
+     "“Yeah we can see you mister can you not see us?”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "BIN-2",
+      "text": "It's a camera that shows your face on the internet for other people to see",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "Interesting, the progress people have made in the past 150 years is astounding",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "Yeah we can see you mister can you not see us?",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin1",
+     "“I don’t think he can sweetheart, but lets give him some time to respond”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-2",
+      "text": "Interesting, the progress people have made in the past 150 years is astounding",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "Yeah we can see you mister can you not see us?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "I don't think he can sweetheart, but lets give him some time to respond",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "I took the time to think for a second, and wondered if they could see me, can they hear me too?"
+    ]
+   ],
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.3,
+    "dart": true
+   }
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "“Can you all hear me?”"
+    ]
+   ],
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.5,
+    "push": 1.1,
+    "lean": true,
+    "brows": "worried"
+   },
+   "pause": 0.7
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin1",
+     "“looks like he wants to speak. No good sir, we can’t hear you if that is what you asked”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "Yeah we can see you mister can you not see us?",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "I don't think he can sweetheart, but lets give him some time to respond",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "looks like he wants to speak. No good sir, we can't hear you if that is what you asked",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "“Who are all of you”"
+    ]
+   ],
+   "opt": {
+    "kind": "compose",
+    "posts": [
+     {
+      "who": "BIN-1",
+      "text": "I don't think he can sweetheart, but lets give him some time to respond",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "looks like he wants to speak. No good sir, we can't hear you if that is what you asked",
+      "at": 0,
+      "dec": 0
+     }
+    ],
+    "typed": "Who are all of you",
+    "type_from": 0.04,
+    "type_to": 0.85
+   },
+   "sfx": [
+    [
+     0.04,
+     "typing",
+     0.4
+    ],
+    [
+     0.88,
+     "enter",
+     0.4
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "The responses came back as something I could not decode, I tried just about every combination of codes I could think of a yet they still could not work."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "garble": true,
+      "at": 0.05
+     },
+     {
+      "who": "BIN-1",
+      "garble": true,
+      "at": 0.16999999999999998
+     },
+     {
+      "who": "HEX-2",
+      "garble": true,
+      "at": 0.29
+     },
+     {
+      "who": "BIN-2",
+      "garble": true,
+      "at": 0.41
+     }
+    ],
+    "glitch": true
+   },
+   "then": {
+    "shot": "screen",
+    "at": 0.55,
+    "opt": {
+     "kind": "decoder",
+     "code": "▓░ ¤§ ∆Ω ж# ▒¥ ░▓",
+     "mode": "???"
+    }
+   },
+   "sfx": [
+    [
+     0.05,
+     "glitch",
+     0.35
+    ],
+    [
+     0.3,
+     "glitch",
+     0.3
+    ],
+    [
+     0.6,
+     "typing",
+     0.35
+    ],
+    [
+     0.8,
+     "glitch",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "“None of those decoded, did you try to tell me your names?”"
+    ]
+   ],
+   "opt": {
+    "kind": "compose",
+    "posts": [
+     {
+      "who": "BIN-1",
+      "text": "looks like he wants to speak. No good sir, we can't hear you if that is what you asked",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "YOU",
+      "text": "Who are all of you",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     }
+    ],
+    "typed": "None of those decoded, did you try to tell me your names?",
+    "type_from": 0.04,
+    "type_to": 0.85
+   },
+   "sfx": [
+    [
+     0.04,
+     "typing",
+     0.4
+    ],
+    [
+     0.88,
+     "enter",
+     0.4
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“What do you mean decoded, it’s as simple of a name as"
+    ],
+    [
+     "static",
+     "(REDACTED)”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "YOU",
+      "text": "Who are all of you",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "YOU",
+      "text": "None of those decoded, did you try to tell me your names?",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "What do you mean decoded, it's as simple of a name as ▇▇▇▇▇▇",
+      "code": "57 68 61 74 20 64 6F 20 79 6F 75 20 6D 65 61 6E 20 64 65 63 6F 64 65 64 2C 20 69 74 27 73 20 61 73 20 73 69 6D 70 6C 65 20 6F 66 20 61 20 6E 61 6D 65 20 61 73 20 ▓▓ ▓▓ ▓▓ ▓▓ ▓▓",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "“Whatever it is you all type is in code, can we please move to English?”"
+    ]
+   ],
+   "opt": {
+    "kind": "compose",
+    "posts": [
+     {
+      "who": "YOU",
+      "text": "None of those decoded, did you try to tell me your names?",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-2",
+      "text": "What do you mean decoded, it's as simple of a name as ▇▇▇▇▇▇",
+      "code": "57 68 61 74 20 64 6F 20 79 6F 75 20 6D 65 61 6E 20 64 65 63 6F 64 65 64 2C 20 69 74 27 73 20 61 73 20 73 69 6D 70 6C 65 20 6F 66 20 61 20 6E 61 6D 65 20 61 73 20 ▓▓ ▓▓ ▓▓ ▓▓ ▓▓",
+      "at": 0,
+      "dec": 0
+     }
+    ],
+    "typed": "Whatever it is you all type is in code, can we please move to English?",
+    "type_from": 0.04,
+    "type_to": 0.85
+   },
+   "sfx": [
+    [
+     0.04,
+     "typing",
+     0.4
+    ],
+    [
+     0.88,
+     "enter",
+     0.4
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex1",
+     "“He’s funny what does he mean code? Like a Spy I want to be a Spy!”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-2",
+      "text": "What do you mean decoded, it's as simple of a name as ▇▇▇▇▇▇",
+      "code": "57 68 61 74 20 64 6F 20 79 6F 75 20 6D 65 61 6E 20 64 65 63 6F 64 65 64 2C 20 69 74 27 73 20 61 73 20 73 69 6D 70 6C 65 20 6F 66 20 61 20 6E 61 6D 65 20 61 73 20 ▓▓ ▓▓ ▓▓ ▓▓ ▓▓",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "YOU",
+      "text": "Whatever it is you all type is in code, can we please move to English?",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "He's funny what does he mean code? Like a Spy I want to be a Spy!",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin1",
+     "“There must be some trouble with communicating with the living”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "YOU",
+      "text": "Whatever it is you all type is in code, can we please move to English?",
+      "plain": true,
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "HEX-1",
+      "text": "He's funny what does he mean code? Like a Spy I want to be a Spy!",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "There must be some trouble with communicating with the living",
+      "at": 0.02,
+      "dec": 0.12
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin2",
+     "“Please, my name is"
+    ],
+    [
+     "static",
+     "(REDACTED),"
+    ],
+    [
+     "bin2",
+     "please tell my family I love them”"
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "HEX-1",
+      "text": "He's funny what does he mean code? Like a Spy I want to be a Spy!",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-1",
+      "text": "There must be some trouble with communicating with the living",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-2",
+      "text": "Please, my name is ▇▇▇▇▇▇, please tell my family I love them",
+      "code": "01010000 01101100 01100101 01100001 01110011 01100101 00101100 00100000 01101101 01111001 00100000 01101110 01100001 01101101 01100101 00100000 01101001 01110011 00100000 ▓▓▓▓▓▓▓▓ ▓▓▓▓▓▓▓▓ 00101100 00100000 01110000 01101100 01100101 01100001 01110011 01100101 00100000 01110100 01100101 01101100 01101100 00100000 01101101 01111001 00100000 01100110 01100001 01101101 01101001 01101100 01111001 00100000 01001001 00100000 01101100 01101111 01110110 01100101 00100000 01110100 01101000 01100101 01101101",
+      "at": 0.02,
+      "dec": 0.1
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.02,
+     "ping",
+     0.3
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "“I’m sorry I still can’t see your name, but what is with this game of being dead? Is this an ARG?”"
+    ]
+   ],
+   "opt": {
+    "kind": "compose",
+    "posts": [
+     {
+      "who": "BIN-1",
+      "text": "There must be some trouble with communicating with the living",
+      "at": 0,
+      "dec": 0
+     },
+     {
+      "who": "BIN-2",
+      "text": "Please, my name is ▇▇▇▇▇▇, please tell my family I love them",
+      "code": "01010000 01101100 01100101 01100001 01110011 01100101 00101100 00100000 01101101 01111001 00100000 01101110 01100001 01101101 01100101 00100000 01101001 01110011 00100000 ▓▓▓▓▓▓▓▓ ▓▓▓▓▓▓▓▓ 00101100 00100000 01110000 01101100 01100101 01100001 01110011 01100101 00100000 01110100 01100101 01101100 01101100 00100000 01101101 01111001 00100000 01100110 01100001 01101101 01101001 01101100 01111001 00100000 01001001 00100000 01101100 01101111 01110110 01100101 00100000 01110100 01101000 01100101 01101101",
+      "at": 0,
+      "dec": 0
+     }
+    ],
+    "typed": "I'm sorry I still can't see your name, but what is with this game of being dead? Is this an ARG?",
+    "type_from": 0.04,
+    "type_to": 0.85
+   },
+   "sfx": [
+    [
+     0.04,
+     "typing",
+     0.4
+    ],
+    [
+     0.88,
+     "enter",
+     0.4
+    ]
+   ],
+   "pause": 0.9
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "I waited for some time and nothing happened."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "still"
+   },
+   "sfx": [
+    [
+     0.2,
+     "tick",
+     0.25
+    ],
+    [
+     0.5,
+     "tick",
+     0.25
+    ],
+    [
+     0.8,
+     "tick",
+     0.25
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "I figured it was a mistake, that it was just a silly little game I stumbled upon."
+    ]
+   ],
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.25
+   }
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "I refreshed the page waiting to see if anything new came up, and the page was gone and as hard as I tried I couldn’t find it again."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [],
+    "gone": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "tap",
+     0.35
+    ],
+    [
+     0.35,
+     "glitch",
+     0.4
+    ],
+    [
+     0.7,
+     "tap",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "I completed my boot down sequence and decided to call it a night."
+    ]
+   ],
+   "opt": {
+    "kind": "terminal",
+    "rows": [
+     "> clearing cache",
+     "> closing tor circuit",
+     "> vpn ........ disconnected",
+     "> shutting down ..."
+    ]
+   },
+   "sfx": [
+    [
+     0.1,
+     "typing",
+     0.35
+    ],
+    [
+     0.85,
+     "powerdown",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "reflection",
+   "parts": [
+    [
+     "me",
+     "As the monitor turned black I could have sworn I saw the image of a young woman, bloodied and broken right behind me in the reflection."
+    ]
+   ],
+   "opt": {
+    "off": 0.08,
+    "ghost": 0.5
+   },
+   "sfx": [
+    [
+     0.05,
+     "powerdown",
+     0.3
+    ],
+    [
+     0.5,
+     "sting",
+     0.6
+    ],
+    [
+     0.55,
+     "hiss",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "turned",
+   "parts": [
+    [
+     "me",
+     "I spin around faster than I have in my whole life to the solace of my empty room."
+    ]
+   ],
+   "sfx": [
+    [
+     0.05,
+     "whoosh",
+     0.55
+    ],
+    [
+     0.12,
+     "creak",
+     0.3
+    ]
+   ],
+   "pause": 0.9
+  }
+ ],
+ "card": {
+  "title": "FOLLOW FOR PART 3",
+  "sub": "It gets worse"
+ },
+ "card_seconds": 3.0
+}

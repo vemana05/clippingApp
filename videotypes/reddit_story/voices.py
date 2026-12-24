@@ -49,14 +49,37 @@ def speak_as(line,voice,d,speed=1.0,pitch=1.0,echo=0.0):
     ffmpeg('-i','speech.wav','-af',filters,'-ac','1','-ar','24000','-f','s16le','master.raw',cwd=d)
 
 QWEN_PY=ROOT/'.bin'/'tts-venv'/'bin'/'python'
-QWEN_CACHE=Path.home()/'.cache'/'huggingface'/'hub'/'models--mlx-community--Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16'
+HUB=Path.home()/'.cache'/'huggingface'/'hub'
+QWEN_CACHE=HUB/'models--mlx-community--Qwen3-TTS-12Hz-1.7B-Base-bf16'
+DESIGN_CACHE=HUB/'models--mlx-community--Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16'
+# One fixed reference recording per character: every line copies this voice.
+REF_DIR=Path(__file__).with_name('voices')
+REF_TEXT=dict(
+    narrator="It was late, and the whole house was quiet. Somewhere downstairs, a floorboard creaked, and I held my breath.",
+    mom="Sweetie, it's late. Go to sleep now, okay? I'll be right here in the chair, all night.",
+    dad="Hey, buddy. It's late, lights off now. I'm right here in the chair, okay?",
+    grandpa="Now listen to me, kiddo. You stay in that bed tonight, and don't you make a sound.",
+    creature="I know you're awake. I can hear you breathing in the dark.",
+    monster_stranger="Good evening. Please, don't get up. I've been standing here for a while already.",
+    monster_hollow="There you are. I counted every breath you took. You missed one.",
+    monster_rougarou="I can smell you under that blanket. You smell like you're about to run.",
+    monster_llorona="Is that you? Oh, my baby, you're so cold. Come here. Come to the water.",
+    monster_scarecrow="Hold still. The birds hold still, right before. Just like that.",
+)
+
+def _have(cache):
+    # A model counts only once its weights are fully downloaded.
+    return any(cache.glob('snapshots/*/model.safetensors'))
+
+def ref_text(name):
+    return REF_TEXT.get(name.split('-')[0],REF_TEXT['narrator'])
 
 def qwen_ready():
-    return QWEN_PY.exists() and QWEN_CACHE.exists()
+    return QWEN_PY.exists() and _have(QWEN_CACHE)
 
 def BACKEND():
     """Which engine voices the drawn shorts; part of the voice cache key."""
-    return 'qwen-design-1' if qwen_ready() else 'kokoro-1'
+    return 'qwen-clone-1' if qwen_ready() else 'kokoro-1'
 
 class _Qwen:
     """One long-lived voice server process (it exits by itself when idle)."""
@@ -70,13 +93,13 @@ class _Qwen:
         if not first or not json.loads(first).get('ready'):
             self.proc.kill();self.proc=None
             raise RuntimeError('voice server did not start')
-    def say(self,text,instruct,seed,out):
+    def ask(self,**job):
         import json
         with self.lock:
             for attempt in range(2):
                 if self.proc is None or self.proc.poll() is not None:self._start()
                 try:
-                    self.proc.stdin.write(json.dumps(dict(text=text,instruct=instruct,seed=seed,out=str(out)))+'\n')
+                    self.proc.stdin.write(json.dumps(job)+'\n')
                     self.proc.stdin.flush()
                     reply=self.proc.stdout.readline()
                     if reply:break
@@ -88,12 +111,14 @@ class _Qwen:
 
 QWEN=_Qwen()
 
-def _instruct(speaker):
-    words=speaker.get('design','')
-    mood=speaker.get('mood')
-    if mood:words+=f' Delivery: {mood}.'
-    if speaker.get('whisper'):words+=' Whispering, very quietly.'
-    return words
+def reference(name,design):
+    """The character's fixed voice recording, designed once from its description and then kept."""
+    ref=REF_DIR/f'{name}.wav'
+    if not ref.exists():
+        if not _have(DESIGN_CACHE):raise RuntimeError(f'no reference voice for {name}')
+        REF_DIR.mkdir(exist_ok=True)
+        QWEN.ask(design=True,text=ref_text(name),instruct=design,seed=7,out=str(ref))
+    return ref
 
 def _kokoro(text,speaker):
     import numpy as np
@@ -107,14 +132,18 @@ def _kokoro(text,speaker):
     return x
 
 def perform(text,speaker,folder):
-    """Float samples at 24 kHz of one speaker saying text."""
-    import numpy as np,zlib,soundfile
+    """Float samples at 24 kHz of one speaker saying text, always in that character's one voice."""
+    import numpy as np,soundfile
     if qwen_ready():
         out=Path(folder)/'qwen_part.wav'
-        # Same seed for the same character keeps their voice steady across lines.
-        seed=zlib.crc32(speaker.get('id','narrator').split('_')[0].encode())
+        name=(speaker.get('voice') or speaker.get('id','narrator').split('_')[0]).replace(' ','_')
+        design=speaker.get('design','')
+        if speaker.get('whisper'):
+            # A whisper is its own fixed recording of the same character, whispering.
+            name,design=name+'-whisper',design+' Whispering very softly and breathily, barely voiced, close to the ear.'
         try:
-            QWEN.say(text,_instruct(speaker),seed,out)
+            ref=reference(name,design)
+            QWEN.ask(text=text,ref_audio=str(ref),ref_text=ref_text(name),seed=1,out=str(out))
             x,rate=soundfile.read(str(out),dtype='float32')
             if x.ndim>1:x=x.mean(axis=1)
             if rate!=24000:x=np.interp(np.arange(0,len(x),rate/24000),np.arange(len(x)),x).astype('float32')

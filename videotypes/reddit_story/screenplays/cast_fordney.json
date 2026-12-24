@@ -1,0 +1,10 @@
+{
+  "valet": {"height": 570, "build": 60, "neckLength": 66, "headSize": 0.92, "head": "long", "hair": "slick", "clothes": "butler", "armLength": 300, "fingers": 26,
+            "colors": {"skin": "#ecc8a6", "skinShade": "#c29d7c", "hair": "#1c1712", "cloth": "#1b1a20", "clothShade": "#2c2b33", "trim": "#1b1a20", "legs": "#1b1a20"}},
+  "fordney": {"height": 520, "build": 76, "neckLength": 50, "headSize": 1.0, "head": "oval", "hair": "side", "glasses": true, "mustache": true, "clothes": "suit", "armLength": 290, "fingers": 26,
+              "colors": {"skin": "#e2b48c", "skinShade": "#b98663", "hair": "#d8d4ca", "cloth": "#7a6247", "clothShade": "#5c4934", "trim": "#8a2a2a", "legs": "#5c4934"}},
+  "walker": {"height": 575, "build": 78, "neckLength": 52, "headSize": 0.98, "head": "square", "hair": "slick", "mustache": true, "hat": "fedora", "clothes": "overcoat", "armLength": 310, "fingers": 26,
+             "colors": {"skin": "#d9a882", "skinShade": "#b0805e", "hair": "#3a2a20", "cloth": "#4b4f5a", "clothShade": "#383b44", "trim": "#6b5a2a", "legs": "#2f2a26"}},
+  "thief": {"height": 560, "build": 70, "neckLength": 54, "headSize": 0.95, "head": "oval", "hair": "none", "hat": "cap", "mask": true, "clothes": "sweater", "armLength": 310, "fingers": 26,
+            "colors": {"skin": "#d9a982", "skinShade": "#b0805e", "hair": "#1d1c20", "cloth": "#26252b", "clothShade": "#1a191e", "trim": "#26252b", "legs": "#1d1c20"}}
+}

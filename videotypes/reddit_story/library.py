@@ -459,6 +459,25 @@ def hush(sleeve, cover=1.0):
     )
 
 
+def pov_hush(sleeve, cover=1.0):
+    """Your point of view: the person beside you reaches toward you and their hand closes over your
+    mouth. The arm comes from their own shoulder; the hand grows as it nears the camera."""
+    k = max(0.0, min(1.0, cover))
+    sc = 0.45 + 0.75 * k
+    cx, cy = 150 + 80 * k, 600 + 150 * k
+    wx, wy = cx - 95 * sc, cy + 10 * sc
+    fingers = "".join(
+        f'<rect x="55" y="{-62 + n * 34}" width="{120 - abs(n - 1.5) * 14:.0f}" height="30" rx="15" fill="{SKIN}" stroke="{SKIN_SHADE}" stroke-width="3"/>'
+        for n in range(4))
+    return (
+        f'<path d="M95 560 L165 575 L{wx + 25 * sc:.0f} {wy + 40 * sc:.0f} L{wx - 25 * sc:.0f} {wy - 45 * sc:.0f}Z" fill="{sleeve}"/>'
+        f'<g transform="translate({cx:.0f} {cy:.0f}) scale({sc:.3f})">'
+        f'<path d="M-40 -60 Q-110 -90 -120 -40" stroke="{SKIN_SHADE}" stroke-width="34" stroke-linecap="round" fill="none"/>'
+        f'<ellipse cx="0" cy="0" rx="105" ry="80" fill="{SKIN}" stroke="{SKIN_SHADE}" stroke-width="3"/>'
+        + fingers + "</g>"
+    )
+
+
 # ---------------------------------------------------------------- cards
 
 def step_label(text):

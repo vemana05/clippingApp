@@ -255,7 +255,13 @@ def scenes(beats, cues, duration, dest, log, boundaries=None, paintings=None):
 
         story = paintings[0]["story"]
         log("Animating scenes")
-        movie, stills = draw_short(beats, starts, dest, log, story)
+        from . import kit, tales
+
+        if kit.available() or tales.is_tale(story):
+            movie, stills = kit.render(beats, starts, dest, log, story, cues)
+        else:
+            movie, stills = draw_short(beats, starts, dest, log, story)
+        story = {k: v for k, v in story.items() if not k.startswith("_")}
         shots = [
             dict(narration=line, picture=name[4:], shot_type=name, image=stills.get(name[4:]),
                  start_frame=starts[i], frames=starts[i + 1] - starts[i])

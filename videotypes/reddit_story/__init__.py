@@ -186,7 +186,8 @@ def generate(settings,out_dir,log=print):
             boundaries=json.loads((d/"beats.json").read_text())
             log("Mixing dialogue, ambience and scene effects")
             library=settings["beats"][0][0].startswith("lib_")
-            picks=settings["paintings"][0]["story"] if library else [(x or {}).get("anim") for x in settings.get("paintings") or []] or None
+            if library: shutil.copy(d/"voice.wav",d/"dialogue.wav")  # clean dialogue drives the characters' jaws
+            picks=dict(settings["paintings"][0]["story"],_words=cues) if library else [(x or {}).get("anim") for x in settings.get("paintings") or []] or None
             effects=soundtrack(d/"voice.wav",settings["beats"],boundaries,picks)
         elif mystery:score(d/"voice.wav")
         if not cues: raise ValueError("Please include spoken words.")
@@ -198,6 +199,10 @@ def generate(settings,out_dir,log=print):
         if settings.get("beats"):
             captions=d/"words.ass"
             captions.write_text(captions.read_text().replace("1,7,4,5,95,125,0,1","1,7,4,2,112,154,250,1"))
+            from . import kit
+            if library and kit.available():
+                # The horror kit draws its own captions, colored by speaker.
+                captions.write_text("".join(l for l in captions.read_text().splitlines(True) if not l.startswith("Dialogue:")))
         shutil.copy(ROOT/"fonts/Montserrat-Black.ttf",d)
         bg=settings.get("background")
         motion=""
@@ -208,7 +213,10 @@ def generate(settings,out_dir,log=print):
             inputs=["-stream_loop","-1","-i",Path(bg).resolve()]
         elif settings.get("beats"):
             from .cartoon import scenes
-            inputs,motion=scenes(settings["beats"],cues,duration,dest,log,boundaries,settings.get("paintings"))
+            paintings=settings.get("paintings")
+            if library and paintings:
+                paintings=[dict(paintings[0],story=dict(paintings[0]["story"],_dir=str(d)))]+list(paintings[1:])
+            inputs,motion=scenes(settings["beats"],cues,duration,dest,log,boundaries,paintings)
         elif mystery:
             from .illustrate import scenes
             inputs,motion=scenes(cues,duration,dest,log)
@@ -217,6 +225,8 @@ def generate(settings,out_dir,log=print):
         target=dest/"story.mp4"
         log("Rendering vertical video")
         finish=",fade=t=out:st=%.4f:d=1.45"%(duration-1.45) if boundaries else ""
+        from . import kit
+        kit_drawn=library and kit.available()  # the kit already draws dark; dimming again hides its detail
         if boundaries and settings["beats"][0][0].startswith("lib_"):
             finish=",fade=t=out:st=%.4f:d=0.4"%(duration-0.4)
         export=ffmpeg
@@ -224,7 +234,7 @@ def generate(settings,out_dir,log=print):
             from .services import encode
             export=functools.partial(encode,duration=duration,log=log)
         export(*inputs,"-i","voice.wav","-map","0:v:0","-map","1:a:0","-t",str(duration),
-               "-vf",motion+"fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,eq=brightness=-0.08,ass=words.ass:fontsdir=."+finish,
+               "-vf",motion+"fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"+("" if kit_drawn else "eq=brightness=-0.08,")+"ass=words.ass:fontsdir=."+finish,
                "-af","loudnorm=I=-14:TP=-1.5:LRA=11","-ar","48000","-c:v","libx264","-preset","veryfast","-crf","17" if boundaries else "19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-movflags","+faststart",d/"finished.mp4",cwd=d)
         import json,datetime
         meta=dict(video_type=TYPE_ID,source=settings.get("source") or "pasted",hook_text=re.split(r'(?<=[.!?])\s+',text)[0],

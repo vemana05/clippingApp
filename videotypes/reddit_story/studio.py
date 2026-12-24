@@ -29,7 +29,7 @@ def start():
         if not saved(parent) or not (output/parent/"storyboard.json").exists():abort(404)
         from .shorts import ORDER
         sections={k[4:]:v.strip() for k,v in request.form.items()
-                  if k.startswith("sec_") and k[4:] in ORDER and v.strip()}
+                  if k.startswith("sec_") and (k[4:] in ORDER or re.fullmatch(r"s\d\d_[a-z_]+",k[4:])) and v.strip()}  # tales name their own sections
         changes={int(k[5:]):v.strip() for k,v in request.form.items()
                  if re.fullmatch(r"shot_\d{1,4}",k) and v.strip()}
         if sections:

@@ -1,0 +1,662 @@
+{
+ "title": "The Dead Internet — Part 3",
+ "colors": {
+  "me": "#f4f1e8",
+  "me_dead": "#cfd8e0",
+  "hex1": "#7fe08c",
+  "hex2": "#ff8f7a",
+  "bin1": "#f2c38f",
+  "bin2": "#b9c8ff"
+ },
+ "voices": {
+  "me": {
+   "narrator": true,
+   "voice": "net_me",
+   "design": "An American man in his late twenties telling a true scary story to a friend late at night. Hushed, uneasy and natural, conversational, slightly breathy, never theatrical.",
+   "ref": "I didn't think anything of it at first. It was late, the room was dark, and the only light was coming from my screen.",
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 0.95
+   }
+  },
+  "me_dead": {
+   "voice": "net_me",
+   "design": "An American man in his late twenties telling a true scary story to a friend late at night. Hushed, uneasy and natural, conversational, slightly breathy, never theatrical.",
+   "ref": "I didn't think anything of it at first. It was late, the room was dark, and the only light was coming from my screen.",
+   "echo": 0.3,
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 0.95
+   }
+  },
+  "hex1": {
+   "voice": "net_hex1",
+   "design": "A cheerful, curious little American boy about eight years old. Bright, quick and friendly, a little hollow and far away.",
+   "ref": "Hey, look! Somebody new is here. Can you hear me? I've been waiting a really long time.",
+   "echo": 0.18,
+   "pace": 1.05,
+   "kokoro": {
+    "voice": "af_sky",
+    "speed": 1.05
+   }
+  },
+  "bin1": {
+   "voice": "net_bin1",
+   "design": "A kind, gentle elderly woman in her late seventies with a soft, warm, slightly shaky voice, like a loving grandmother.",
+   "ref": "Now, now, sweetheart, don't you fret. Let's give him a little time. He'll come around, you'll see.",
+   "echo": 0.18,
+   "pace": 0.95,
+   "kokoro": {
+    "voice": "bf_isabella",
+    "speed": 0.92
+   }
+  },
+  "hex2": {
+   "voice": "net_hex2",
+   "design": "A gruff, stern older man from the eighteen hundreds, deep and gravelly, old-fashioned and suspicious, speaking slowly.",
+   "ref": "Mind yourself, boy. We don't know who he is, nor what he wants with us. I'll not trust a stranger.",
+   "echo": 0.18,
+   "pace": 0.95,
+   "kokoro": {
+    "voice": "bm_george",
+    "speed": 0.9
+   }
+  },
+  "bin2": {
+   "voice": "net_bin2",
+   "design": "A frightened young American woman in her early twenties, trembling and pleading, on the edge of tears, soft and breathy.",
+   "ref": "Please, I don't understand what's happening. Where am I? I just want to go home. Please help me.",
+   "echo": 0.18,
+   "kokoro": {
+    "voice": "af_nicole",
+    "speed": 1.0
+   }
+  }
+ },
+ "cast": {
+  "me": {
+   "height": 560,
+   "build": 70,
+   "neckLength": 54,
+   "headSize": 0.98,
+   "head": "oval",
+   "hair": "slick",
+   "clothes": "sweater",
+   "armLength": 300,
+   "fingers": 26,
+   "colors": {
+    "skin": "#e3bb98",
+    "skinShade": "#b98f6e",
+    "hair": "#2b211a",
+    "cloth": "#3b4652",
+    "clothShade": "#2c353f",
+    "trim": "#3b4652",
+    "legs": "#24272e"
+   }
+  },
+  "girl": {
+   "height": 530,
+   "build": 56,
+   "neckLength": 56,
+   "headSize": 0.95,
+   "head": "oval",
+   "hair": "stringy",
+   "clothes": "dress",
+   "armLength": 290,
+   "fingers": 24,
+   "colors": {
+    "skin": "#c9b6ad",
+    "skinShade": "#a08f88",
+    "hair": "#1a1414",
+    "cloth": "#d8d2c8",
+    "clothShade": "#b0a89c",
+    "trim": "#7a1c1c",
+    "legs": "#c9b6ad"
+   }
+  },
+  "child": {
+   "height": 360,
+   "build": 52,
+   "neckLength": 34,
+   "headSize": 1.12,
+   "head": "round",
+   "hair": "shaggy",
+   "clothes": "shirt",
+   "armLength": 200,
+   "fingers": 22,
+   "colors": {
+    "skin": "#d8c0ae",
+    "skinShade": "#b29c8b",
+    "hair": "#6b4a2a",
+    "cloth": "#4f7a5a",
+    "clothShade": "#3b5e44",
+    "trim": "#4f7a5a",
+    "legs": "#3a3a44"
+   }
+  },
+  "grandma": {
+   "height": 490,
+   "build": 66,
+   "neckLength": 44,
+   "headSize": 0.98,
+   "head": "round",
+   "hair": "bun",
+   "glasses": true,
+   "clothes": "dress",
+   "armLength": 270,
+   "fingers": 24,
+   "colors": {
+    "skin": "#dcc4b4",
+    "skinShade": "#b49d8d",
+    "hair": "#d9d6d0",
+    "cloth": "#6a4d6e",
+    "clothShade": "#523b56",
+    "trim": "#e0d6c4",
+    "legs": "#dcc4b4"
+   }
+  },
+  "oldman": {
+   "height": 560,
+   "build": 74,
+   "neckLength": 50,
+   "headSize": 1.0,
+   "head": "square",
+   "hair": "side",
+   "mustache": true,
+   "hat": "fedora",
+   "clothes": "overcoat",
+   "armLength": 300,
+   "fingers": 26,
+   "colors": {
+    "skin": "#d2b8a4",
+    "skinShade": "#aa907c",
+    "hair": "#8a8580",
+    "cloth": "#3d3428",
+    "clothShade": "#2c251c",
+    "trim": "#5a4a30",
+    "legs": "#2a2520"
+   }
+  }
+ },
+ "ambience": {
+  "bed": "hum",
+  "bed_gain": 0.22
+ },
+ "lines": [
+  {
+   "shot": "bed",
+   "parts": [
+    [
+     "me",
+     "My dreams that night were full of night terror after night terror."
+    ]
+   ],
+   "opt": {
+    "terror": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "drone",
+     0.35
+    ],
+    [
+     0.5,
+     "heart",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "dream",
+   "parts": [
+    [
+     "me",
+     "I can’t tell you how many times I died in my dreams, hanging, gunshot, drowning."
+    ]
+   ],
+   "opt": {
+    "kind": "hang"
+   },
+   "then": [
+    {
+     "shot": "dream",
+     "word": "gunshot,",
+     "opt": {
+      "kind": "gun"
+     }
+    },
+    {
+     "shot": "dream",
+     "word": "drowning.",
+     "opt": {
+      "kind": "drown"
+     }
+    }
+   ],
+   "sfx": [
+    [
+     0.55,
+     "creak",
+     0.5
+    ],
+    [
+     0.75,
+     "thump",
+     0.6
+    ],
+    [
+     0.9,
+     "water",
+     0.5
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "bed",
+   "parts": [
+    [
+     "me",
+     "I felt it all and awoke in a cold sweat."
+    ]
+   ],
+   "opt": {
+    "awake": true
+   },
+   "sfx": [
+    [
+     0.3,
+     "breath",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "For just a moment, it almost felt like I was being watched from my computer."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "still",
+    "show": "board",
+    "zoom": 1.15
+   },
+   "sfx": [
+    [
+     0.4,
+     "hum",
+     0.35
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "bed",
+   "parts": [
+    [
+     "me",
+     "I tried my best to go back to sleep but sleep availed me the rest of the night."
+    ]
+   ],
+   "opt": {
+    "awake": true
+   },
+   "sfx": [
+    [
+     0.2,
+     "tick",
+     0.25
+    ],
+    [
+     0.5,
+     "tick",
+     0.25
+    ],
+    [
+     0.8,
+     "tick",
+     0.25
+    ]
+   ]
+  },
+  {
+   "shot": "car",
+   "parts": [
+    [
+     "me",
+     "The next morning I got into my car to get into work, not the most exciting thing in the world but something I needed to do and I was running late."
+    ]
+   ],
+   "opt": {
+    "speed": 1
+   },
+   "sfx": [
+    [
+     0.02,
+     "door",
+     0.4
+    ],
+    [
+     0.1,
+     "engine",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "car",
+   "parts": [
+    [
+     "me",
+     "I had to hurry and was probably rushing too much because I could have sworn I saw that same bloodied young woman on the side of the road."
+    ]
+   ],
+   "opt": {
+    "speed": 1.5,
+    "girl": 0.6,
+    "crash": 0.93
+   },
+   "then": {
+    "shot": "car_face",
+    "word": "bloodied",
+    "opt": {}
+   },
+   "sfx": [
+    [
+     0.0,
+     "engine",
+     0.45
+    ],
+    [
+     0.6,
+     "sting",
+     0.55
+    ],
+    [
+     0.93,
+     "crash",
+     0.8
+    ]
+   ],
+   "pause": 0.2
+  },
+  {
+   "shot": "void",
+   "parts": [
+    [
+     "me",
+     "Black"
+    ]
+   ],
+   "pause": 1.0
+  },
+  {
+   "shot": "void",
+   "parts": [
+    [
+     "me",
+     "Nothing"
+    ]
+   ],
+   "pause": 0.9
+  },
+  {
+   "shot": "void",
+   "parts": [
+    [
+     "me",
+     "No feeling"
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "shot": "void",
+   "parts": [
+    [
+     "me",
+     "No smell"
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "shot": "void",
+   "parts": [
+    [
+     "me",
+     "No taste"
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "shot": "void",
+   "parts": [
+    [
+     "me",
+     "Nothing"
+    ]
+   ],
+   "sfx": [
+    [
+     0.3,
+     "drone",
+     0.4
+    ]
+   ],
+   "pause": 1.0
+  },
+  {
+   "shot": "void",
+   "parts": [
+    [
+     "me_dead",
+     "“What’s going on I can’t see?”"
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "shot": "company",
+   "parts": [
+    [
+     "hex2",
+     "“Well, well, well look at this familiar newbie”"
+    ]
+   ],
+   "opt": {
+    "who": [
+     "child",
+     "grandma",
+     "oldman",
+     "girl",
+     "me"
+    ]
+   },
+   "sfx": [
+    [
+     0.05,
+     "sting",
+     0.45
+    ]
+   ],
+   "pause": 0.9
+  },
+  {
+   "shot": "company",
+   "parts": [
+    [
+     "me_dead",
+     "I told you it’s worse than you thought."
+    ]
+   ],
+   "opt": {
+    "who": [
+     "child",
+     "grandma",
+     "oldman",
+     "girl",
+     "me"
+    ]
+   }
+  },
+  {
+   "shot": "board_void",
+   "parts": [
+    [
+     "me_dead",
+     "Don’t know why I can talk to you in English when the others can’t."
+    ]
+   ],
+   "opt": {
+    "typed": "Don't know why I can talk to you in English when the others can't."
+   },
+   "sfx": [
+    [
+     0.05,
+     "typing",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "company",
+   "parts": [
+    [
+     "static",
+     "(REDACTED)"
+    ],
+    [
+     "me_dead",
+     "want’s me to tell you she says hi and can’t wait to meet you."
+    ]
+   ],
+   "opt": {
+    "who": [
+     "girl",
+     "me"
+    ]
+   },
+   "pause": 0.7
+  },
+  {
+   "shot": "board_void",
+   "parts": [
+    [
+     "me_dead",
+     "We don’t really know what causes it but apparently reading this is going to bring you here when you finally kick the bucket."
+    ]
+   ],
+   "opt": {
+    "typed": "reading this is going to bring you here"
+   },
+   "sfx": [
+    [
+     0.1,
+     "typing",
+     0.35
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "company",
+   "parts": [
+    [
+     "me_dead",
+     "It’s not all bad, we keep each other in good company."
+    ]
+   ]
+  },
+  {
+   "shot": "void",
+   "parts": [
+    [
+     "me_dead",
+     "But."
+    ]
+   ],
+   "pause": 0.9
+  },
+  {
+   "shot": "hunger",
+   "parts": [
+    [
+     "me_dead",
+     "There’s something else here."
+    ]
+   ],
+   "sfx": [
+    [
+     0.1,
+     "rumble",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "hunger",
+   "parts": [
+    [
+     "me_dead",
+     "We can’t see it. We can’t hear it."
+    ]
+   ],
+   "sfx": [
+    [
+     0.3,
+     "breath",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "hunger",
+   "parts": [
+    [
+     "me_dead",
+     "But we feel it looking at us, and the best way to describe it, is hungry."
+    ]
+   ],
+   "sfx": [
+    [
+     0.6,
+     "growl",
+     0.55
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "shot": "board_void",
+   "parts": [
+    [
+     "me_dead",
+     "I’m sorry to have done this to you, but please. Help us."
+    ]
+   ],
+   "opt": {
+    "typed": "please. Help us."
+   },
+   "sfx": [
+    [
+     0.1,
+     "typing",
+     0.35
+    ],
+    [
+     0.95,
+     "glitch_long",
+     0.5
+    ]
+   ],
+   "pause": 1.2
+  }
+ ]
+}

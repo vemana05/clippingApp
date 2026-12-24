@@ -1,0 +1,4 @@
+node_modules/
+out/
+# Frames from other creators' videos: style reference only, never commit.
+ref/

@@ -179,7 +179,11 @@ def part(text, speaker, folder):
     """One spoken part as float samples plus caption times; cached by text and voice."""
     from .voices import perform, BACKEND
 
-    key = hashlib.sha1(json.dumps([BACKEND(), text, speaker], sort_keys=True).encode()).hexdigest()[:20]
+    from . import monster_voice
+
+    monster = speaker.get("monster")
+    marks = [BACKEND(), text, speaker] + ([monster_voice.VERSION] if monster else [])
+    key = hashlib.sha1(json.dumps(marks, sort_keys=True).encode()).hexdigest()[:20]
     hit = cache_dir() / f"{key}.npz"
     if hit.exists():
         data = np.load(hit, allow_pickle=False)
@@ -194,10 +198,14 @@ def part(text, speaker, folder):
     words = _align(said, dry)
     if len(words) == len(shown):
         words = [(t, c) for (t, _), c in zip(words, shown) if c is not None]
-    wet = _effects(dry, speaker.get("pitch", 1.0), speaker.get("echo", 0.0), folder)
-    scale = len(wet) / max(1, len(dry)) if speaker.get("pitch", 1.0) != 1 else 1.0
-    words = [(t * scale, w) for t, w in words]
-    x = _level(wet.astype("float32"), -21 if speaker.get("whisper") else -18)
+    if monster:
+        wet, words = monster_voice.make(dry, words, monster, seed=len(text), hard=bool(speaker.get("hard")))
+        x = _level(wet, -17)
+    else:
+        wet = _effects(dry, speaker.get("pitch", 1.0), speaker.get("echo", 0.0), folder)
+        scale = len(wet) / max(1, len(dry)) if speaker.get("pitch", 1.0) != 1 else 1.0
+        words = [(t * scale, w) for t, w in words]
+        x = _level(wet.astype("float32"), -21 if speaker.get("whisper") else -18)
     np.savez(hit, x=x, t=np.array([t for t, _ in words]), w=np.array([w for _, w in words]))
     return x, words
 
@@ -205,7 +213,7 @@ def part(text, speaker, folder):
 def track(beats, story, folder, speakers, log=print):
     """Write folder/voice.wav and beats.json; return (caption cues, duration, section starts)."""
     edits = story.get("edits") or {}
-    out, cues, starts = [], [], []
+    out, cues, starts, parts = [], [], [], []
     at = 0
     for n, (art, line) in enumerate(beats):
         role = art[4:]
@@ -220,10 +228,12 @@ def track(beats, story, folder, speakers, log=print):
                 at += int(gap * RATE)
             x, words = part(text, speaker, folder)
             cues += [(at / RATE + t, w) for t, w in words]
+            parts.append(dict(start=at / RATE, end=(at + len(x)) / RATE, speaker=speaker.get("id", "narrator")))
             out.append(x)
             at += len(x)
             prev = speaker
-        pause = PAUSE.get(role, 0.4) + float((edits.get(role) or {}).get("pause", 0))
+        # Free-form stories (tales.py) bring their own pauses.
+        pause = PAUSE.get(role, (story.get("pauses") or {}).get(role, 0.4)) +  float((edits.get(role) or {}).get("pause", 0))
         pause = max(0.15, min(4.0, pause))
         out.append(np.zeros(int(pause * RATE), "float32"))
         at += int(pause * RATE)
@@ -232,5 +242,6 @@ def track(beats, story, folder, speakers, log=print):
         w.setparams((1, 2, RATE, 0, "NONE", ""))
         w.writeframes(pcm)
     (folder / "beats.json").write_text(json.dumps(starts))
+    (folder / "parts.json").write_text(json.dumps(parts))
     cues = [(t, w) for t, w in cues if re.search(r"[A-Za-z0-9]", w)]
     return cues, at / RATE, starts

@@ -1,0 +1,1671 @@
+{
+ "title": "The Dead Internet — Part 1",
+ "colors": {
+  "me": "#f4f1e8",
+  "me_dead": "#cfd8e0",
+  "hex1": "#7fe08c",
+  "hex2": "#ff8f7a",
+  "bin1": "#f2c38f",
+  "bin2": "#b9c8ff"
+ },
+ "voices": {
+  "me": {
+   "narrator": true,
+   "voice": "net_me",
+   "design": "An American man in his late twenties telling a true scary story to a friend late at night. Hushed, uneasy and natural, conversational, slightly breathy, never theatrical.",
+   "ref": "I didn't think anything of it at first. It was late, the room was dark, and the only light was coming from my screen.",
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 0.95
+   }
+  },
+  "me_dead": {
+   "voice": "net_me",
+   "design": "An American man in his late twenties telling a true scary story to a friend late at night. Hushed, uneasy and natural, conversational, slightly breathy, never theatrical.",
+   "ref": "I didn't think anything of it at first. It was late, the room was dark, and the only light was coming from my screen.",
+   "echo": 0.3,
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 0.95
+   }
+  },
+  "hex1": {
+   "voice": "net_hex1",
+   "design": "A cheerful, curious little American boy about eight years old. Bright, quick and friendly, a little hollow and far away.",
+   "ref": "Hey, look! Somebody new is here. Can you hear me? I've been waiting a really long time.",
+   "echo": 0.18,
+   "pace": 1.05,
+   "kokoro": {
+    "voice": "af_sky",
+    "speed": 1.05
+   }
+  },
+  "bin1": {
+   "voice": "net_bin1",
+   "design": "A kind, gentle elderly woman in her late seventies with a soft, warm, slightly shaky voice, like a loving grandmother.",
+   "ref": "Now, now, sweetheart, don't you fret. Let's give him a little time. He'll come around, you'll see.",
+   "echo": 0.18,
+   "pace": 0.95,
+   "kokoro": {
+    "voice": "bf_isabella",
+    "speed": 0.92
+   }
+  },
+  "hex2": {
+   "voice": "net_hex2",
+   "design": "A gruff, stern older man from the eighteen hundreds, deep and gravelly, old-fashioned and suspicious, speaking slowly.",
+   "ref": "Mind yourself, boy. We don't know who he is, nor what he wants with us. I'll not trust a stranger.",
+   "echo": 0.18,
+   "pace": 0.95,
+   "kokoro": {
+    "voice": "bm_george",
+    "speed": 0.9
+   }
+  },
+  "bin2": {
+   "voice": "net_bin2",
+   "design": "A frightened young American woman in her early twenties, trembling and pleading, on the edge of tears, soft and breathy.",
+   "ref": "Please, I don't understand what's happening. Where am I? I just want to go home. Please help me.",
+   "echo": 0.18,
+   "kokoro": {
+    "voice": "af_nicole",
+    "speed": 1.0
+   }
+  }
+ },
+ "cast": {
+  "me": {
+   "height": 560,
+   "build": 70,
+   "neckLength": 54,
+   "headSize": 0.98,
+   "head": "oval",
+   "hair": "slick",
+   "clothes": "sweater",
+   "armLength": 300,
+   "fingers": 26,
+   "colors": {
+    "skin": "#e3bb98",
+    "skinShade": "#b98f6e",
+    "hair": "#2b211a",
+    "cloth": "#3b4652",
+    "clothShade": "#2c353f",
+    "trim": "#3b4652",
+    "legs": "#24272e"
+   }
+  },
+  "girl": {
+   "height": 530,
+   "build": 56,
+   "neckLength": 56,
+   "headSize": 0.95,
+   "head": "oval",
+   "hair": "stringy",
+   "clothes": "dress",
+   "armLength": 290,
+   "fingers": 24,
+   "colors": {
+    "skin": "#c9b6ad",
+    "skinShade": "#a08f88",
+    "hair": "#1a1414",
+    "cloth": "#d8d2c8",
+    "clothShade": "#b0a89c",
+    "trim": "#7a1c1c",
+    "legs": "#c9b6ad"
+   }
+  },
+  "child": {
+   "height": 360,
+   "build": 52,
+   "neckLength": 34,
+   "headSize": 1.12,
+   "head": "round",
+   "hair": "shaggy",
+   "clothes": "shirt",
+   "armLength": 200,
+   "fingers": 22,
+   "colors": {
+    "skin": "#d8c0ae",
+    "skinShade": "#b29c8b",
+    "hair": "#6b4a2a",
+    "cloth": "#4f7a5a",
+    "clothShade": "#3b5e44",
+    "trim": "#4f7a5a",
+    "legs": "#3a3a44"
+   }
+  },
+  "grandma": {
+   "height": 490,
+   "build": 66,
+   "neckLength": 44,
+   "headSize": 0.98,
+   "head": "round",
+   "hair": "bun",
+   "glasses": true,
+   "clothes": "dress",
+   "armLength": 270,
+   "fingers": 24,
+   "colors": {
+    "skin": "#dcc4b4",
+    "skinShade": "#b49d8d",
+    "hair": "#d9d6d0",
+    "cloth": "#6a4d6e",
+    "clothShade": "#523b56",
+    "trim": "#e0d6c4",
+    "legs": "#dcc4b4"
+   }
+  },
+  "oldman": {
+   "height": 560,
+   "build": 74,
+   "neckLength": 50,
+   "headSize": 1.0,
+   "head": "square",
+   "hair": "side",
+   "mustache": true,
+   "hat": "fedora",
+   "clothes": "overcoat",
+   "armLength": 300,
+   "fingers": 26,
+   "colors": {
+    "skin": "#d2b8a4",
+    "skinShade": "#aa907c",
+    "hair": "#8a8580",
+    "cloth": "#3d3428",
+    "clothShade": "#2c251c",
+    "trim": "#5a4a30",
+    "legs": "#2a2520"
+   }
+  }
+ },
+ "ambience": {
+  "bed": "hum",
+  "bed_gain": 0.22
+ },
+ "lines": [
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "I imagine you already know about “Dead Internet Theory”, if not let me summarize."
+    ]
+   ],
+   "opt": {
+    "pc": "normal",
+    "zoom": 1.3,
+    "push": 1.1
+   },
+   "sfx": [
+    [
+     0.0,
+     "hum",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "Essentially, it’s the idea that the responses and interactions you see on media on the internet is nothing but bots and there are far fewer people on the internet than what it looks like."
+    ]
+   ],
+   "opt": {
+    "kind": "video",
+    "title": "new video",
+    "comments": [
+     {
+      "name": "user8812",
+      "text": "Awesome video",
+      "likes": 2,
+      "bot": true
+     },
+     {
+      "name": "real_person_44",
+      "text": "Very cool",
+      "likes": 1,
+      "bot": true
+     },
+     {
+      "name": "acct_00913",
+      "text": "Need to share",
+      "likes": 3,
+      "bot": true
+     }
+    ],
+    "flood": true
+   },
+   "sfx": [
+    [
+     0.3,
+     "ping",
+     0.25
+    ],
+    [
+     0.6,
+     "ping",
+     0.25
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "All the likes, comments, and reposts are nothing but fake people."
+    ]
+   ],
+   "opt": {
+    "kind": "photo",
+    "title": "new post",
+    "comments": [
+     {
+      "name": "user8812",
+      "text": "Awesome video",
+      "likes": 2,
+      "bot": true
+     },
+     {
+      "name": "real_person_44",
+      "text": "Very cool",
+      "likes": 1,
+      "bot": true
+     },
+     {
+      "name": "acct_00913",
+      "text": "Need to share",
+      "likes": 3,
+      "bot": true
+     }
+    ],
+    "flood": true
+   },
+   "sfx": [
+    [
+     0.2,
+     "ping",
+     0.25
+    ],
+    [
+     0.5,
+     "ping",
+     0.25
+    ]
+   ]
+  },
+  {
+   "shot": "town",
+   "parts": [
+    [
+     "me",
+     "Meaning we are roaming a world of nothing but the illusion of civilization."
+    ]
+   ],
+   "sfx": [
+    [
+     0.05,
+     "ambience",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "town",
+   "parts": [
+    [
+     "me",
+     "Think of a ghost town, same premise."
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "What if I told you, it’s so much worse than that."
+    ]
+   ],
+   "opt": {
+    "pc": "normal",
+    "zoom": 1.45,
+    "push": 1.15,
+    "brows": "worried"
+   },
+   "sfx": [
+    [
+     0.85,
+     "sting",
+     0.4
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "layers",
+   "parts": [
+    [
+     "me",
+     "It’s pretty common knowledge today that there are “layers” to the internet."
+    ]
+   ],
+   "opt": {
+    "from": 0,
+    "to": 0.1
+   }
+  },
+  {
+   "shot": "layers",
+   "parts": [
+    [
+     "me",
+     "Here we swim about in the surface layers of the internet. Reddit, YouTube, Instagram, all of it lies within this layer."
+    ]
+   ],
+   "opt": {
+    "from": 0.1,
+    "to": 0.2
+   },
+   "sfx": [
+    [
+     0.1,
+     "water",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "layers",
+   "parts": [
+    [
+     "me",
+     "Then there is the “Deep Web” or “Dark Web”, only accessible via browser that can access .tor websites."
+    ]
+   ],
+   "opt": {
+    "from": 0.2,
+    "to": 0.6
+   },
+   "sfx": [
+    [
+     0.1,
+     "whoosh",
+     0.4
+    ],
+    [
+     0.2,
+     "rumble",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "layers",
+   "parts": [
+    [
+     "me",
+     "The most popular being the Onion Browser."
+    ]
+   ],
+   "opt": {
+    "from": 0.6,
+    "to": 0.7
+   }
+  },
+  {
+   "shot": "layers",
+   "parts": [
+    [
+     "me",
+     "This is where things get truly dangerous."
+    ]
+   ],
+   "opt": {
+    "from": 0.7,
+    "to": 0.95
+   },
+   "sfx": [
+    [
+     0.3,
+     "drone",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "I do not recommend browsing these sites unless you know proper, and I do mean proper, internet security."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "still"
+   }
+  },
+  {
+   "shot": "layers",
+   "parts": [
+    [
+     "me",
+     "Windows Security will NOT save you from what lurks in the depth below."
+    ]
+   ],
+   "opt": {
+    "from": 0.95,
+    "to": 1,
+    "shield": true
+   },
+   "sfx": [
+    [
+     0.4,
+     "glitch",
+     0.4
+    ],
+    [
+     0.8,
+     "growl",
+     0.3
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "But I digress, I mentioned that the “Dead Internet Theory” is so much worse than we thought."
+    ]
+   ],
+   "opt": {
+    "pc": "normal",
+    "zoom": 1.3
+   }
+  },
+  {
+   "shot": "bed",
+   "parts": [
+    [
+     "me",
+     "Think back to all the stories of what goes bump in the night, what do they have in common?"
+    ]
+   ],
+   "opt": {
+    "awake": true
+   },
+   "sfx": [
+    [
+     0.45,
+     "knock",
+     0.35
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "company",
+   "parts": [
+    [
+     "me",
+     "The Dead."
+    ]
+   ],
+   "sfx": [
+    [
+     0.0,
+     "sting",
+     0.55
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "shot": "layers",
+   "parts": [
+    [
+     "me",
+     "This is true of the internet."
+    ]
+   ],
+   "opt": {
+    "from": 1,
+    "to": 1
+   }
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "I hadn’t realized what I was seeing at first."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "type"
+   },
+   "sfx": [
+    [
+     0.1,
+     "typing",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "I was browsing the Deep Web, being careful to keep my IP protected with scramblers and a VPN, when I thought I was going crazy."
+    ]
+   ],
+   "opt": {
+    "kind": "terminal",
+    "rows": [
+     "> vpn ........ connected",
+     "> ip scrambler  on",
+     "> relays ..... 3 hops",
+     "> tor circuit  ready",
+     "> opening board ..."
+    ]
+   },
+   "then": {
+    "shot": "face",
+    "word": "crazy",
+    "opt": {
+     "pc": "deep",
+     "zoom": 1.35
+    }
+   },
+   "sfx": [
+    [
+     0.05,
+     "typing",
+     0.35
+    ],
+    [
+     0.4,
+     "enter",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "It started with the normal bot comments."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "text": "Awesome video",
+      "plain": true,
+      "at": 0.05
+     },
+     {
+      "who": "???",
+      "text": "Very cool",
+      "plain": true,
+      "at": 0.25
+     },
+     {
+      "who": "???",
+      "text": "Need to share",
+      "plain": true,
+      "at": 0.45
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.1,
+     "ping",
+     0.25
+    ],
+    [
+     0.35,
+     "ping",
+     0.25
+    ],
+    [
+     0.6,
+     "ping",
+     0.25
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "“Awesome video”, “Very cool”, “Need to share” which struck me as odd, normally these bots don’t get this far into the internet."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "text": "Awesome video",
+      "plain": true,
+      "at": 0
+     },
+     {
+      "who": "???",
+      "text": "Very cool",
+      "plain": true,
+      "at": 0
+     },
+     {
+      "who": "???",
+      "text": "Need to share",
+      "plain": true,
+      "at": 0
+     }
+    ]
+   }
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "Not much ad revenue to be made here."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "still"
+   }
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "Things got weirder and weirder from here."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "text": "Awesome video",
+      "plain": true,
+      "at": 0
+     },
+     {
+      "who": "???",
+      "text": "Very cool",
+      "plain": true,
+      "at": 0
+     },
+     {
+      "who": "???",
+      "text": "Need to share",
+      "plain": true,
+      "at": 0
+     },
+     {
+      "who": "???",
+      "code": "44 6F 20 79 6F 75 20 73 65 65 20 68 69 6D 3F",
+      "at": 0.35
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.35,
+     "ping",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "The comments started to become encrypted or encoded."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "code": "44 6F 20 79 6F 75 20 73 65 65 20 68 69 6D 3F",
+      "at": 0
+     },
+     {
+      "who": "???",
+      "code": "01010111 01101000 01111001 00100000 01100100 01101001 01100100 00100000 01101000 01100101 00100000 01101100 01100101 01100001 01110110 01100101",
+      "at": 0.2
+     },
+     {
+      "who": "???",
+      "code": "57 65 20 68 61 76 65 20 61 20 6E 65 77 62 69 65 2C 20 79 6F 75 27 6C 6C 20 62 65 20 6F 6B 2C 20 79 6F 75 27 72 65 20 64 65 61 64",
+      "at": 0.45
+     }
+    ],
+    "glitch": true
+   },
+   "sfx": [
+    [
+     0.2,
+     "ping",
+     0.3
+    ],
+    [
+     0.45,
+     "ping",
+     0.3
+    ],
+    [
+     0.6,
+     "glitch",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "Bots shouldn’t be capable of that, or at least not these primitive of bots."
+    ]
+   ],
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.3,
+    "brows": "worried"
+   }
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "I thought I had stumbled upon something I shouldn’t have, like a drug trafficking ring or something far more sinister."
+    ]
+   ],
+   "opt": {
+    "pc": "deep",
+    "zoom": 1.4,
+    "push": 1.15,
+    "sweat": true,
+    "dart": true
+   },
+   "sfx": [
+    [
+     0.5,
+     "heart",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "unplug",
+   "parts": [
+    [
+     "me",
+     "I immediately backed out of the sight, took all my precautions and completely unplugged my computer."
+    ]
+   ],
+   "sfx": [
+    [
+     0.72,
+     "powerdown",
+     0.55
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "The next day, on my normal computer (I have two, one for the deep web and one for normal browsing, keeps things safer) I was watching YouTube when I noticed it."
+    ]
+   ],
+   "opt": {
+    "lit": "normal",
+    "pose": "still",
+    "show": "video"
+   },
+   "then": {
+    "shot": "screen",
+    "word": "noticed",
+    "opt": {
+     "kind": "video",
+     "title": "new video",
+     "comments": [
+      {
+       "name": "user8812",
+       "text": "Awesome video",
+       "likes": 2,
+       "bot": true
+      },
+      {
+       "name": "real_person_44",
+       "text": "Very cool",
+       "likes": 1,
+       "bot": true
+      },
+      {
+       "name": "acct_00913",
+       "text": "Need to share",
+       "likes": 3,
+       "bot": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "A bot comment on a Markiplier video, but something was off."
+    ]
+   ],
+   "opt": {
+    "kind": "video",
+    "title": "new video",
+    "comments": [
+     {
+      "name": "user8812",
+      "text": "Awesome video",
+      "likes": 2,
+      "bot": true
+     },
+     {
+      "name": "real_person_44",
+      "text": "Very cool",
+      "likes": 1,
+      "bot": true
+     },
+     {
+      "name": "acct_00913",
+      "text": "Need to share",
+      "likes": 3,
+      "bot": true
+     },
+     {
+      "name": "acct_31337",
+      "code": "57 68 79 20 64 69 64 20 79 6F 75 20 6C 65 61 76 65 3F",
+      "likes": 0
+     }
+    ],
+    "hl": 3
+   },
+   "sfx": [
+    [
+     0.4,
+     "ping",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "It was encoded."
+    ]
+   ],
+   "opt": {
+    "kind": "video",
+    "title": "new video",
+    "comments": [
+     {
+      "name": "user8812",
+      "text": "Awesome video",
+      "likes": 2,
+      "bot": true
+     },
+     {
+      "name": "real_person_44",
+      "text": "Very cool",
+      "likes": 1,
+      "bot": true
+     },
+     {
+      "name": "acct_00913",
+      "text": "Need to share",
+      "likes": 3,
+      "bot": true
+     },
+     {
+      "name": "acct_31337",
+      "code": "57 68 79 20 64 69 64 20 79 6F 75 20 6C 65 61 76 65 3F",
+      "likes": 0
+     }
+    ],
+    "hl": 3,
+    "push": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "sting",
+     0.35
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "I quickly, and probably stupidly, copied the code to clipboard and put it into a Hexadecimal decoder thinking it might be that (not a decoder got lucky on the first try)."
+    ]
+   ],
+   "opt": {
+    "lit": "normal",
+    "pose": "type",
+    "show": "video"
+   },
+   "sfx": [
+    [
+     0.3,
+     "tap",
+     0.3
+    ],
+    [
+     0.5,
+     "typing",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [],
+   "opt": {
+    "kind": "decoder",
+    "code": "57 68 79 20 64 69 64 20 79 6F 75 20 6C 65 61 76 65 3F",
+    "mode": "HEX"
+   },
+   "sfx": [
+    [
+     0.18,
+     "enter",
+     0.45
+    ],
+    [
+     0.3,
+     "typing",
+     0.2
+    ]
+   ],
+   "pause": 2.4,
+   "shown": "57 68 79 20 64 69 64 20 79 6F 75 20 6C 65 61 76 65 3F"
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "My blood froze when the decoder spat out the answer."
+    ]
+   ],
+   "opt": {
+    "pc": "normal",
+    "zoom": 1.4,
+    "drain": true
+   },
+   "sfx": [
+    [
+     0.3,
+     "heart",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex1",
+     "“Why did you leave?”"
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "57 68 79 20 64 69 64 20 79 6F 75 20 6C 65 61 76 65 3F",
+    "mode": "HEX"
+   },
+   "pause": 0.7
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "I went back to the video and the comment wasn’t there."
+    ]
+   ],
+   "opt": {
+    "kind": "video",
+    "title": "new video",
+    "comments": [
+     {
+      "name": "user8812",
+      "text": "Awesome video",
+      "likes": 2,
+      "bot": true
+     },
+     {
+      "name": "real_person_44",
+      "text": "Very cool",
+      "likes": 1,
+      "bot": true
+     },
+     {
+      "name": "acct_00913",
+      "text": "Need to share",
+      "likes": 3,
+      "bot": true
+     },
+     {
+      "name": "acct_31337",
+      "code": "57 68 79 20 64 69 64 20 79 6F 75 20 6C 65 61 76 65 3F",
+      "gone": true,
+      "at": 0.55
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.55,
+     "glitch",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "It had either deleted itself or the system had deleted it as spam."
+    ]
+   ],
+   "opt": {
+    "kind": "video",
+    "title": "new video",
+    "comments": [
+     {
+      "name": "user8812",
+      "text": "Awesome video",
+      "likes": 2,
+      "bot": true
+     },
+     {
+      "name": "real_person_44",
+      "text": "Very cool",
+      "likes": 1,
+      "bot": true
+     },
+     {
+      "name": "acct_00913",
+      "text": "Need to share",
+      "likes": 3,
+      "bot": true
+     }
+    ]
+   }
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "I can’t tell you how long I sat there just staring."
+    ]
+   ],
+   "opt": {
+    "pc": "normal",
+    "zoom": 1.35,
+    "eyes": "wide",
+    "breath": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "tick",
+     0.25
+    ],
+    [
+     0.4,
+     "tick",
+     0.25
+    ],
+    [
+     0.7,
+     "tick",
+     0.25
+    ]
+   ]
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "Eventually I came to the conclusion it was a prank or someone trying to start an ARG and tucked it away in my mind."
+    ]
+   ],
+   "opt": {
+    "lit": "normal",
+    "pose": "still",
+    "show": "video"
+   },
+   "pause": 0.6
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "Later that evening I saw it again in the comments of a Magic the Gathering Instagram post."
+    ]
+   ],
+   "opt": {
+    "kind": "photo",
+    "title": "new post",
+    "comments": [
+     {
+      "name": "user8812",
+      "text": "Awesome video",
+      "likes": 2,
+      "bot": true
+     },
+     {
+      "name": "real_person_44",
+      "text": "Very cool",
+      "likes": 1,
+      "bot": true
+     },
+     {
+      "name": "acct_0101",
+      "code": "01000011 01100001 01101110 00100000 01111001 01101111 01110101 00100000 01101110 01101111 01110100 00100000 01101000 01100101 01100001 01110010 00100000 01101101 01100101 00111111",
+      "likes": 0
+     }
+    ],
+    "hl": 2
+   },
+   "sfx": [
+    [
+     0.6,
+     "ping",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [],
+   "opt": {
+    "kind": "photo",
+    "title": "new post",
+    "comments": [
+     {
+      "name": "acct_0101",
+      "code": "01000011 01100001 01101110 00100000 01111001 01101111 01110101 00100000 01101110 01101111 01110100 00100000 01101000 01100101 01100001 01110010 00100000 01101101 01100101 00111111",
+      "likes": 0
+     }
+    ],
+    "hl": 0,
+    "push": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "sting",
+     0.3
+    ]
+   ],
+   "pause": 2.4,
+   "shown": "01000011 01100001 01101110 00100000 01111001 01101111 01110101 00100000 01101110 01101111 01110100 00100000 01101000 01100101 01100001 01110010 00100000 01101101 01100101 00111111"
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "“Who the hell types out a comment in binary?”"
+    ]
+   ],
+   "opt": {
+    "pc": "normal",
+    "zoom": 1.3,
+    "brows": "angry"
+   }
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "I copy it again and spit into a decoder."
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "01000011 01100001 01101110 00100000 01111001 01101111 01110101 00100000 01101110 01101111 01110100 00100000 01101000 01100101 01100001 01110010 00100000 01101101 01100101 00111111",
+    "mode": "BIN"
+   },
+   "sfx": [
+    [
+     0.05,
+     "tap",
+     0.3
+    ],
+    [
+     0.2,
+     "enter",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin1",
+     "“Can you not hear me?”"
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "01000011 01100001 01101110 00100000 01111001 01101111 01110101 00100000 01101110 01101111 01110100 00100000 01101000 01100101 01100001 01110010 00100000 01101101 01100101 00111111",
+    "mode": "BIN"
+   },
+   "pause": 0.7
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "Someone had to be fucking with me, there’s no way."
+    ]
+   ],
+   "opt": {
+    "pc": "normal",
+    "zoom": 1.35,
+    "brows": "angry",
+    "lean": true
+   }
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "I boot up the computer I use for the Deep Web and take all my necessary precautions plus a few extras just in case this joker was able to see past my security."
+    ]
+   ],
+   "opt": {
+    "lit": "deep",
+    "pose": "type"
+   },
+   "then": {
+    "shot": "screen",
+    "word": "precautions",
+    "opt": {
+     "kind": "terminal",
+     "rows": [
+      "> vpn ........ connected",
+      "> ip scrambler  on",
+      "> relays ..... 7 hops",
+      "> webcam ..... none",
+      "> mic ........ none",
+      "> tor circuit  ready"
+     ]
+    }
+   },
+   "sfx": [
+    [
+     0.02,
+     "powerup",
+     0.5
+    ],
+    [
+     0.3,
+     "typing",
+     0.35
+    ],
+    [
+     0.6,
+     "typing",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "me",
+     "I found my way back to the message board with the original encoded messages."
+    ]
+   ],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "code": "44 6F 20 79 6F 75 20 73 65 65 20 68 69 6D 3F",
+      "at": 0.04
+     },
+     {
+      "who": "???",
+      "code": "44 6F 65 73 20 68 65 20 73 65 65 20 75 73 3F",
+      "at": 0.17
+     }
+    ]
+   },
+   "sfx": [
+    [
+     0.4,
+     "enter",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [],
+   "opt": {
+    "kind": "board",
+    "posts": [
+     {
+      "who": "???",
+      "code": "44 6F 20 79 6F 75 20 73 65 65 20 68 69 6D 3F",
+      "at": 0.04
+     },
+     {
+      "who": "???",
+      "code": "44 6F 65 73 20 68 65 20 73 65 65 20 75 73 3F",
+      "at": 0.17
+     },
+     {
+      "who": "???",
+      "code": "54 68 61 74 27 73 20 6E 6F 74 20 70 6F 73 73 69 62 6C 65",
+      "at": 0.3
+     },
+     {
+      "who": "???",
+      "code": "01010111 01101000 01111001 00100000 01100100 01101001 01100100 00100000 01101000 01100101 00100000 01101100 01100101 01100001 01110110 01100101",
+      "at": 0.43
+     },
+     {
+      "who": "???",
+      "code": "01010111 01101000 01111001 00100000 01101001 01110011 00100000 01101001 01110100 00100000 01110011 01101111 00100000 01100100 01100001 01110010 01101011 00111111 00100000 01001001 00100000 01100011 01100001 01101110 00100111 01110100 00100000 01110011 01100101 01100101",
+      "at": 0.56
+     },
+     {
+      "who": "???",
+      "code": "57 65 20 68 61 76 65 20 61 20 6E 65 77 62 69 65 2C 20 79 6F 75 27 6C 6C 20 62 65 20 6F 6B 2C 20 79 6F 75 27 72 65 20 64 65 61 64",
+      "at": 0.6900000000000001
+     }
+    ],
+    "push": true
+   },
+   "sfx": [
+    [
+     0.04,
+     "ping",
+     0.2
+    ],
+    [
+     0.17,
+     "ping",
+     0.2
+    ],
+    [
+     0.3,
+     "ping",
+     0.2
+    ],
+    [
+     0.43,
+     "ping",
+     0.2
+    ],
+    [
+     0.56,
+     "ping",
+     0.2
+    ],
+    [
+     0.6900000000000001,
+     "ping",
+     0.2
+    ]
+   ],
+   "pause": 4.0,
+   "shown": "44 6F 20 79 6F 75 20 73 65 65 20 68 69 6D 3F\n44 6F 65 73 20 68 65 20 73 65 65 20 75 73 3F\n54 68 61 74 27 73 20 6E 6F 74 20 70 6F 73 73 69 62 6C 65\n01010111 01101000 01111001 00100000 01100100 01101001 01100100 00100000 01101000 01100101 00100000 01101100 01100101 01100001 01110110 01100101\n01010111 01101000 01111001 00100000 01101001 01110011 00100000 01101001 01110100 00100000 01110011 01101111 00100000 01100100 01100001 01110010 01101011 00111111 00100000 01001001 00100000 01100011 01100001 01101110 00100111 01110100 00100000 01110011 01100101 01100101\n57 65 20 68 61 76 65 20 61 20 6E 65 77 62 69 65 2C 20 79 6F 75 27 6C 6C 20 62 65 20 6F 6B 2C 20 79 6F 75 27 72 65 20 64 65 61 64"
+  },
+  {
+   "shot": "desk",
+   "parts": [
+    [
+     "me",
+     "I wrote down the messages exactly as they were there and entered them on my normal computer to prevent copying anything from the message board to my clipboard."
+    ]
+   ],
+   "opt": {
+    "lit": "normal",
+    "pose": "type",
+    "show": "decoder"
+   },
+   "sfx": [
+    [
+     0.1,
+     "paper",
+     0.35
+    ],
+    [
+     0.5,
+     "typing",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex1",
+     "“Do you see him?”"
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "44 6F 20 79 6F 75 20 73 65 65 20 68 69 6D 3F",
+    "mode": "HEX"
+   },
+   "sfx": [
+    [
+     0.05,
+     "enter",
+     0.3
+    ]
+   ],
+   "pause": 0.55
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“Does he see us?”"
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "44 6F 65 73 20 68 65 20 73 65 65 20 75 73 3F",
+    "mode": "HEX"
+   },
+   "sfx": [
+    [
+     0.05,
+     "enter",
+     0.3
+    ]
+   ],
+   "pause": 0.55
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“That’s not possible”"
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "54 68 61 74 27 73 20 6E 6F 74 20 70 6F 73 73 69 62 6C 65",
+    "mode": "HEX"
+   },
+   "sfx": [
+    [
+     0.05,
+     "enter",
+     0.3
+    ]
+   ],
+   "pause": 0.55
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin1",
+     "“Why did he leave”"
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "01010111 01101000 01111001 00100000 01100100 01101001 01100100 00100000 01101000 01100101 00100000 01101100 01100101 01100001 01110110 01100101",
+    "mode": "BIN"
+   },
+   "sfx": [
+    [
+     0.05,
+     "enter",
+     0.3
+    ]
+   ],
+   "pause": 0.55
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "bin2",
+     "“Why is it so dark? I can’t see”"
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "01010111 01101000 01111001 00100000 01101001 01110011 00100000 01101001 01110100 00100000 01110011 01101111 00100000 01100100 01100001 01110010 01101011 00111111 00100000 01001001 00100000 01100011 01100001 01101110 00100111 01110100 00100000 01110011 01100101 01100101",
+    "mode": "BIN"
+   },
+   "sfx": [
+    [
+     0.05,
+     "enter",
+     0.3
+    ]
+   ],
+   "pause": 0.55
+  },
+  {
+   "shot": "screen",
+   "parts": [
+    [
+     "hex2",
+     "“We have a newbie, you’ll be ok, you’re dead”"
+    ]
+   ],
+   "opt": {
+    "kind": "decoder",
+    "code": "57 65 20 68 61 76 65 20 61 20 6E 65 77 62 69 65 2C 20 79 6F 75 27 6C 6C 20 62 65 20 6F 6B 2C 20 79 6F 75 27 72 65 20 64 65 61 64",
+    "mode": "HEX"
+   },
+   "sfx": [
+    [
+     0.05,
+     "enter",
+     0.3
+    ],
+    [
+     0.9,
+     "sting",
+     0.5
+    ]
+   ],
+   "pause": 0.9
+  },
+  {
+   "shot": "face",
+   "parts": [
+    [
+     "me",
+     "I felt my breathing stop when I read the last post, what did they mean by that?"
+    ]
+   ],
+   "opt": {
+    "pc": "normal",
+    "zoom": 1.45,
+    "push": 1.18,
+    "drain": true,
+    "breath": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "breath",
+     0.4
+    ],
+    [
+     0.5,
+     "heart",
+     0.45
+    ]
+   ],
+   "pause": 0.8
+  }
+ ],
+ "card": {
+  "title": "FOLLOW FOR PART 2",
+  "sub": "It gets worse"
+ },
+ "card_seconds": 3.0
+}

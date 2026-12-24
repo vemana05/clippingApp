@@ -13,6 +13,7 @@ import subprocess
 import textwrap
 
 from . import library as L
+from . import tales as T
 
 FPS = 30
 W, H = 720, 1280
@@ -24,13 +25,13 @@ ROLES = {
     "first_sign": "The time and the first sign, starting with 'At' and the time, e.g. 'At 12:03, someone taps on the glass.'",
     "asleep": "The protector is asleep in the chair by your bed.",
     "wake": "You shake them. They won't wake up.",
-    "step1": "The first sign it is getting closer (a step on the stairs, a tap on the window, or a knock).",
+    "step1": "The first sign it is getting closer (a step on the stairs, a tap on the window, or a knock). The door or window stays shut: no knob, nothing opens.",
     "mimic": "It speaks in a familiar voice, quoted, asking you to open up or come out.",
-    "step2": "It is closer now.",
-    "knob": "The doorknob (or window latch) starts turning by itself.",
+    "step2": "It is closer now: another step, tap or knock, louder. Still shut: no knob, nothing opens.",
+    "knob": "The doorknob (or window latch) starts turning by itself. Nothing comes in yet.",
     "grab": "The protector's hand suddenly grabs your arm.",
     "whisper": "The protector whispers a warning, quoted.",
-    "hush": "The protector puts a hand over your mouth.",
+    "hush": "They put a hand over your mouth (use their name, e.g. 'Mom presses her hand over your mouth.').",
     "enters": "The creature comes into the room.",
     "close": "It leans in close to your face.",
     "twist": "The twist: something about the protector or the rule is not what you thought.",
@@ -113,6 +114,28 @@ STORIES = [
             "“Gotcha, buddy.”",
         ],
     ),
+    # Adapted from a reader's true story (apartment intruder).
+    dict(
+        title='The Water Heater Closet', who='mom', creature='hollow', entry='door', time='2:13', rule='Wake me if the cat leaves.', note_extra="Don't call out.", twist='note', twist_note='Drawings of you asleep.', card_a='TELL THE POLICE', card_b='CHECK THE CLOSET', pet='cat', sleeps='bed', close_shot='window_escape',
+        lines=[
+            'Mom has one rule in the new apartment.',
+            'If the cat leaves the bed at night, wake her up.',
+            'At 2:13, the cat jumps off the bed and stares across the hall.',
+            'Mom is fast asleep right next to you.',
+            "You shake her arm. She doesn't wake up.",
+            'Across the hall, something knocks inside your empty bedroom.',
+            "“Baby, come to your room,” it calls, in Mom's voice.",
+            'Then slow footsteps cross the hall, closer.',
+            "Mom's doorknob starts turning.",
+            "Mom's eyes snap open. She grabs your arm.",
+            "“The window. Now,” she whispers. “Don't look back.”",
+            'Mom presses her hand over your mouth.',
+            'The door opens. A tall man in black steps inside.',
+            'As his hand reaches your hair, Mom throws you out the window.',
+            'A week later, Mom finds his notebook in the water heater closet. Every note is about you.',
+            '“I never left.”',
+        ],
+    ),
 ]
 
 
@@ -170,8 +193,16 @@ TWIST_WORDS = [
 ENTRY_WORDS = [("stairs", r"stair|downstairs|steps? (up|on)"), ("window", r"window|glass|tap"), ("door", r"door|knock|knob")]
 
 
+def settle_entry(lines, default="door"):
+    """How it comes in (stairs, window, door), from what the approach lines say."""
+    path = " ".join(lines[i].lower() for i in (ORDER.index("step1"), ORDER.index("step2"), ORDER.index("knob")))
+    return next((k for k, rx in ENTRY_WORDS if re.search(rx, path)), default if default in ENTRIES else "door")
+
+
 def settle(story):
     """Make the drawing choices agree with what the lines actually say (twist, entry, time)."""
+    if T.is_tale(story):
+        return T.finish(story)
     story = dict(story)
     lines = story["lines"] = list(story["lines"])
     for n, role in enumerate(ORDER):
@@ -182,8 +213,7 @@ def settle(story):
         lines[2] = f"At {story['time']}," + tail if comma else lines[2]
     twist_line = lines[ORDER.index("twist")].lower()
     story["twist"] = next((k for k, rx in TWIST_WORDS if re.search(rx, twist_line)), story.get("twist", "empty_chair"))
-    path = " ".join(lines[i].lower() for i in (ORDER.index("step1"), ORDER.index("step2"), ORDER.index("knob")))
-    story["entry"] = next((k for k, rx in ENTRY_WORDS if re.search(rx, path)), story.get("entry", "door"))
+    story["entry"] = settle_entry(lines, story.get("entry", "door"))
     m = TIME.search(lines[2])
     if m:
         story["time"] = m.group(0)
@@ -220,15 +250,19 @@ def shot(role, u, s):
             body = L.stairs() + L.creature_arm(k, base + 0.3 * ease(u))
             label = f"STEP {n}"
         elif entry == "window":
+            # Nothing to see yet at the first tap; then only a shadow behind the glass. Its face is
+            # saved for when it comes in.
             taps = 6 * math.sin(u * 90) * (u % 0.3 < 0.08)
-            body = L.window_close(k, peek=(0.2 if n == 1 else 0.45) + 0.2 * ease(u), shake=taps)
+            body = L.window_close(silhouette=(0.12 if n == 1 else 0.35) * ease(u / 0.5), shake=taps)
         else:
             knocks = 8 * math.sin(u * 120) * (u % 0.25 < 0.07)
-            body = L.door_close(shake=knocks)
-            if n == 2:
+            # Knocking shakes the closed door; the second time harder and closer in.
+            body = L.door_close(shake=knocks * (1.5 if n == 2 else 1))
+            if re.search(r"scrap|scratch|claw", s["lines"][ORDER.index(role)].lower()):
+                # Only when the line says so: claw marks drawn down the door as it's said.
                 body += "".join(
                     f'<path d="M{150 + i * 30} {180 + 300 * ease(u):.0f} l8 60" stroke="#2a1a10" stroke-width="5"/>' for i in range(4))
-            zoom = 1.02 + 0.06 * u
+            zoom = (1.02 if n == 1 else 1.1) + 0.06 * u
     elif role == "mimic":
         if entry == "window":
             body = L.window_close(silhouette=0.5 + 0.4 * ease(u))
@@ -236,7 +270,7 @@ def shot(role, u, s):
             body = L.door_under(feet=ease(u / 0.5), light=0.8 + 0.2 * math.sin(u * 23))
     elif role == "knob":
         if entry == "window":
-            body = L.window_close(latch=ease(u / 0.85))
+            body = L.window_close(latch=ease(u / 0.85), silhouette=0.9)
         else:
             body = L.door_close(turn=ease(u / 0.8), open_=0.18 * ease((u - 0.82) / 0.18))
         zoom = 1.1 + 0.08 * u
@@ -249,11 +283,15 @@ def shot(role, u, s):
         body = L.wallpaper(dark=True) + L.dim(0.35) + L.protector(who, "wide", talk, chair=False) + L.dim(0.25)
         zoom = 1.08 + 0.08 * u
     elif role == "hush":
-        body = L.door_close(open_=0.25) + L.dim(0.45) + L.hush(p["sleeve"], cover=ease(u / 0.18))
+        # Your point of view: she is right beside you in the dark, her hand comes across your mouth
+        # (the bottom of the screen).
+        body = (L.wallpaper(dark=True) + L.dim(0.35) + L.protector(who, "wide", "calm", chair=False) + L.dim(0.4)
+                + L.pov_hush(p["sleeve"], cover=ease(u / 0.25)))
         jolt = 6 * max(0, 1 - abs(u - 0.18) * 12)
     elif role == "enters":
         if entry == "window":
-            body = L.window_close(k, peek=0.75 + 0.25 * ease(u), open_=1) + L.creature_arm(k, 0.5 + 0.4 * ease(u), 0, 300)
+            # The top half is open; it leans in through the gap and reaches down into the room.
+            body = L.window_close(k, peek=0.75 + 0.25 * ease(u), open_=1) + L.creature_arm(k, 0.5 + 0.4 * ease(u), 216, 250)
         else:
             x = 430 - 90 * ease(u / 0.6)
             bend = 0.3 + 0.6 * ease(u)
@@ -320,7 +358,7 @@ def frame_svg(role, u, s, seed=0):
 
 
 SOUND_KINDS = ("creak", "step", "knock", "tap", "tick", "rattle", "thump", "hiss", "heart", "rumble",
-               "sting", "whoosh", "breath", "metal", "paper", "door", "wood", "water", "phone")
+               "sting", "whoosh", "breath", "metal", "paper", "door", "wood", "water", "phone", "growl")
 
 
 # Sound for each job: (fraction of the line, effect, gain).
@@ -340,8 +378,8 @@ def _sounds(role, entry):
         "grab": [(0.0, "whoosh", 0.8), (0.04, "thump", 1.2)],
         "whisper": [(0.1, "heart", 0.8)],
         "hush": [(0.02, "whoosh", 0.6), (0.05, "thump", 0.7), (0.3, "heart", 0.9)],
-        "enters": [(0.0, "creak", 0.9), (0.05, "rumble", 1.0), (0.3, "hiss", 0.8)],
-        "close": [(0.1, "hiss", 1.0), (0.4, "heart", 0.8)],
+        "enters": [(0.0, "creak", 0.9), (0.05, "rumble", 1.0), (0.3, "growl", 0.8)],
+        "close": [(0.1, "hiss", 0.8), (0.2, "growl", 0.6), (0.4, "heart", 0.8)],
         "mimic": [(0.05, "breath", 0.8), (0.1, "hiss", 0.4)],
         "twist": [(0.05, "rumble", 0.9)],
         "last": [(0.12, "sting", 1.2), (0.15, "rumble", 1.0)],
@@ -358,12 +396,29 @@ def sound_cues(beats, starts, story):
     for role, a, b in zip(roles_of(beats), starts, starts[1:]):
         end = min(b, a + 4.5)
         edit = (story.get("edits") or {}).get(role) or {}
-        sounds = [] if edit.get("silence") else [c for c in _sounds(role, story["entry"]) if c[1] not in edit.get("remove", ())]
+        sounds = [] if edit.get("silence") else [c for c in (T.sounds(story, role) if T.is_tale(story) else _sounds(role, story["entry"])) if c[1] not in edit.get("remove", ())]
         sounds += [(max(0.0, min(1.0, float(x.get("at", 0.1)))), x["kind"], max(0.2, min(1.6, float(x.get("gain", 1.0)))))
                    for x in edit.get("add", ()) if x.get("kind") in SOUND_KINDS]
+        words = [(t, w) for t, w in story.get("_words") or () if a - 0.05 <= t < b]
+        hit = {}
         for frac, kind, gain in sounds:
-            cues.append((a + frac * (end - a), kind, gain))
+            at = a + frac * (end - a)
+            # Land the effect on the word it belongs to ("one STEP", "the knob TURNS").
+            if kind not in hit:
+                rx = HIT_WORDS.get(kind)
+                found = next((t for t, w in words if rx and re.match(rx, w.lower().strip("“\"'(,.!?"))), None)
+                hit[kind] = (found - at + 0.03) if found is not None else 0.0
+            cues.append((max(a, at + hit[kind]), kind, gain))
     return cues
+
+
+# The spoken word each effect is timed to, when the line has it.
+HIT_WORDS = {
+    "creak": r"creak|door|open", "step": r"step|stair|foot", "knock": r"knock|bang", "tap": r"tap|glass|window",
+    "rattle": r"knob|turn|handle|rattl|jiggl", "thump": r"grab|slam|hand|clamp", "whoosh": r"grab|hand|yank",
+    "paper": r"rule|note", "metal": r"\d|clock|midnight|twelve", "sting": r"look\b|me\b|face|mouth",
+    "hiss": r"breath|hiss|whisper", "phone": r"phone|ring",
+}
 
 
 def timeline(beats, starts, total):
@@ -386,6 +441,10 @@ def _draw(job):
 
 def render(beats, starts, dest, log, story):
     """Animate every frame; returns the silent video and one still per line."""
+    if T.is_tale(story):
+        from .storyboard import SceneError
+
+        raise SceneError("This story needs the horror kit. Run npm install in horror-kit, then try again.")
     import imageio_ffmpeg
     from multiprocessing import get_context
 
@@ -452,9 +511,45 @@ TIME = re.compile(r"\b(1[0-2]|[1-9]):([0-5]\d)\b")
 TALKING = ("mimic", "whisper", "twist", "last")
 
 
-def line_problems(lines, only=None):
+# What each section's narration must say, so the words match the fixed picture and the order of
+# events makes physical sense: it knocks/steps, speaks, the knob turns, and only then does it come in.
+MUST_SAY = {
+    "hook": r"\brule\b",
+    "asleep": r"asleep|sleep",
+    "wake": r"shake|wake",
+    "step1": {"stairs": r"step|stair|creak|foot", "window": r"tap|knock|glass|window|scratch", "door": r"knock|bang|tap|pound"},
+    "step2": {"stairs": r"step|stair|creak|foot|closer|top", "window": r"tap|knock|glass|window|scratch|closer",
+              "door": r"knock|bang|tap|pound|closer|louder|again|scrap|scratch|claw"},
+    "knob": {"stairs": r"knob|handle", "window": r"latch|lock|handle|window", "door": r"knob|handle"},
+    "grab": r"grab|hand|arm",
+    "hush": r"mouth",
+    "enters": r"\b(in|into|inside|enters?|comes?|steps?|leans?|crawls?|through|opens?|spills?|slides?|over)\b",
+    "close": r"face|close|lean|near|next to|over you|sniff|breath|hair|pillow",
+}
+# Things that can't happen yet in a section: opening before the knob, the knob before its turn,
+# the creature in the room before it enters.
+MUST_NOT = {
+    "step1": r"\bopen|knob|handle|latch|\bin the room|beside you",
+    "step2": r"\bopen|knob|handle|latch|\bin the room|beside you",
+    "mimic": r"\bopens?\b|\bopened\b|knob|handle|latch|\bin the room",
+    "knob": r"\bin the room|beside you|swings open|wide open",
+    "asleep": r"\bawake\b|opens (her|his) eyes",
+    "wake": r"\bwakes up\b|opens (her|his) eyes",
+}
+# Words from the app's own labels that must never be read out.
+LABEL_WORDS = re.compile(r"\bprotector\b|\bcreature'?s?\b|\bentry\b|\btwist\b|\brole\b", re.I)
+
+
+def narration(line):
+    """The narrator's words only, without what characters say in quotes."""
+    return re.sub(r"[“\"][^”\"]*[”\"]", " ", line).lower()
+
+
+def line_problems(lines, only=None, entry=None):
     """Rules every version of the lines must keep, including after an edit. only: check just these roles."""
     bad = []
+    if entry not in ENTRIES:
+        entry = settle_entry(lines)
     for role, line in zip(ORDER, lines):
         if only and role not in only:
             continue
@@ -463,6 +558,16 @@ def line_problems(lines, only=None):
             bad.append(f"{role} line has quote marks but nobody speaks in it")
         elif quotes % 2:
             bad.append(f"{role} line has an unclosed quote")
+        said = narration(line)
+        if LABEL_WORDS.search(line):
+            bad.append(f"{role} line uses a label word ({LABEL_WORDS.search(line).group(0)}); name the person or say 'it'")
+        need = MUST_SAY.get(role)
+        if isinstance(need, dict):
+            need = need[entry]
+        if need and not re.search(need, said if role not in TALKING else line.lower()):
+            bad.append(f"{role} line must match its picture: {ROLES[role]}")
+        if role in MUST_NOT and re.search(MUST_NOT[role], said):
+            bad.append(f"{role} line says something that can't happen yet ({re.search(MUST_NOT[role], said).group(0).strip()})")
     if (not only or "first_sign" in only) and (not TIME.search(lines[2]) or not lines[2].lstrip().startswith("At")):
         bad.append("first_sign must start with 'At' and a time like 12:01")
     if (not only or "rule" in only) and not lines[1].lstrip("“\"").startswith("If"):
@@ -495,7 +600,7 @@ def check(story, used_titles=()):
         bad.append("rule must start with If")
     if len(lines[-1].split()) > 5:
         bad.append("last line too long")
-    bad += line_problems(lines)
+    bad += line_problems(lines, entry=story.get("entry"))
     if not any(re.search(rx, lines[ORDER.index("twist")].lower()) for _, rx in TWIST_WORDS):
         bad.append("twist line doesn't say a twist we can draw")
     if not 3 <= len(story.get("rule", "").split()) <= 7:
@@ -521,7 +626,8 @@ def write(log, used_titles):
         lines=schema({role: string for role in ORDER}),
     ))
     example = STORIES[0]
-    for attempt in range(3):
+    problems = []
+    for attempt in range(4):
         creature = secrets.choice(list(L.CREATURES))
         log("Writing a new story" if not attempt else "Rewriting the story after quality checks")
         got = ask(
@@ -531,7 +637,10 @@ def write(log, used_titles):
             f"Use creature {creature}. Entry is how it comes: stairs, window or door, and the lines must match it. "
             "rule is the rule written on the protector's note, 3 to 7 words. note_extra is one short extra line on the note, like 'It isn't me.' "
             "twist picks the twist drawing from twists and the twist line must say exactly that. twist_note is only used when twist is note. "
-            "Use a new title and a new rule.",
+            "Things happen in a physically possible order: it knocks or steps, speaks, the knob turns, and only then does it come in. "
+            "Never write the words protector or creature: name the person (Mom, Dad, Grandpa) and call the monster 'it' or 'something'. "
+            "Use a new title and a new rule."
+            + (" Your last draft broke these rules, fix them: " + "; ".join(problems) if problems else ""),
             dict(
                 jobs=ROLES,
                 protectors={k: v["name"] for k, v in L.PROTECTORS.items()},
@@ -553,14 +662,42 @@ def write(log, used_titles):
     return None
 
 
+def order_of(story):
+    """The names of a story's sections, in order."""
+    return T.order(story) if T.is_tale(story) else ORDER
+
+
+def job_of(story, role):
+    return "The picture shows: " + T.SHOTS[T.shown(story, role)][0] if T.is_tale(story) else ROLES[role]
+
+
+def talks(story, role):
+    return bool(QUOTE.search(T.scene(story, role)["line"])) if T.is_tale(story) else role in TALKING
+
+
+def make_tale(story, folder, log):
+    from .episodes import render as voice_and_render
+
+    shots = [dict(role=r, image=r, actor="none", story=story) for r in order_of(story)]
+    return voice_and_render(story["title"], beats_of(story), folder, log, shots)
+
+
 def beats_of(story):
+    if T.is_tale(story):
+        return [("lib_" + s["id"], s["line"]) for s in story["scenes"]]
     return [("lib_" + role, line) for role, line in zip(ORDER, story["lines"])]
 
 
 def next_short(folder, log, history):
     """Render the next unused hand-written story, then new written ones."""
     from .storyboard import SceneError
+    from . import kit
 
+    if kit.available():
+        # Many story shapes (tales.py). The fixed sixteen-beat stories below are only the last resort.
+        tale = T.pick(folder, log, history)
+        if tale:
+            return make_tale(tale, folder, log)
     used = set(history)
     story = next((dict(s) for s in STORIES if s["title"].casefold() not in used), None)
     if story is None:
@@ -587,6 +724,10 @@ SPEAKERS = {
                 kokoro=dict(voice="af_heart", speed=0.95)),
     "dad": dict(design="A man in his forties with a steady, low, warm voice.",
                 kokoro=dict(voice="am_eric", speed=0.95)),
+    "grandma": dict(design="A kind old woman in her seventies with a soft, slightly shaky, warm voice.",
+                    kokoro=dict(voice="bf_emma", speed=0.86, pitch=0.94)),
+    "kid": dict(design="A nervous nine-year-old child with a small, quiet, curious voice.",
+                kokoro=dict(voice="af_nicole", speed=1.0, pitch=1.2)),
     "creature": dict(creature=True, design="A deep, guttural, inhuman monster voice, slow and menacing, hoarse whisper.",
                      kokoro=dict(voice="am_fenrir", speed=0.8, pitch=0.89), pitch=0.9, echo=0.35),
 }
@@ -605,7 +746,7 @@ def speaker(name, role, story):
     base = SPEAKERS[name]
     mood = NARRATOR_MOOD.get(role, "calm, quiet suspense") if name == "narrator" else CHARACTER_MOOD.get(role, "worried, quiet")
     out = dict(base, id=name, mood=(edit.get("mood") or mood), pace=max(0.6, min(1.4, float(edit.get("pace", 1)))))
-    if role == "whisper" and name != "narrator":
+    if name != "narrator" and edit.get("whisper", role == "whisper"):
         out["whisper"] = True
     if role == "mimic" and name != "narrator":
         # The creature borrowing the protector's voice: same voice, slightly wrong.
@@ -619,6 +760,9 @@ QUOTE = re.compile(r"[“\"]([^”\"]+)[”\"]")
 def speakers(role, line, story):
     """Split a line into (text, speaker) parts."""
     who = "creature" if role == "last" else story["who"]
+    borrowed = False
+    if T.is_tale(story):
+        who, borrowed = T.voice_of(story, role)
     parts, at = [], 0
     for m in QUOTE.finditer(line):
         parts.append((line[at:m.start()], "narrator"))
@@ -630,6 +774,12 @@ def speakers(role, line, story):
     for t, n in parts:
         if re.search(r"[A-Za-z0-9]", t):
             who = speaker(n, role, story)
+            if borrowed and n != "narrator":
+                who.update(id=n + "_mimic")
+            if n != "narrator" and (n == "creature" or who["id"].endswith("_mimic")):
+                who = T.monster_speaker(who, story, role)
+            elif n != "narrator" and T.is_tale(story) and T.scene(story, role).get("voice") == "buried":
+                who.update(monster="buried")
             used = {w: sp for w, sp in say.items() if w in t}
             out.append((t.strip(" ,"), dict(who, say=used) if used else who))
     return out
@@ -640,7 +790,7 @@ def speakers(role, line, story):
 def sections(story):
     """What the editor shows for each section."""
     edits = story.get("edits") or {}
-    return [dict(role=r, line=line, job=ROLES[r], edit=edits.get(r) or {}) for r, line in zip(ORDER, story["lines"])]
+    return [dict(role=r, line=line, job=job_of(story, r), edit=edits.get(r) or {}) for r, line in zip(order_of(story), story["lines"])]
 
 
 # Words in an edit request that name a sound effect.
@@ -650,8 +800,10 @@ SOUND_WORDS = {
     "thump": r"thump|thud|bang|slam|hit", "hiss": r"hiss", "rumble": r"rumble|drone|bass|low hum|hum",
     "sting": r"sting|jump ?scare|scream|shriek|stab", "whoosh": r"whoosh|swoosh|swish", "breath": r"breath|breathing|pant",
     "metal": r"metal|clang", "paper": r"paper|rustl", "door": r"door (open|clos|slam)", "wood": r"wood|scratch|claw",
-    "water": r"water|drip", "phone": r"phone|ring",
+    "water": r"water|drip", "phone": r"phone|ringing|rings?\b", "growl": r"growl|snarl",
 }
+# Whole words only, so "whispering" doesn't read as a phone "ring".
+SOUND_WORDS = {k: r"\b(?:" + rx + ")" for k, rx in SOUND_WORDS.items()}
 DRAWING_WORDS = [
     ("close", r"(its|the|monster'?s?|creature'?s?) face|lean|close ?up of (it|the (monster|creature))"),
     ("hook", r"(monster|creature) at the start|its face (still|calm)"),
@@ -687,7 +839,8 @@ def interpret(story, role, instruction):
     from .storyboard import ask, schema
 
     t = instruction.lower()
-    i = ORDER.index(role)
+    order = order_of(story)
+    i = order.index(role)
     has = _aspects(instruction)
     change, notes = {}, []
     line = story["lines"][i]
@@ -727,7 +880,9 @@ def interpret(story, role, instruction):
             change["pause_before"] = True
     if has["pace"]:
         change["pace"] = 0.85 if re.search(r"slow|rush", t) else 1.15
-    if has["voice"]:
+    if re.search(r"whisper", t) and talks(story, role):
+        change["whisper"] = not re.search(r"(no|stop|not|n't|less) whisper", t) or re.search(r"(isn'?t|not|n't) whispering", t) is not None
+    elif has["voice"]:
         m = re.search(r"sounds? (more |less )?([\w ,'-]{3,40})", t)
         mood = ((m.group(1) or "") + m.group(2)) if m else instruction
         change["mood"] = re.split(r",|\band\b|\bplus\b", mood)[0].strip()[:80]
@@ -738,31 +893,32 @@ def interpret(story, role, instruction):
             change["zoom"] = 0.9
         if re.search(r"shak|jolt|tremb", t) and not has["person_shake"]:
             change["shake"] = not re.search(r"(no|stop|less|without) (camera )?shak", t)
-        drawing = next((d for d, rx in DRAWING_WORDS if re.search(rx, t)), None)
+        drawings = {k: v[0] for k, v in T.SHOTS.items()} if T.is_tale(story) else {r: ROLES[r] for r in ORDER}
+        drawing = None if T.is_tale(story) else next((d for d, rx in DRAWING_WORDS if re.search(rx, t)), None)
         if drawing is None and re.search(r"show|picture|drawing|image", t):
             drawing = ask(
                 "Pick the drawing that best shows what the request asks for. Answer with one key from drawings.",
-                dict(request=instruction, drawings={r: ROLES[r] for r in ORDER}, current=role),
-                schema(dict(drawing=dict(type="string", enum=ORDER))),
+                dict(request=instruction, drawings=drawings, current=T.shown(story, role) if T.is_tale(story) else role),
+                schema(dict(drawing=dict(type="string", enum=list(drawings)))),
             )["drawing"]
         if drawing:
             change["drawing"] = drawing
     handled = has["fixed"] or has["pronounce"] or has["person_shake"]
-    if (has["words"] and not (has["pronounce"] or has["fixed"])) or not any(has.values()):
+    if has["words"] and not (has["pronounce"] or has["fixed"]):
         for attempt in range(3):
             got = ask(
                 "Rewrite one line of a short second-person horror story as the request asks. Keep it doing the same job, "
                 "spoken, plain and short (3 to 16 words). If the line has quoted dialogue, keep quoted dialogue. "
                 "Return the new line only, never the same line.",
-                dict(request=instruction, job=ROLES[role], line=line,
-                     previous_line=story["lines"][i - 1] if i else "", next_line=story["lines"][i + 1] if i + 1 < len(ORDER) else ""),
+                dict(request=instruction, job=job_of(story, role), line=line,
+                     previous_line=story["lines"][i - 1] if i else "", next_line=story["lines"][i + 1] if i + 1 < len(order) else ""),
                 schema(dict(line=dict(type="string"))),
             )["line"].strip()
             got = got.replace('"', "“", 1).replace('"', "”", 1)
             trial = list(story["lines"])
             trial[i] = got
             if (got and got != line and 2 <= len(got.split()) <= 20
-                    and (("“" in line) <= ("“" in got)) and not line_problems(trial, [role])):
+                    and (("“" in line) <= ("“" in got)) and (T.is_tale(story) or not line_problems(trial, [role], story.get("entry")))):
                 change["line"] = got
                 notes.append(f"New line: {got}")
                 break
@@ -779,8 +935,10 @@ def interpret(story, role, instruction):
         notes.append(("Shorter" if change["pause_seconds"] < 0 else "Longer") + f" pause {where}.")
     if change.get("pace"):
         notes.append("Read " + ("slower." if change["pace"] < 1 else "faster."))
+    if "whisper" in change:
+        notes.append("The quoted words are now whispered." if change["whisper"] else "The quoted words are now spoken normally.")
     if change.get("mood"):
-        notes.append(f"Voice direction: {change['mood']}.")
+        notes.append("Each character keeps one fixed voice, so the tone itself can't change; try a slower pace or a longer pause.")
     if change.get("zoom"):
         notes.append("Closer shot." if change["zoom"] > 1 else "Wider shot.")
     if change.get("shake"):
@@ -796,16 +954,19 @@ def interpret(story, role, instruction):
 def apply(story, role, change):
     """Merge an interpreted change into a copy of the story."""
     story = json.loads(json.dumps(story))
-    i = ORDER.index(role)
+    order = order_of(story)
+    i = order.index(role)
     edit = dict((story.setdefault("edits", {})).get(role) or {})
     line = " ".join((change.get("line") or "").split())
     if line and 2 <= len(line.split()) <= 24 and "[[" not in line:
         trial = list(story["lines"])
         trial[i] = line
-        if not line_problems(trial, [role]):
+        if T.is_tale(story) or not line_problems(trial, [role], story.get("entry")):
             story["lines"][i] = line
-    if change.get("drawing") in ORDER:
-        if change["drawing"] == role:
+            if T.is_tale(story):
+                story["scenes"][i]["line"] = line
+    if change.get("drawing") in (T.SHOTS if T.is_tale(story) else ORDER):
+        if change["drawing"] == (story["scenes"][i]["shot"] if T.is_tale(story) else role):
             edit.pop("shot", None)
         else:
             edit["shot"] = change["drawing"]
@@ -813,6 +974,8 @@ def apply(story, role, change):
         edit["zoom"] = max(0.8, min(1.6, float(change["zoom"])))
     if change.get("shake") is not None:
         edit["shake"] = bool(change["shake"])
+    if "whisper" in change:
+        edit["whisper"] = bool(change["whisper"])
     if change.get("shake_person"):
         edit["shake_person"] = True
         edit.pop("shake", None)
@@ -832,7 +995,7 @@ def apply(story, role, change):
     if change.get("pause_seconds"):
         if change.get("pause_before") and i > 0:
             # The silence before this line is the pause after the previous one.
-            prev = ORDER[i - 1]
+            prev = order[i - 1]
             before = dict(story["edits"].get(prev) or {})
             before["pause"] = max(-0.3, min(3.0, float(before.get("pause", 0)) + float(change["pause_seconds"])))
             story["edits"][prev] = before
@@ -851,24 +1014,25 @@ def revise(original, dest, requests, log):
     from .storyboard import SceneError
 
     story = settle(json.loads((original / "storyboard.json").read_text())["story"])
-    bad = [r for r in requests if r not in ORDER]
+    order = order_of(story)
+    bad = [r for r in requests if r not in order]
     if bad or not requests:
         raise ValueError("Unknown section")
     results = {}
     for n, (role, text) in enumerate(requests.items()):
-        log(f"Reading your edit for section {ORDER.index(role) + 1} ({n + 1} of {len(requests)})")
+        log(f"Reading your edit for section {order.index(role) + 1} ({n + 1} of {len(requests)})")
         try:
             change = interpret(story, role, text)
         except Exception as exc:
             raise SceneError("The local writer couldn't read that edit. Try wording it more simply.") from exc
         results[role] = change.pop("notes", [])
         for note in results[role]:
-            log(f"Section {ORDER.index(role) + 1}: {note}")
+            log(f"Section {order.index(role) + 1}: {note}")
         story = apply(story, role, change)
     story = settle(story)
     from .episodes import render as voice_and_render
 
-    shots = [dict(role=r, image=r, actor="none", story=story) for r in ORDER]
+    shots = [dict(role=r, image=r, actor="none", story=story) for r in order]
     result = voice_and_render(story["title"], beats_of(story), dest, log, shots)
     meta = json.loads((dest / "story.json").read_text())
     meta.update(revised_from=original.name, edit_requests=requests, edit_results=results)
