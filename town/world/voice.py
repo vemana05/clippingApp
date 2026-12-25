@@ -54,6 +54,7 @@ def main(mod, out, voice="am_adam", pace="1.2"):
         if isinstance(part, str):
             chunks.append(np.zeros(int(R * SOUND[part] * pitch), np.float32)); marks.append((part, pos, pos + len(chunks[-1]))); pos = marks[-1][2]; continue
         say = k.tokenizer.phonemize(" ".join(part), "en-us")       # sounds, so single words can be corrected
+        if len(part) == 1 and re.fullmatch(r'"[^"]*"', part[0]): say = say.strip('"“” ')      # quote marks add a stray sound to short shouts
         for wrong, right in getattr(importlib.import_module(mod), "SAY", {}).items(): say = re.sub(wrong, right, say)
         a = k.create(say, voice=style, lang="en-us", speed=max(.5, float(pace) / pitch * getattr(importlib.import_module(mod), "SLOW", {}).get(part[0], 1)), is_phonemes=True)[0]
         i = np.where(np.abs(a) > .01)[0]
