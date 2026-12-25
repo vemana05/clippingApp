@@ -15,6 +15,7 @@ import {Bill, CandlestickPhone, Gun, HeldStacks, MoneyStack, PointingHand} from 
 import {clamp, ease, look, mutter, num, str} from './common';
 import type {Ctx, Opt, Shot} from './common';
 import {NET_SHOTS} from './DeadNet';
+import {FOLK_SHOTS} from './Folk';
 
 // Any story told line by line, word for word: each section names a shot and its options, and the
 // cast is described in the story file. Flashback sections are drawn in old-photo sepia.
@@ -384,6 +385,7 @@ const SHOTS: Record<string, Shot> = {
 	},
 	// --- other stories' sets (DeadNet.tsx) ---
 	...NET_SHOTS,
+	...FOLK_SHOTS,
 };
 
 const PocketWatch: React.FC = () => (

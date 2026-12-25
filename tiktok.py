@@ -55,7 +55,12 @@ INBOX_INIT_URL = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
 STATUS_URL = "https://open.tiktokapis.com/v2/post/publish/status/fetch/"
 USER_INFO_URL = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url"
 
-SCOPES = "user.info.basic,video.upload"
+SCOPES = "user.info.basic,video.upload,user.info.stats,video.list"
+# Read-only numbers for HQ's Analyst (Display API): follower/like counts and per-video views.
+STATS_USER_URL = ("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,follower_count,"
+                  "following_count,likes_count,video_count")
+VIDEO_LIST_URL = ("https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,create_time,"
+                  "duration,share_url,view_count,like_count,comment_count,share_count")
 DEFAULT_REDIRECT_URI = "http://127.0.0.1:5050/tiktok/callback/"
 
 # Chunking: TikTok wants chunks between 5 MB and 64 MB (final chunk up to
@@ -224,6 +229,8 @@ def _json_call(method: str, url: str, headers: dict, payload, form: bool = False
     if form:
         body = urllib.parse.urlencode(payload).encode()
         headers = {**headers, "Content-Type": "application/x-www-form-urlencoded"}
+    elif payload is None:  # a GET with no body
+        body = None
     else:
         body = json.dumps(payload).encode()
         headers = {**headers, "Content-Type": "application/json; charset=UTF-8"}
@@ -262,6 +269,21 @@ def _authed_call(method: str, url: str, payload, account: str | None = None) -> 
                 continue
             raise
     raise TikTokError("TikTok call failed after retries")
+
+
+def stats(account: str | None = None, max_videos: int = 60) -> dict:
+    """Read-only numbers for one account: profile counts plus views/likes/comments/shares of its
+    newest videos. Needs the user.info.stats and video.list scopes (reconnect after adding them)."""
+    user = _authed_call("GET", STATS_USER_URL, None, account).get("data", {}).get("user", {})
+    videos, cursor = [], None
+    while len(videos) < max_videos:
+        body = {"max_count": 20, **({"cursor": cursor} if cursor else {})}
+        d = _authed_call("POST", VIDEO_LIST_URL, body, account).get("data", {})
+        videos += d.get("videos") or []
+        if not d.get("has_more") or not d.get("cursor"):
+            break
+        cursor = d["cursor"]
+    return {"user": user, "videos": videos[:max_videos]}
 
 
 # ----------------------------------------------------------------- oauth

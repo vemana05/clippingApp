@@ -1,0 +1,1180 @@
+{
+ "title": "Baba Yaga",
+ "long_form": true,
+ "colors": {
+  "narrator": "#f4f1e8",
+  "yaga": "#ff6a3a",
+  "vasilisa": "#ffe7a8",
+  "mother": "#cfe0f0",
+  "stepmother": "#e0353b",
+  "doll": "#9fd0ff"
+ },
+ "voices": {
+  "narrator": {
+   "narrator": true,
+   "voice": "folk_narrator",
+   "pace": 1.0,
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 0.95
+   },
+   "design": "An old man storyteller in his seventies with a deep, warm, gravelly bass voice. He speaks slowly and quietly, like telling a dark fairy tale beside a fire at night, ominous and intimate, with dramatic pauses. Clear, natural English."
+  },
+  "yaga": {
+   "voice": "yaga_crone",
+   "design": "A terrifying ancient witch, hundreds of years old. Her voice is a cracked, hoarse, rasping croak, very gravelly and dry, low for a woman, with a cruel, hungry, mocking tone. Slow and menacing.",
+   "pace": 0.9,
+   "echo": 0.15,
+   "kokoro": {
+    "voice": "bf_emma",
+    "speed": 0.85,
+    "pitch": -3
+   }
+  },
+  "vasilisa": {
+   "voice": "vasilisa_girl",
+   "design": "A real eleven-year-old girl. A small, soft, high, clear child's voice, sweet and innocent, frightened but trying to be brave. Natural, not cartoonish.",
+   "pace": 1.0,
+   "kokoro": {
+    "voice": "af_sky",
+    "speed": 1.0
+   }
+  },
+  "mother": {
+   "voice": "mama_dying",
+   "design": "A gentle young mother on her deathbed. A soft, weak, breathy, tender woman's voice, loving and very tired, quiet, with a slight tremble.",
+   "pace": 0.9,
+   "kokoro": {
+    "voice": "af_heart",
+    "speed": 0.88
+   }
+  },
+  "stepmother": {
+   "voice": "cruel_stepmother",
+   "design": "A cold, cruel woman in her forties. A low, sharp, icy, clipped voice full of contempt, calm and venomous, never shouting.",
+   "pace": 1.0,
+   "kokoro": {
+    "voice": "af_nicole",
+    "speed": 0.95
+   }
+  },
+  "doll": {
+   "voice": "doll_spirit",
+   "whisper": true,
+   "design": "A tiny enchanted wooden doll with a small, soft, eerie, otherworldly childlike voice.",
+   "pace": 0.95,
+   "kokoro": {
+    "voice": "af_bella",
+    "speed": 0.9
+   }
+  }
+ },
+ "ambience": {
+  "bed": "forest_wind",
+  "bed_gain": 0.3
+ },
+ "cast": {
+  "vasilisa": {
+   "height": 440,
+   "build": 50,
+   "neckLength": 46,
+   "headSize": 1.02,
+   "head": "round",
+   "hair": "bob",
+   "clothes": "dress",
+   "armLength": 240,
+   "fingers": 22,
+   "colors": {
+    "skin": "#f0cfae",
+    "skinShade": "#c9a585",
+    "hair": "#c49a4a",
+    "cloth": "#a8322c",
+    "clothShade": "#7e2420",
+    "trim": "#e9c35a",
+    "legs": "#e9dcc4"
+   }
+  },
+  "mother": {
+   "height": 520,
+   "build": 54,
+   "neckLength": 56,
+   "headSize": 0.95,
+   "head": "oval",
+   "hair": "bun",
+   "clothes": "nightgown",
+   "armLength": 280,
+   "fingers": 24,
+   "colors": {
+    "skin": "#e2d2c4",
+    "skinShade": "#b8a698",
+    "hair": "#b58a46",
+    "cloth": "#e8e2d2",
+    "clothShade": "#c4bca8",
+    "trim": "#e8e2d2",
+    "legs": "#e2d2c4"
+   }
+  },
+  "stepmother": {
+   "height": 590,
+   "build": 60,
+   "neckLength": 70,
+   "headSize": 0.95,
+   "head": "long",
+   "hair": "bun",
+   "clothes": "dress",
+   "armLength": 310,
+   "fingers": 30,
+   "brows": "narrow",
+   "mouth": "frown",
+   "colors": {
+    "skin": "#e6ccb4",
+    "skinShade": "#b89c84",
+    "hair": "#151012",
+    "cloth": "#2e3f32",
+    "clothShade": "#1f2c23",
+    "trim": "#151012",
+    "legs": "#1a1414"
+   }
+  },
+  "father": {
+   "height": 600,
+   "build": 76,
+   "neckLength": 56,
+   "headSize": 1.0,
+   "head": "square",
+   "hair": "side",
+   "clothes": "shirt",
+   "armLength": 320,
+   "fingers": 28,
+   "mustache": true,
+   "colors": {
+    "skin": "#dcb08c",
+    "skinShade": "#b08a6a",
+    "hair": "#5a3a22",
+    "cloth": "#8a7a5a",
+    "clothShade": "#6a5c42",
+    "trim": "#5a3a22",
+    "legs": "#3a2e24"
+   }
+  }
+ },
+ "lines": [
+  {
+   "shot": "forest",
+   "parts": [
+    [
+     "narrator",
+     "Deep in the forest, there was a house that walked on chicken legs."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "hut": "walk",
+    "hx": 640,
+    "hdx": -200
+   },
+   "sfx": [
+    [
+     0.1,
+     "rumble",
+     0.25
+    ],
+    [
+     0.3,
+     "thump",
+     0.35
+    ],
+    [
+     0.62,
+     "thump",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "hut",
+   "parts": [
+    [
+     "narrator",
+     "And inside it lived a witch named Baba Yaga."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "witch": true
+   },
+   "sfx": [
+    [
+     0.5,
+     "creak",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "yaga",
+   "parts": [
+    [
+     "narrator",
+     "She had iron teeth."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "mode": "grin",
+    "zoom": 1.05
+   },
+   "sfx": [
+    [
+     0.4,
+     "metal",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "yaga",
+   "parts": [
+    [
+     "narrator",
+     "And she ate people."
+    ]
+   ],
+   "pause": 0.45,
+   "opt": {
+    "mode": "grin",
+    "zoom": 1.35,
+    "push": 1.15,
+    "glow": true
+   },
+   "sfx": [
+    [
+     0.55,
+     "boom",
+     0.47
+    ]
+   ]
+  },
+  {
+   "shot": "cottage",
+   "parts": [
+    [
+     "narrator",
+     "At the edge of that forest lived a girl named Vasilisa."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "girl": true
+   }
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "When her mother died, she left her one thing."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "scene": "deathbed",
+    "doll": true
+   },
+   "sfx": [
+    [
+     0.2,
+     "heart",
+     0.25
+    ]
+   ]
+  },
+  {
+   "shot": "doll",
+   "parts": [
+    [
+     "narrator",
+     "A little wooden doll."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "hands": "mother",
+    "zoom": 1.1
+   },
+   "sfx": [
+    [
+     0.1,
+     "wood",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "mother",
+     "When you're in trouble... feed it."
+    ]
+   ],
+   "pause": 0.4,
+   "opt": {
+    "scene": "deathbed",
+    "close": true
+   }
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "Then her father remarried."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "scene": "family"
+   }
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "And her stepmother wanted her gone."
+    ]
+   ],
+   "pause": 0.35,
+   "opt": {
+    "scene": "family",
+    "glare": true,
+    "zoom": 1.25,
+    "fy": 1050
+   },
+   "sfx": [
+    [
+     0.5,
+     "boom",
+     0.26
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "So one night, she put out every candle in the house"
+    ]
+   ],
+   "pause": 0.1,
+   "opt": {
+    "scene": "candles"
+   },
+   "sfx": [
+    [
+     0.167,
+     "whoosh",
+     0.18
+    ],
+    [
+     0.405,
+     "whoosh",
+     0.18
+    ],
+    [
+     0.643,
+     "whoosh",
+     0.18
+    ],
+    [
+     0.881,
+     "whoosh",
+     0.18
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "and pushed Vasilisa into the dark."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "scene": "door"
+   },
+   "sfx": [
+    [
+     0.15,
+     "door",
+     0.45
+    ],
+    [
+     0.4,
+     "thump",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "stepmother",
+     "Go ask Baba Yaga for fire."
+    ]
+   ],
+   "pause": 0.4,
+   "opt": {
+    "scene": "door",
+    "speak": true,
+    "zoom": 1.2
+   },
+   "sfx": [
+    [
+     0.95,
+     "door",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "forest",
+   "parts": [
+    [
+     "narrator",
+     "Vasilisa walked for hours."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "girl": "walk"
+   },
+   "sfx": [
+    [
+     0.0,
+     "step",
+     0.2
+    ],
+    [
+     0.35,
+     "step",
+     0.2
+    ],
+    [
+     0.7,
+     "step",
+     0.2
+    ]
+   ]
+  },
+  {
+   "shot": "fence",
+   "parts": [
+    [
+     "narrator",
+     "Then she saw the fence."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "girl": true
+   },
+   "sfx": [
+    [
+     0.4,
+     "boom",
+     0.26
+    ]
+   ]
+  },
+  {
+   "shot": "fence",
+   "parts": [
+    [
+     "narrator",
+     "It was made of human bones, with a skull on every post."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "close": true
+   },
+   "sfx": [
+    [
+     0.3,
+     "rattle",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "fence",
+   "parts": [
+    [
+     "narrator",
+     "And one by one... their eyes lit up."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "lit0": 0,
+    "lit1": 1
+   },
+   "sfx": [
+    [
+     0.3,
+     "hiss",
+     0.3
+    ],
+    [
+     0.5,
+     "hiss",
+     0.3
+    ],
+    [
+     0.7,
+     "hiss",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "forest",
+   "parts": [
+    [
+     "narrator",
+     "The trees began to shake."
+    ]
+   ],
+   "pause": 0.3,
+   "opt": {
+    "shake": true,
+    "hut": "walk",
+    "hx": 900,
+    "hdx": -150,
+    "hs": 0.7
+   },
+   "sfx": [
+    [
+     0.0,
+     "rumble",
+     0.55
+    ],
+    [
+     0.3,
+     "thump",
+     0.45
+    ],
+    [
+     0.6,
+     "thump",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "yaga",
+   "parts": [
+    [
+     "yaga",
+     "I smell... a girl."
+    ]
+   ],
+   "pause": 0.6,
+   "opt": {
+    "mode": "sniff",
+    "zoom": 1.15,
+    "push": 1.25,
+    "glow": true
+   },
+   "sfx": [
+    [
+     0.05,
+     "breath",
+     0.5
+    ],
+    [
+     0.7,
+     "boom",
+     0.55
+    ]
+   ]
+  },
+  {
+   "shot": "seeds",
+   "parts": [
+    [
+     "narrator",
+     "Baba Yaga dragged her inside and poured out a mountain of poppy seeds and dirt."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "pour": true,
+    "girl": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "door",
+     0.4
+    ],
+    [
+     0.35,
+     "rattle",
+     0.4
+    ],
+    [
+     0.6,
+     "rattle",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "yaga",
+   "parts": [
+    [
+     "yaga",
+     "Separate every seed by morning."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "mode": "speak",
+    "zoom": 1.1
+   }
+  },
+  {
+   "shot": "yaga",
+   "parts": [
+    [
+     "yaga",
+     "Or I eat you."
+    ]
+   ],
+   "pause": 0.5,
+   "opt": {
+    "mode": "speak",
+    "zoom": 1.4,
+    "push": 1.2,
+    "lunge": true,
+    "glow": true
+   },
+   "sfx": [
+    [
+     0.1,
+     "boom",
+     0.51
+    ],
+    [
+     0.5,
+     "metal",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "doll",
+   "parts": [
+    [
+     "narrator",
+     "That night, Vasilisa fed the doll."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "feed": true
+   }
+  },
+  {
+   "shot": "doll",
+   "parts": [
+    [
+     "narrator",
+     "And its eyes opened."
+    ]
+   ],
+   "pause": 0.35,
+   "opt": {
+    "eyes0": 0,
+    "eyes1": 1,
+    "zoom": 1.4,
+    "push": 1.15
+   },
+   "sfx": [
+    [
+     0.3,
+     "creak",
+     0.35
+    ],
+    [
+     0.45,
+     "boom",
+     0.3
+    ]
+   ]
+  },
+  {
+   "shot": "doll",
+   "parts": [
+    [
+     "doll",
+     "Go to sleep,"
+    ],
+    [
+     "narrator",
+     "it whispered."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "eyes0": 1,
+    "eyes1": 1,
+    "zoom": 1.55,
+    "push": 1.08
+   }
+  },
+  {
+   "shot": "seeds",
+   "parts": [
+    [
+     "narrator",
+     "By morning, every seed was clean."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "sorted": true,
+    "doll": true
+   }
+  },
+  {
+   "shot": "yaga",
+   "parts": [
+    [
+     "narrator",
+     "Baba Yaga leaned in close, sniffing her."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "mode": "sniff",
+    "zoom": 1.25,
+    "push": 1.2
+   },
+   "sfx": [
+    [
+     0.3,
+     "breath",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "yaga",
+   "parts": [
+    [
+     "yaga",
+     "Who helped you?"
+    ]
+   ],
+   "pause": 0.35,
+   "opt": {
+    "mode": "speak",
+    "zoom": 1.3,
+    "glow": true
+   }
+  },
+  {
+   "shot": "girl",
+   "parts": [
+    [
+     "vasilisa",
+     "My mother's blessing."
+    ]
+   ],
+   "pause": 0.4,
+   "opt": {
+    "light": "fire",
+    "brows": "worried",
+    "lx": 0.3
+   }
+  },
+  {
+   "shot": "yaga",
+   "parts": [
+    [
+     "narrator",
+     "The witch screamed."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "mode": "scream",
+    "zoom": 1.2,
+    "push": 1.3,
+    "glow": true
+   },
+   "sfx": [
+    [
+     0.05,
+     "growl",
+     0.55
+    ],
+    [
+     0.1,
+     "boom",
+     0.51
+    ]
+   ]
+  },
+  {
+   "shot": "hut",
+   "parts": [
+    [
+     "narrator",
+     "Nothing blessed could stay in her house."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "shake": true,
+    "zoom": 1.1
+   },
+   "sfx": [
+    [
+     0.1,
+     "rumble",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "fence",
+   "parts": [
+    [
+     "narrator",
+     "She tore a burning skull off the fence and shoved it into Vasilisa's hands."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "tear": true,
+    "lit0": 1,
+    "lit1": 1,
+    "girl": true
+   },
+   "sfx": [
+    [
+     0.2,
+     "crash",
+     0.4
+    ],
+    [
+     0.3,
+     "hiss",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "skull",
+   "parts": [
+    [
+     "yaga",
+     "Here is your fire."
+    ]
+   ],
+   "pause": 0.4,
+   "opt": {
+    "zoom": 1.05
+   },
+   "sfx": [
+    [
+     0.1,
+     "hiss",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "forest",
+   "parts": [
+    [
+     "narrator",
+     "Vasilisa carried it home."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "girl": "skull",
+    "gx0": 300,
+    "gx1": 700
+   },
+   "sfx": [
+    [
+     0.1,
+     "step",
+     0.2
+    ],
+    [
+     0.5,
+     "step",
+     0.2
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "Her stepmother reached for it..."
+    ]
+   ],
+   "pause": 0.15,
+   "opt": {
+    "scene": "reach",
+    "fy": 1150
+   },
+   "sfx": [
+    [
+     0.5,
+     "heart",
+     0.4
+    ]
+   ]
+  },
+  {
+   "shot": "skull",
+   "parts": [
+    [
+     "narrator",
+     "and the skull turned to look at her."
+    ]
+   ],
+   "pause": 0.4,
+   "opt": {
+    "turn": true,
+    "room": true,
+    "zoom": 1.2,
+    "push": 1.2
+   },
+   "sfx": [
+    [
+     0.35,
+     "creak",
+     0.5
+    ],
+    [
+     0.7,
+     "boom",
+     0.51
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "She ran."
+    ]
+   ],
+   "pause": 0.1,
+   "opt": {
+    "scene": "run"
+   },
+   "sfx": [
+    [
+     0.0,
+     "step",
+     0.35
+    ],
+    [
+     0.3,
+     "step",
+     0.35
+    ],
+    [
+     0.6,
+     "step",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "The eyes followed."
+    ]
+   ],
+   "pause": 0.25,
+   "opt": {
+    "scene": "run",
+    "zoom": 1.15
+   },
+   "sfx": [
+    [
+     0.2,
+     "hiss",
+     0.35
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "She hid."
+    ]
+   ],
+   "pause": 0.2,
+   "opt": {
+    "scene": "hide"
+   },
+   "sfx": [
+    [
+     0.2,
+     "heart",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "The eyes found her."
+    ]
+   ],
+   "pause": 0.5,
+   "opt": {
+    "scene": "hide",
+    "found": true,
+    "zoom": 1.3,
+    "push": 1.15,
+    "fy": 1300
+   },
+   "sfx": [
+    [
+     0.4,
+     "boom",
+     0.55
+    ],
+    [
+     0.45,
+     "hiss",
+     0.5
+    ]
+   ]
+  },
+  {
+   "shot": "room",
+   "parts": [
+    [
+     "narrator",
+     "By sunrise, there was nothing left but ash."
+    ]
+   ],
+   "pause": 0.5,
+   "opt": {
+    "scene": "ash"
+   }
+  },
+  {
+   "shot": "forest",
+   "parts": [
+    [
+     "narrator",
+     "And deep in the forest... the house stood up on its chicken legs,"
+    ]
+   ],
+   "pause": 0.1,
+   "opt": {
+    "hut": "rise"
+   },
+   "sfx": [
+    [
+     0.2,
+     "creak",
+     0.45
+    ],
+    [
+     0.45,
+     "rumble",
+     0.45
+    ]
+   ]
+  },
+  {
+   "shot": "forest",
+   "parts": [
+    [
+     "narrator",
+     "and started walking toward the next light in the dark."
+    ]
+   ],
+   "pause": 1.5,
+   "opt": {
+    "hut": "walk",
+    "hx": 760,
+    "hdx": -260,
+    "light": true
+   },
+   "sfx": [
+    [
+     0.15,
+     "thump",
+     0.4
+    ],
+    [
+     0.45,
+     "thump",
+     0.4
+    ],
+    [
+     0.75,
+     "thump",
+     0.4
+    ]
+   ]
+  }
+ ],
+ "jumpscare": {
+  "seconds": 1.8,
+  "shot": "yaga_jump",
+  "sfx": [
+   [
+    0,
+    "boom",
+    1.0
+   ],
+   [
+    0,
+    "crash",
+    0.7
+   ],
+   [
+    0.02,
+    "shriek",
+    1.0
+   ],
+   [
+    0.06,
+    "growl",
+    0.7
+   ]
+  ]
+ }
+}

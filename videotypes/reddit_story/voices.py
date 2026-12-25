@@ -65,6 +65,12 @@ REF_TEXT=dict(
     monster_rougarou="I can smell you under that blanket. You smell like you're about to run.",
     monster_llorona="Is that you? Oh, my baby, you're so cold. Come here. Come to the water.",
     monster_scarecrow="Hold still. The birds hold still, right before. Just like that.",
+    folk_narrator="Long ago, deep in the woods, there was a house that no one dared to visit. And the ones who did... never came back.",
+    yaga_crone="Come closer, little one. Closer. My eyes are old, but my nose is very, very good. I can smell you.",
+    vasilisa_girl="I'm not afraid. I just want to go home. Please, let me go home to my father.",
+    mama_dying="Come here, my darling. Hold my hand. Don't cry. I will always be with you.",
+    cruel_stepmother="Do not look at me like that. Get out of my sight, and do as you are told.",
+    doll_spirit="Do not cry, little one. Eat, and rest. I will do the work tonight.",
 )
 
 def _have(cache):

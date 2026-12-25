@@ -54,6 +54,9 @@ def problems(story):
                 said = " ".join(t for _, t in line["parts"]).lower()
                 if t["word"].lower() not in said:
                     out.append(f"line {n}: cut word {t['word']!r} is not in the line")
+    js = story.get("jumpscare")
+    if js and shots and js.get("shot", "yaga_jump") not in shots:
+        out.append(f"jumpscare: unknown shot {js.get('shot')!r}")
     if not story.get("long_form"):
         out += pacing(story)
     return out
@@ -93,7 +96,7 @@ def _shot_names():
     names = []
     for f in sorted((kit.KIT / "src/screenplay").glob("*.tsx")):
         src = f.read_text()
-        for marker in ("const SHOTS: Record<string, Shot> = {", "export const NET_SHOTS: Record<string, Shot> = {"):
+        for marker in ("const SHOTS: Record<string, Shot> = {", "export const NET_SHOTS: Record<string, Shot> = {", "export const FOLK_SHOTS: Record<string, Shot> = {"):
             if marker in src:
                 names += re.findall(r"^\t([a-z_]+): \(c\)", src.split(marker, 1)[-1], re.M)
     return names
@@ -188,6 +191,10 @@ def soundtrack(story, work, starts, total_seconds, card):
             cue(p["start"] + 0.55, "glitch", 0.5)
     if story.get("card"):
         cue(card, "thump", 0.5)
+    elif story.get("jumpscare"):
+        # The jumpscare after the last line: its own hits, timed from the moment it starts.
+        for at, kind, gain in story["jumpscare"].get("sfx", [[0, "boom", 1.0], [0, "crash", 0.6]]):
+            cue(card + at, kind, gain)
     amb = story.get("ambience") or {}
     t = np.arange(n) / rate
     bed = np.zeros(n)
@@ -241,10 +248,16 @@ def kit_props(story, work, cues, starts, total_frames, card_frame):
         if cuts:
             sec["then"] = cuts[0] if len(cuts) == 1 else cuts
         sections.append(sec)
+    js = story.get("jumpscare")
+    card_start = card_frame
+    if js and not story.get("card") and total_frames > card_frame:
+        sections.append(dict(role="jump", line="", start=card_frame, end=total_frames, shot=js.get("shot", "yaga_jump"),
+                             opt=js.get("opt") or {}, flash=False))
+        card_start = total_frames
     talk = [dict(start=math.floor(p["start"] * FPS), end=math.ceil(p["end"] * FPS), speaker=p["speaker"]) for p in parts]
     return dict(title=story["title"], cast=story["cast"], sections=sections, captions=kit.captions(cues, parts, frames, card_frame),
                 talk=talk, vol=kit.loudness(work / "dialogue.wav", total_frames), colors=story.get("colors") or {},
-                card=story.get("card"), cardStart=card_frame, total=total_frames)
+                card=story.get("card"), cardStart=card_start, total=total_frames)
 
 
 def render(story, dest, log=print):
@@ -258,6 +271,8 @@ def render(story, dest, log=print):
     cues, seconds, starts = voice_track(story, work, log)
     shutil.copy(work / "voice.wav", work / "dialogue.wav")
     card_s = float(story.get("card_seconds", 3.0)) if story.get("card") else 0.0
+    if not card_s and story.get("jumpscare"):
+        card_s = float(story["jumpscare"].get("seconds", 1.8))
     total_s = seconds + card_s
     total_frames = math.ceil(total_s * FPS)
     card_frame = round(seconds * FPS)

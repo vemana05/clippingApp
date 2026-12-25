@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HQ</title>
+<style>
+:root{--bg:#0e0f12;--panel:#17191e;--line:#262932;--text:#e9e9ec;--dim:#9096a3;--accent:#7c9cff;--ok:#5fd08a;--warn:#f0b955;--bad:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:20px;padding:14px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+header h1{font-size:17px;margin:0;letter-spacing:.3px}nav{display:flex;gap:4px}
+nav button{background:none;border:0;color:var(--dim);padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit}
+nav button[aria-selected=true]{background:var(--panel);color:var(--text)}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--dim);white-space:nowrap}
+.badge.ok{background:#173524;color:var(--ok)}.badge.warn{background:#3a2e14;color:var(--warn)}.badge.bad{background:#3a1717;color:var(--bad)}
+#brain{margin-left:auto}main{padding:22px 24px;max-width:1300px;margin:0 auto}
+section[hidden]{display:none}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.stat b{display:block;font-size:24px}.stat span{color:var(--dim);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.card .pic{aspect-ratio:9/16;max-height:260px;width:100%;background:#000 center/cover;display:block;cursor:pointer;border:0}
+.card .body{padding:10px 12px}.card h3{font-size:13px;margin:0 0 6px;line-height:1.3}
+.dim{color:var(--dim);font-size:12px}input,textarea,select{background:#0b0c0f;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+textarea{width:100%;resize:vertical}button.btn{background:var(--accent);color:#0b0c0f;border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:var(--line);color:var(--text)}button.danger{background:#3a1717;color:var(--bad)}button:disabled{opacity:.5;cursor:default}
+.agents{display:grid;grid-template-columns:260px 1fr;gap:16px;height:calc(100vh - 120px)}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:auto;padding:8px}
+.list button.agent{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:10px;border-radius:8px;cursor:pointer;font:inherit}
+.list button.agent[aria-current=true]{background:var(--line)}.list button.agent small{display:block;color:var(--dim)}
+.chat{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:0}
+.chat .head{padding:12px 16px;border-bottom:1px solid var(--line)}.log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:78%;padding:9px 13px;border-radius:12px;white-space:pre-wrap}.msg.user{align-self:flex-end;background:#26315a}
+.msg.assistant{align-self:flex-start;background:var(--line)}.msg.tool{align-self:flex-start;font-size:11px;color:var(--dim);background:none;padding:0 4px}
+.chat form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.chat form input{flex:1}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:0}dialog video{display:block;max-height:80vh}
+dialog::backdrop{background:#000c}.empty{color:var(--dim);padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>HQ</h1>
+  <nav role="tablist">
+    <button data-tab="outputs" aria-selected="true">Outputs</button>
+    <button data-tab="channels">Channels</button>
+    <button data-tab="stats">Stats</button>
+    <button data-tab="agents">Agents</button>
+    <button data-tab="approvals">Approvals <span id="waiting" class="badge"></span></button>
+    <button data-tab="tasks">Tasks &amp; notes</button>
+  </nav>
+  <span id="brain" class="badge">AI: checking…</span>
+</header>
+<main>
+  <section id="tab-outputs">
+    <div class="stats" id="stats"></div>
+    <div class="row" style="margin-bottom:14px">
+      <input id="search" placeholder="Search titles" style="flex:1;max-width:320px">
+      <select id="filter"><option value="">All videos</option><option value="unposted">Not posted yet</option><option value="posted">Sent to an account</option></select>
+      <select id="kind"><option value="">Every type</option></select>
+    </div>
+    <div class="grid" id="outputs"></div>
+  </section>
+  <section id="tab-channels" hidden><div class="grid" id="channels" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))"></div>
+    <p class="dim">Connect more TikTok accounts in the main dashboard (http://127.0.0.1:5050). New accounts get their own manager agent automatically.</p></section>
+  <section id="tab-stats" hidden>
+    <div class="row" style="margin-bottom:14px"><strong>How every account is doing</strong>
+      <span class="dim" id="statsWhen"></span>
+      <button class="btn" id="statsRefresh" style="margin-left:auto">Refresh numbers</button></div>
+    <div class="stats" id="statsTotals"></div>
+    <div id="statsAccounts"></div>
+    <p class="dim">Numbers come straight from TikTok (read-only) and refresh by themselves every 3 hours. Ask the <b>Analyst</b> agent what's working and what to post more of.</p>
+  </section>
+  <section id="tab-agents" hidden>
+    <div class="agents">
+      <div class="list"><div id="agentList"></div>
+        <details style="padding:10px"><summary class="dim" style="cursor:pointer">+ New agent</summary>
+          <form id="newAgent" style="display:grid;gap:8px;margin-top:10px">
+            <input name="name" placeholder="Name" required>
+            <select name="role"><option value="assistant">Assistant</option><option value="analyst">Analyst</option><option value="organizer">Organizer</option><option value="account">Account manager</option></select>
+            <select name="account" id="accountPick"></select>
+            <textarea name="notes" rows="3" placeholder="Standing instructions (optional)"></textarea>
+            <button class="btn">Add agent</button>
+          </form></details>
+      </div>
+      <div class="chat">
+        <div class="head row"><strong id="agentName">Pick an agent</strong><span id="agentRole" class="badge"></span>
+          <button class="ghost btn" id="editNotes" style="margin-left:auto" hidden>Instructions</button>
+          <button class="danger btn" id="dropAgent" hidden>Remove</button></div>
+        <div class="log" id="log"><div class="empty">Choose an agent on the left to start talking.</div></div>
+        <form id="say"><input id="text" placeholder="Message the agent…" autocomplete="off" disabled><button class="btn" disabled>Send</button></form>
+      </div>
+    </div>
+  </section>
+  <section id="tab-approvals" hidden><p class="dim">Agents propose posts here. Nothing goes to an account until you approve it. Approved videos go to that account's TikTok drafts, where you finish posting and turn on the AI label.</p><div id="approvals"></div></section>
+  <section id="tab-tasks" hidden>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div><h3>Tasks</h3><form id="addTask" class="row" style="margin-bottom:12px"><input id="taskTitle" placeholder="New task" style="flex:1"><button class="btn">Add</button></form><div id="tasks"></div></div>
+      <div><h3>Notes from agents</h3><div id="notes"></div></div>
+    </div>
+  </section>
+</main>
+<dialog id="player"><video controls autoplay playsinline></video></dialog>
+<script>
+const $=id=>document.getElementById(id);let state={},current=null;
+const api=(url,opt={})=>fetch(url,{...opt,headers:{'X-HQ':'1','Content-Type':'application/json'}}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);return j});
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e};
+const ago=t=>{const s=Date.now()/1000-t;return s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
+const clock=s=>s?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'';
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='tab-'+b.dataset.tab)});
+async function load(){state=await api('api/overview');draw()}
+function draw(){
+  const s=state,b=$('brain');b.textContent='AI: '+s.model+' · '+s.brain;b.className='badge '+(s.brain==='ready'?'ok':'warn');
+  const waiting=s.approvals.filter(p=>p.state==='waiting').length;$('waiting').textContent=waiting||'';$('waiting').className=waiting?'badge warn':'badge';
+  const week=s.outputs.filter(o=>Date.now()/1000-o.created<7*86400).length;
+  $('stats').replaceChildren(...[[s.outputs.length,'videos made'],[week,'made this week'],[s.outputs.filter(o=>!o.sent).length,'not posted yet'],[s.accounts.length,'connected accounts'],[s.agents.length,'agent workers']]
+    .map(([n,l])=>el('div',{className:'stat'},el('b',{textContent:n}),el('span',{textContent:l}))));
+  const kinds=[...new Set(s.outputs.map(o=>o.kind))],k=$('kind'),kv=k.value;k.replaceChildren(el('option',{value:'',textContent:'Every type'}),...kinds.map(x=>el('option',{value:x,textContent:x})));k.value=kv;
+  drawOutputs();drawChannels();drawAgents();drawApprovals();drawTasks();
+}
+function drawOutputs(){
+  const q=$('search').value.toLowerCase(),f=$('filter').value,k=$('kind').value;
+  const rows=state.outputs.filter(o=>(!q||o.title.toLowerCase().includes(q))&&(!k||o.kind===k)&&(f!=='unposted'||!o.sent)&&(f!=='posted'||o.sent));
+  $('outputs').replaceChildren(...rows.map(o=>{const pic=el('button',{className:'pic',title:'Play'});if(o.has_thumb)pic.style.backgroundImage=`url(thumb/${o.id})`;
+    pic.onclick=()=>{$('player').querySelector('video').src='video/'+o.id;$('player').showModal()};
+    return el('div',{className:'card'},pic,el('div',{className:'body'},el('h3',{textContent:o.title}),
+      el('div',{className:'row'},el('span',{className:'badge',textContent:o.kind}),el('span',{className:'dim',textContent:clock(o.seconds)+' · '+ago(o.created)})),
+      el('div',{style:'margin-top:6px'},o.sent?el('span',{className:'badge ok',textContent:'Sent to '+(o.sent.account||'TikTok')+' · '+o.sent.state}):el('span',{className:'badge',textContent:'Not posted'}))))}));
+  if(!rows.length)$('outputs').append(el('div',{className:'empty',textContent:'No videos match.'}));
+}
+['search','filter','kind'].forEach(id=>$(id).oninput=drawOutputs);
+function drawChannels(){
+  $('channels').replaceChildren(...state.accounts.map(a=>el('div',{className:'item'},el('div',{className:'row'},el('strong',{textContent:a.name}),el('span',{className:'badge',textContent:a.platform}),
+    el('span',{className:'badge '+(a.connected?'ok':'bad'),textContent:a.connected?'connected':'sign-in expired'})),
+    el('p',{className:'dim',textContent:a.slots_note}),el('div',{className:'dim',textContent:`${a.sent_total} sent · ${a.posted} posted`}),
+    el('div',{className:'dim',textContent:'Managed by: '+(state.agents.filter(g=>g.account===a.id).map(g=>g.name).join(', ')||'nobody')}))));
+  if(!state.accounts.length)$('channels').append(el('div',{className:'empty',textContent:'No accounts connected yet.'}));
+  $('accountPick').replaceChildren(...state.accounts.map(a=>el('option',{value:a.id,textContent:a.platform+' · '+a.name})));
+}
+const ROLE={account:'Account manager',organizer:'Organizer',assistant:'Assistant',analyst:'Analyst'};
+const fmt=n=>n==null?'–':n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e4?Math.round(n/1e3)+'K':n>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'K':String(n);
+const chg=n=>n==null?null:el('span',{className:'badge '+(n>0?'ok':n<0?'bad':''),textContent:(n>0?'+':'')+fmt(n)+' today'});
+let statsData=null;
+async function loadStats(){statsData=(await api('api/stats')).accounts;drawStats()}
+function drawStats(){if(!statsData)return;const ok=statsData.filter(a=>a.updated);
+  const sum=k=>ok.reduce((t,a)=>t+(a[k]||0),0);
+  $('statsTotals').replaceChildren(...[[fmt(sum('followers')),'followers (all accounts)'],[fmt(sum('total_likes')),'total likes'],[fmt(sum('recent_views')),'views on recent videos'],[fmt(sum('video_count')),'videos posted']]
+    .map(([n,l])=>el('div',{className:'stat'},el('b',{textContent:n}),el('span',{textContent:l}))));
+  const newest=Math.max(0,...ok.map(a=>a.updated));$('statsWhen').textContent=newest?'updated '+ago(newest):'';
+  $('statsAccounts').replaceChildren(...statsData.map(a=>{const box=el('div',{className:'item'},el('div',{className:'row'},el('strong',{textContent:a.account}),el('span',{className:'badge',textContent:a.platform})));
+    if(a.error)box.append(el('p',{className:'dim',style:'color:var(--warn)',textContent:'⚠ '+a.error}));
+    if(!a.updated){if(!a.error)box.append(el('p',{className:'dim',textContent:'No numbers yet — press Refresh numbers.'}));return box}
+    box.append(el('div',{className:'stats',style:'margin:10px 0'},...[[a.followers,'followers',chg(a.followers_day)],[a.total_likes,'total likes',chg(a.likes_day)],[a.recent_views,'recent views',chg(a.views_day)],[a.avg_views,'avg views / video',null]]
+      .map(([n,l,c])=>el('div',{className:'stat'},el('b',{textContent:fmt(n)}),el('span',{textContent:l}),c?el('div',{style:'margin-top:4px'},c):null))));
+    if(a.top&&a.top.length)box.append(el('div',{className:'dim',textContent:'Top videos'}),...a.top.map(v=>el('div',{className:'row',style:'padding:4px 0;border-top:1px solid var(--line)'},
+      el(v.url?'a':'span',{href:v.url||undefined,target:'_blank',textContent:v.title||'(no title)',style:'flex:1;color:var(--text)'}),
+      el('span',{className:'dim',textContent:`👁 ${fmt(v.views)} · ♥ ${fmt(v.likes)} · 💬 ${fmt(v.comments)} · ↗ ${fmt(v.shares)}`}))));
+    return box}));
+  if(!statsData.length)$('statsAccounts').append(el('div',{className:'empty',textContent:'No accounts connected yet.'}));}
+$('statsRefresh').onclick=async()=>{const b=$('statsRefresh');b.disabled=true;b.textContent='Pulling from TikTok…';
+  try{statsData=(await api('api/stats/refresh',{method:'POST',body:'{}'})).accounts;drawStats()}catch(err){alert(err.message)}finally{b.disabled=false;b.textContent='Refresh numbers'}};
+function drawAgents(){
+  $('agentList').replaceChildren(...state.agents.map(g=>{const acc=state.accounts.find(a=>a.id===g.account);
+    const b=el('button',{className:'agent'},g.name,el('small',{textContent:ROLE[g.role]+(acc?' · '+acc.name:'')}));
+    b.setAttribute('aria-current',current&&current.id===g.id);b.onclick=()=>openAgent(g);return b}));
+}
+async function openAgent(g){current=g;drawAgents();$('agentName').textContent=g.name;$('agentRole').textContent=ROLE[g.role];
+  $('editNotes').hidden=$('dropAgent').hidden=false;$('text').disabled=$('say').querySelector('button').disabled=false;
+  const {messages}=await api('api/chat/'+g.id);$('log').replaceChildren();messages.forEach(addMsg);
+  if(!messages.length)$('log').append(el('div',{className:'empty',textContent:g.role==='account'?'Try: “Which videos should we post next? Propose the best two.”':g.role==='analyst'?'Try: “How are all our accounts doing this week? Which videos got the most views and why?”':g.role==='organizer'?'Try: “What did we make this week, and what hasn’t been posted?”':'Try: “Make me a task list for this week.”'}));
+  $('text').focus()}
+function addMsg(m){$('log').querySelector('.empty')?.remove();
+  const text=m.role==='tool'?'⚙ used '+m.name.replace(/_/g,' '):m.content;
+  $('log').append(el('div',{className:'msg '+m.role,textContent:text}));$('log').scrollTop=1e9}
+$('say').onsubmit=async e=>{e.preventDefault();const t=$('text').value.trim();if(!t||!current)return;$('text').value='';
+  addMsg({role:'user',content:t});const wait=el('div',{className:'msg tool',textContent:'thinking…'});$('log').append(wait);
+  $('text').disabled=true;try{const {new:n}=await api('api/chat/'+current.id,{method:'POST',body:JSON.stringify({text:t})});wait.remove();n.slice(1).forEach(addMsg);load()}
+  catch(err){wait.textContent='⚠ '+err.message}finally{$('text').disabled=false;$('text').focus()}};
+$('newAgent').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+  try{await api('api/agents',{method:'POST',body:JSON.stringify(f)});e.target.reset();load()}catch(err){alert(err.message)}};
+$('editNotes').onclick=async()=>{const n=prompt('Standing instructions for '+current.name+':',current.notes||'');if(n===null)return;
+  current=await api('api/agents/'+current.id,{method:'PATCH',body:JSON.stringify({notes:n})});load()};
+$('dropAgent').onclick=async()=>{if(!confirm('Remove '+current.name+'?'))return;await api('api/agents/'+current.id,{method:'DELETE'});current=null;
+  $('log').replaceChildren(el('div',{className:'empty',textContent:'Choose an agent.'}));$('agentName').textContent='Pick an agent';$('editNotes').hidden=$('dropAgent').hidden=true;load()};
+function drawApprovals(){
+  $('approvals').replaceChildren(...state.approvals.map(p=>{const cap=el('textarea',{rows:2,value:p.caption,disabled:p.state!=='waiting'});
+    const tags=el('div',{className:'dim',textContent:(p.hashtags||[]).map(h=>'#'+h).join(' ')});
+    const box=el('div',{className:'item'},el('div',{className:'row'},el('strong',{textContent:p.title}),el('span',{className:'badge',textContent:'→ '+p.account}),
+      el('span',{className:'badge '+({waiting:'warn',in_inbox:'ok',posted:'ok',failed:'bad',blocked:'bad',rejected:''}[p.state]||''),textContent:p.state.replace('_',' ')}),
+      el('span',{className:'dim',textContent:'proposed by '+p.by+' · '+ago(p.created)})),el('div',{style:'margin:10px 0 4px'},cap),tags,
+      p.message?el('p',{className:'dim',textContent:p.message}):null,p.post_text?el('p',{className:'dim',textContent:'Paste in TikTok: '+p.post_text}):null);
+    if(p.state==='waiting'){const ok=el('button',{className:'btn',textContent:'Approve → send to TikTok drafts'}),no=el('button',{className:'btn danger',textContent:'Reject'});
+      ok.onclick=async()=>{ok.disabled=no.disabled=true;try{await api(`api/approvals/${p.id}/approve`,{method:'POST',body:JSON.stringify({caption:cap.value})})}catch(err){alert(err.message)}load()};
+      no.onclick=async()=>{await api(`api/approvals/${p.id}/reject`,{method:'POST',body:'{}'});load()};
+      box.append(el('div',{className:'row',style:'margin-top:10px'},ok,no))}
+    return box}));
+  if(!state.approvals.length)$('approvals').append(el('div',{className:'empty',textContent:'Nothing to approve. Ask an account manager agent to propose posts.'}));
+}
+function drawTasks(){
+  $('tasks').replaceChildren(...state.tasks.map(t=>{const c=el('input',{type:'checkbox',checked:t.done});c.onchange=()=>api('api/tasks/'+t.id,{method:'PATCH',body:JSON.stringify({done:c.checked})}).then(load);
+    return el('label',{className:'item row',style:'margin-bottom:8px'},c,el('span',{textContent:t.title,style:t.done?'text-decoration:line-through;color:var(--dim)':''}),
+      el('span',{className:'dim',style:'margin-left:auto',textContent:(t.by||'')+(t.due?' · due '+t.due:'')}))}));
+  if(!state.tasks.length)$('tasks').append(el('div',{className:'empty',textContent:'No tasks yet.'}));
+  $('notes').replaceChildren(...state.notes.map(n=>el('div',{className:'item'},el('strong',{textContent:n.title}),el('p',{textContent:n.text,style:'white-space:pre-wrap'}),el('span',{className:'dim',textContent:(n.by||'')+' · '+ago(n.created)}))));
+  if(!state.notes.length)$('notes').append(el('div',{className:'empty',textContent:'No notes yet.'}));
+}
+$('addTask').onsubmit=async e=>{e.preventDefault();const t=$('taskTitle').value.trim();if(!t)return;$('taskTitle').value='';await api('api/tasks',{method:'POST',body:JSON.stringify({title:t})});load()};
+$('player').onclick=e=>{if(e.target===$('player')){$('player').querySelector('video').pause();$('player').close()}};
+load();loadStats();setInterval(()=>{if(document.visibilityState==='visible')loadStats()},120000);setInterval(()=>{if(document.visibilityState==='visible'&&!document.querySelector('dialog[open]')&&!['TEXTAREA','INPUT'].includes(document.activeElement.tagName))load()},20000);
+</script>
+</body>
+</html>

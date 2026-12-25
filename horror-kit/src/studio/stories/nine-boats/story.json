@@ -100,6 +100,27 @@
  },
  "lines": [
   {
+   "shot": "hook",
+   "parts": [],
+   "pause": 3.95,
+   "sfx": [
+    [
+     0.0,
+     "whistle_near",
+     2.2
+    ],
+    [
+     0.06,
+     "groan",
+     0.7
+    ]
+   ],
+   "hush": [
+    0,
+    0.3
+   ]
+  },
+  {
    "shot": "eight_boats",
    "parts": [
     [

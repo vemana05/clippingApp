@@ -159,7 +159,7 @@ def main():
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(resp.location).query))
     assert resp.location.startswith(tiktok.AUTHORIZE_URL)
     assert q["client_key"] == "test_client_key" and q["response_type"] == "code"
-    assert q["scope"] == "user.info.basic,video.upload" and q["code_challenge_method"] == "S256"
+    assert q["scope"] == tiktok.SCOPES and "video.upload" in q["scope"] and q["code_challenge_method"] == "S256"
     assert q["redirect_uri"] == "http://127.0.0.1:5050/tiktok/callback/"
     assert len(q["code_challenge"]) == 64 and all(ch in "0123456789abcdef" for ch in q["code_challenge"])
     print("2. connect redirect ok:", resp.location[:90], "...")

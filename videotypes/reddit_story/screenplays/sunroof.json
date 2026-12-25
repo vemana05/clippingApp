@@ -1,0 +1,512 @@
+{
+ "title": "The Sunroof",
+ "engine": "blender",
+ "voices": {
+  "narrator": {
+   "narrator": true,
+   "voice": "narrator",
+   "pace": 1.18,
+   "kokoro": {
+    "voice": "am_adam",
+    "speed": 1.0
+   }
+  }
+ },
+ "jumpscare": {
+  "hold": 1.1,
+  "after": 1.2
+ },
+ "lines": [
+  {
+   "parts": [
+    [
+     "narrator",
+     "I still remember this, and I've never been able to explain it."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_wide",
+     0
+    ],
+    [
+     "wheel_low",
+     0.55
+    ]
+   ],
+   "sfx": [],
+   "pause": 0.15,
+   "shot": "ext_wide"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "I was in middle school. My sister was in high school, so she already had her own car: an old Isuzu Rodeo with a huge front windshield and a sunroof."
+    ]
+   ],
+   "shots": [
+    [
+     "int_two_shot",
+     0
+    ],
+    [
+     "sister_close",
+     0.35
+    ],
+    [
+     "ext_side",
+     0.7
+    ]
+   ],
+   "sfx": [],
+   "pause": 0.15,
+   "shot": "int_two_shot"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "One night around 9, we drove out to grab food at the gas station by our neighborhood."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_high",
+     0
+    ],
+    [
+     "hood_ahead",
+     0.5
+    ]
+   ],
+   "sfx": [],
+   "pause": 0.15,
+   "shot": "ext_high"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "It was already dark, and the sunroof cover was pulled all the way back."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_top",
+     0
+    ],
+    [
+     "up_sunroof",
+     0.55
+    ]
+   ],
+   "sfx": [
+    [
+     0.5,
+     "creak",
+     0.25
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "ext_top"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "Nobody else was on the street. No cars, no people, not even a porch light on."
+    ]
+   ],
+   "shots": [
+    [
+     "pov_front",
+     0
+    ],
+    [
+     "house_dark",
+     0.4
+    ],
+    [
+     "rear_window",
+     0.75
+    ]
+   ],
+   "sfx": [],
+   "pause": 0.15,
+   "shot": "pov_front"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "The radio was off. The only sound was the tires on the road."
+    ]
+   ],
+   "shots": [
+    [
+     "dash_close",
+     0
+    ],
+    [
+     "wheel_low",
+     0.45
+    ]
+   ],
+   "sfx": [
+    [
+     0.1,
+     "tap",
+     0.2
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "dash_close"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "It was so quiet it felt like the whole neighborhood was holding its breath."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_chase",
+     0
+    ],
+    [
+     "me_close",
+     0.55
+    ]
+   ],
+   "sfx": [
+    [
+     0.2,
+     "drone",
+     0.25
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "ext_chase"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "And then something flew over the car."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_low_pass",
+     0
+    ]
+   ],
+   "sfx": [
+    [
+     0.35,
+     "whoosh",
+     0.9
+    ],
+    [
+     0.5,
+     "rumble",
+     0.5
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "ext_low_pass"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "A huge black shape passed right over the sunroof and blocked out the sky."
+    ]
+   ],
+   "shots": [
+    [
+     "up_sunroof_pass",
+     0
+    ]
+   ],
+   "sfx": [
+    [
+     0.42,
+     "whoosh",
+     0.8
+    ],
+    [
+     0.5,
+     "drone",
+     0.4
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "up_sunroof_pass"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "For one second it was like driving through a tunnel. Total darkness, right above our heads."
+    ]
+   ],
+   "shots": [
+    [
+     "up_sunroof_dark",
+     0
+    ]
+   ],
+   "sfx": [
+    [
+     0.0,
+     "hum",
+     0.35
+    ],
+    [
+     0.3,
+     "breath",
+     0.25
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "up_sunroof_dark"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "And then it was gone."
+    ]
+   ],
+   "shots": [
+    [
+     "up_sunroof_leave",
+     0
+    ]
+   ],
+   "sfx": [
+    [
+     0.05,
+     "whoosh",
+     0.5
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "up_sunroof_leave"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "It wasn't a bird. It was way too big for that, bigger than the car."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_top_high",
+     0
+    ],
+    [
+     "me_close",
+     0.6
+    ]
+   ],
+   "sfx": [
+    [
+     0.2,
+     "whoosh",
+     0.45
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "ext_top_high"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "It wasn't a tree either. There were no trees anywhere on that street."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_street_pan",
+     0
+    ],
+    [
+     "house_dark",
+     0.5
+    ]
+   ],
+   "sfx": [],
+   "pause": 0.15,
+   "shot": "ext_street_pan"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "And it didn't make a single sound. No wings, no wind. Nothing."
+    ]
+   ],
+   "shots": [
+    [
+     "up_sunroof",
+     0
+    ],
+    [
+     "sister_close",
+     0.6
+    ]
+   ],
+   "sfx": [],
+   "pause": 0.15,
+   "shot": "up_sunroof"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "My sister and I just looked at each other. Neither of us said a word."
+    ]
+   ],
+   "shots": [
+    [
+     "int_look",
+     0
+    ]
+   ],
+   "sfx": [
+    [
+     0.15,
+     "heart",
+     0.35
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "int_look"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "She didn't stop the car. She just pressed the gas a little harder."
+    ]
+   ],
+   "shots": [
+    [
+     "hands_wheel",
+     0
+    ],
+    [
+     "gauge_rise",
+     0.45
+    ]
+   ],
+   "sfx": [
+    [
+     0.45,
+     "engine",
+     0.55
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "hands_wheel"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "I looked up through the sunroof the whole way to the gas station. The sky was empty."
+    ]
+   ],
+   "shots": [
+    [
+     "up_sunroof",
+     0
+    ],
+    [
+     "ext_chase",
+     0.6
+    ]
+   ],
+   "sfx": [
+    [
+     0.2,
+     "heart",
+     0.3
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "up_sunroof"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "Whatever it was, it didn't fly away. It was just gone."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_back_high",
+     0
+    ],
+    [
+     "rear_window",
+     0.5
+    ]
+   ],
+   "sfx": [],
+   "pause": 0.15,
+   "shot": "ext_back_high"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "We never talked about it after that night."
+    ]
+   ],
+   "shots": [
+    [
+     "ext_station",
+     0
+    ]
+   ],
+   "sfx": [
+    [
+     0.1,
+     "hum",
+     0.3
+    ]
+   ],
+   "pause": 0.15,
+   "shot": "ext_station"
+  },
+  {
+   "parts": [
+    [
+     "narrator",
+     "But every time I'm in a car at night, I still look up."
+    ]
+   ],
+   "shots": [
+    [
+     "me_close",
+     0
+    ],
+    [
+     "up_sunroof_end",
+     0.45
+    ]
+   ],
+   "sfx": [],
+   "pause": 0.15,
+   "shot": "me_close"
+  }
+ ]
+}
