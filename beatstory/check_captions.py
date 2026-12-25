@@ -8,3 +8,4 @@ for n,e in (('pratap',92),('rani',117),('udham',100)):
         if a>t: g.append((t,a))
         t=max(t,b)
     print(n,'no words at beats',g,'ends',t,'of',e)
+import captions; captions.check()
