@@ -416,7 +416,7 @@ def say(word, col, y=0, lens=24, d=5.6):
 def one(): say("ONE", "#ffe04a")
 def two(): say("TWO", "#ff8a2a")
 def half():
-    kitchen(); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m, "quote"); aura(m, "#ff2a2a", 44); keys(m, [(0, dict(af1=2.7, el1=.2, ao1=.15, hpitch=0)), (.5, dict(hpitch=-.08)), (.75, dict(af1=2.9, hpitch=.08, pitch=-.12)), (1.2, dict(pitch=-.15))]); x = text("2 1/2", (0, -1.3, 6.75), .9, "#ff3b3b", emit=.8); grow(x, .4, .2, 1.1); quake(.14, .35); camera((-.2, -6.0, 3.6), (0, 0, 5.2), 23); PUSH[0] = .3
+    kitchen(); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m, "quote"); aura(m, "#ff2a2a", 44); keys(m, [(0, dict(af1=2.7, el1=.2, ao1=.15, hpitch=0)), (.5, dict(hpitch=-.08)), (.75, dict(af1=2.9, hpitch=.08, pitch=-.12)), (1.2, dict(pitch=-.15))]); x = text("2 1/2", (0, -1.3, 6.3), .8, "#ff3b3b", emit=.8); grow(x, .4, .2, 1.1); quake(.14, .35); camera((-.2, -6.0, 3.6), (0, 0, 5.2), 23); PUSH[0] = .3
 
 
 def birds():
