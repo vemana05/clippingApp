@@ -9,7 +9,7 @@ Write your hero here and push before you start, so two people never make the sam
 | Rani Lakshmibai | Vemana | done | rani_film_sound (from honour_slowed) |
 | Udham Singh | Vemana | done | phonk_instinct |
 | Chandrashekhar Azad | Vemana | done | montagem_polychrome_super_slowed |
-| Alluri Sitarama Raju | Vemana | finishing | shivaji_film_sound |
-| Tanaji | Vemana | second version, finishing | shivaji_film_sound |
+| Alluri Sitarama Raju | Vemana | done | shivaji_film_sound |
+| Tanaji | Vemana | done (version 2) | shivaji_film_sound |
 
 Songs nobody has used yet: `mtg_desesperanca_slowed`, `phonk_brasileiro_fresco`, `phonk_aura_suk` (starts loud, has no real drop: weak for a full film).

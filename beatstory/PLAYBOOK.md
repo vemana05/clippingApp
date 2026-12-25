@@ -32,7 +32,7 @@ For Claude (and people) starting on a new computer. It holds what was learned ma
 - Do not repeat poses or framing. Standing and swinging at nothing is boring.
 
 ## 5. Captions
-All in `captions.py`; run it to check reading speed. One normal sentence at a time, one size, two lines at most, one gold phrase, no red, no full stops, no tag lines like "INDIA, 1921. UNDER BRITISH RULE". No shot without words. The older films still use an older, more confusing style: do not copy it.
+All in `captions.py`; run it to check reading speed (3.5 words a second at most; people said faster was unreadable). Every line must make sense to someone who knows nothing: "He sent the police the day and the time" confused people, "He sent a letter saying when he'd attack" did not. Leave out side details. One normal sentence at a time, one size, two lines at most, one gold phrase, no red, no full stops, no tag lines like "INDIA, 1921. UNDER BRITISH RULE". No shot without words. The older films still use an older, more confusing style: do not copy it.
 
 ## 6. Making a film
 The newest and best to copy are `tanaji_film.py` (battle), `azad_film.py` (guns, forest, train) and `raju_film.py` (forest, bows).
