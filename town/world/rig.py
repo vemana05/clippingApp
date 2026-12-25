@@ -87,7 +87,7 @@ def mouth(p, wav, start, end=1e6):
     hop_ = R // 60; n = R // 25; lv, br = [], []
     for i in range(int(start * R), min(len(a) - n, int((min(end, start + 20)) * R)), hop_):
         F = np.abs(np.fft.rfft(a[i:i + n] * np.hanning(n))); fr = np.fft.rfftfreq(n, 1 / R); v = (fr > 250) & (fr < 3500)
-        lv.append(F[v].sum()); br.append((F[v] * fr[v]).sum() / F[v].sum())
+        lv.append(F[v].sum()); br.append((F[v] * fr[v]).sum() / max(F[v].sum(), 1e-9))      # total silence must not divide by zero
     lv, br = np.array(lv), np.array(br); lo, hi = np.percentile(lv, 25), np.percentile(lv, 93)
     lv = np.convolve(np.clip((lv - lo) / (hi - lo), 0, 1), np.ones(3) / 3, "same"); br = np.clip((br - np.percentile(br, 15)) / np.ptp(np.percentile(br, [15, 85])), 0, 1)
     g = _empty((0, .612, -.3), p.head)

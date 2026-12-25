@@ -414,13 +414,13 @@ def earring():
 
 
 def say(word, col, y=0, lens=24, d=5.6):
-    b = faceoff(3.0, 9.5); b.open = .1; keys(b, [(0, dict(hpitch=-.2, ao0=.2, ao1=.2)), (1, dict(hroll=.08))]); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m); aura(m, col, 34); keys(m, [(0, dict(GRUMP, af1=2.4, el1=.6)), (.15, dict(af1=2.8, el1=.1, hpitch=-.06)), (.8, dict(af1=2.65))]); x = text(word, (0, -.6, 7.3), 1.45, col, emit=.7); grow(x, .05); quake(.08, .05, .4); camera((-.3, -d - 1.6, 3.8), (0, 0, 5.3), lens - 1); PUSH[0] = .3; return m
+    b = faceoff(3.0, 9.5); b.open = .1; keys(b, [(0, dict(hpitch=-.2, ao0=.2, ao1=.2)), (1, dict(hroll=.08))]); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m); aura(m, col, 34); keys(m, [(0, dict(GRUMP, af1=2.4, el1=.6)), (.15, dict(af1=2.8, el1=.1, hpitch=-.06)), (.8, dict(af1=2.65))]); x = text(word, (0, -.6, 6.75), 1.3, col, emit=.7); grow(x, .05); quake(.08, .05, .4); camera((-.3, -d - 1.6, 3.8), (0, 0, 5.3), lens - 1); PUSH[0] = .3; return m
 
 
 def one(): say("ONE", "#ffe04a")
 def two(): say("TWO", "#ff8a2a")
 def half():
-    kitchen(); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m); aura(m, "#ff2a2a", 44); keys(m, [(0, dict(af1=2.7, el1=.2, ao1=.15, hpitch=0)), (.5, dict(hpitch=-.08)), (.75, dict(af1=2.9, hpitch=.08, pitch=-.12)), (1.2, dict(pitch=-.15))]); x = text("2 1/2", (0, -.4, 7.2), 1.15, "#ff3b3b", emit=.8); grow(x, .4, .2, 1.1); quake(.14, .35); camera((-.2, -6.0, 3.6), (0, 0, 5.2), 23); PUSH[0] = .3
+    kitchen(); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m); aura(m, "#ff2a2a", 44); keys(m, [(0, dict(af1=2.7, el1=.2, ao1=.15, hpitch=0)), (.5, dict(hpitch=-.08)), (.75, dict(af1=2.9, hpitch=.08, pitch=-.12)), (1.2, dict(pitch=-.15))]); x = text("2 1/2", (0, -.4, 6.75), 1.05, "#ff3b3b", emit=.8); grow(x, .4, .2, 1.1); quake(.14, .35); camera((-.2, -6.0, 3.6), (0, 0, 5.2), 23); PUSH[0] = .3
 
 
 def birds():
@@ -476,9 +476,9 @@ def mmops():
 
 def parked():
     day(); street(); b = beast((0, 30, 0), PI, 4.6, shoes=False); b.open = lambda t: 1.7 if t < .5 else .2; keys(b, [(0, dict(pitch=-.45)), (.5, dict(pitch=-.25)), (1.0, dict(pitch=-.15, af0=1.2, af1=1.2, el0=1.8, el1=1.8))]); o = bus((0, 0, 0)); A, B = Vector((0, 22, 17)), Vector((0, 3.4, 0))
-    ANIM.append(lambda t, u: (setattr(o, "location", A.lerp(B, IN(t, .1, .7)) + Vector((0, 0, 14 * IN(t, .1, .7) * (1 - IN(t, .1, .7))))), setattr(o, "rotation_euler", (0, 6.28 * IN(t, .1, .7), 0)), setattr(o, "scale", (.72 * max(.1, IN(t, .1, .3)),) * 3)))
+    ANIM.append(lambda t, u: (setattr(o, "location", A.lerp(B, IN(t, .03, .45)) + Vector((0, 0, 14 * IN(t, .03, .45) * (1 - IN(t, .03, .45))))), setattr(o, "rotation_euler", (0, 6.28 * IN(t, .03, .45), 0)), setattr(o, "scale", (.72 * max(.1, IN(t, .03, .2)),) * 3)))
     for x in (-4.1, 4.4): box((x, 2, .08), (.25, 6, .06), M("#ffffff", .7), bevel=0)
-    x = text("PERFECT PARKING", (0, -.5, 4.6), .6, "#ffe04a", emit=.4); grow(x, .95); quake(.12, .8, .95); camera((-.8, -11.5, 4.0), (0, 12, 7.8), 20)
+    x = text("PERFECT PARKING", (0, -.5, 4.6), .6, "#ffe04a", emit=.4); grow(x, .5); quake(.12, .48, .62); camera((-.8, -11.5, 4.0), (0, 12, 7.8), 20)
 
 
 def sorry1():
@@ -522,7 +522,7 @@ def saved():
 
 
 def loveyou():
-    day(); street(); m = mama((0, 0, 0), ears=(0, 1)); talk(m); [setattr(o.location, "z", .5) for o in m.head.children if .3 < o.location.z < .35 and o.location.y > .6]; keys(m, [(0, dict(ao0=.2, ao1=.2, hroll=.05)), (.7, dict(af0=1.3, af1=1.3, el0=2.0, el1=2.0, at0=.4, at1=.4, hroll=.12)), (1.6, dict(hroll=-.08)), (2.2, dict(af0=1.5, el0=.4, hroll=.05))]); camera((-.3, -5.4, 4.6), (0, 0, 4.9), 24); PUSH[0] = .3
+    day(); street(); m = mama((0, 0, 0), ears=(0, 1)); g = talk(m); sm = _empty((0, .62, -.38), m.head); [attach(box(((k - 4) * .085, 0, .009 * (k - 4) ** 2), (.1, .06, .07), M("#1a1218", .3), bevel=.01), sm) for k in range(9)]; ANIM.append(lambda t, u: (setattr(sm, "scale", (1 if t < .95 or t > 2.15 else .001,) * 3), setattr(g, "scale", (.001,) * 3) if t < .95 or t > 2.15 else None)); [setattr(o.location, "z", .5) for o in m.head.children if .3 < o.location.z < .35 and o.location.y > .6]; keys(m, [(0, dict(ao0=.2, ao1=.2, hroll=.05)), (.7, dict(af0=1.3, af1=1.3, el0=2.0, el1=2.0, at0=.4, at1=.4, hroll=.12)), (1.6, dict(hroll=-.08)), (2.2, dict(af0=1.5, el0=.4, hroll=.05))]); camera((-.3, -5.4, 4.6), (0, 0, 4.9), 24); PUSH[0] = .3
 
 
 def wide():
