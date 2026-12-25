@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import json
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -143,7 +142,6 @@ def fix(plan: dict, story: dict, problems: dict, log=print, shots: Path | None =
     """problems: {beat index: [problem text, ...]} from the kit's check (or a crash). Re-stages just those beats."""
     if not problems:
         return plan
-    lines = _lines(story)
     bib = plan.get("_bible", {})
     idx = sorted(problems)
     log(f"The director is fixing {len(idx)} scene{'s' if len(idx) > 1 else ''} the checker flagged...")

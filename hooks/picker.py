@@ -99,12 +99,6 @@ def transcript_cues(words: list, n_seconds: int) -> np.ndarray:
     return np.clip(cue / hi, 0, 1) if hi > 0 else cue
 
 
-def _percentile_of(curve: np.ndarray | None, value: float) -> float:
-    if curve is None or not len(curve):
-        return 0.0
-    return float((curve < value).mean())
-
-
 # ------------------------------------------------------------------- LLM
 def _judge_prompt(numbered: str, video_title: str, video_type: str) -> str:
     return f"""You are a top short-form video editor choosing ONE moment from a {video_type} video titled "{video_title}" to post on TikTok.
