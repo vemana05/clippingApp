@@ -289,10 +289,6 @@ def _choices_text() -> str:
             f"Sections in order: " + "; ".join(f"{s['id']} = {s['name']}" for s in core.SECTIONS))
 
 
-def claude_ready() -> bool:
-    return bool(shutil.which("claude") or Path.home().joinpath(".local/bin/claude").exists())
-
-
 def _claude(prompt: str, schema: dict, log=print) -> dict:
     exe = shutil.which("claude") or str(Path.home() / ".local/bin/claude")
     cmd = [exe, "-p", "--output-format", "json", "--json-schema", json.dumps(schema), "--model", CLAUDE_MODEL,

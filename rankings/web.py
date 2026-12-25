@@ -13,7 +13,6 @@ import re
 import subprocess
 import threading
 import time
-import traceback
 from pathlib import Path
 
 from flask import Blueprint, abort, jsonify, request, send_from_directory

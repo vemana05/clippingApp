@@ -1,0 +1,4 @@
+"""trims the song so its first hit is on frame 0: one silent beat is taken out of the opening pause"""
+import sys, wave, numpy as np
+w = wave.open(sys.argv[1]); x = np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, 2).astype(float); R = 44100; T = 60 / 118.84; t = lambda k: int((.490 + k * T) * R); n = 400; a, b = x[:t(3)].copy(), x[t(4):].copy(); print('level where it is cut', np.abs(x[t(3) - 900:t(3)]).mean().round(), np.abs(x[t(4):t(4) + 900]).mean().round(), 'of', np.abs(x).mean().round())
+a[-n:] *= np.linspace(1, 0, n)[:, None]; b[:n] *= np.linspace(0, 1, n)[:, None]; y = np.concatenate([np.zeros((int((T - .490) * R), 2)), a, b]); o = wave.open(sys.argv[2], 'w'); o.setparams((2, 2, R, 0, 'NONE', '')); o.writeframes(y.astype('<i2').tobytes()); print(len(y) / R, 's, needs', 117 * T)

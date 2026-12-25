@@ -21,7 +21,6 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 1080, 1920
 FONT_DIR = Path(__file__).resolve().parent.parent / "fonts"
 BLACK_FONT = FONT_DIR / "Montserrat-Black.ttf"
-BOLD_FONT = FONT_DIR / "Montserrat-ExtraBold.ttf"
 EMOJI_FONT = "/System/Library/Fonts/Apple Color Emoji.ttc"
 
 WHITE = (255, 255, 255, 255)
