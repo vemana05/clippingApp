@@ -1,7 +1,7 @@
 """Everything your mom says happens, word for word as the user wrote it. "*" lines are silent or sound-only moments from the stage directions."""
 SOUND = {"*mopdrop": 2.3, "*wide": 1.1, "*boom": 3.3, "*moon": 1.7, "*lunch": 1.5}
 SAY = {r"tˌiːˌeɪtʃˈɑːɹ": "θɹˈ", r"^wˌ?ˈ?ʌn(\.\.\.|!)$": "wˈʌn!", r"^tˌ?ˈ?uː(\.\.\.|!)$": "tˈuː!"}
-SLOW = {'"ONE..."': .8, '"One!"': .8, '"Two and a HALF!"': .85, "Literally.": .8, "Broccoli.": .8}      # read slower; much below .8 garbles short words
+SLOW = {'"Two and a HALF!"': .85, "Literally.": .8, "Broccoli.": .8}      # read slower; much below .8 garbles short words
 LINES = [
  ("In this town, everything your mom says actually happens.", 1, .5), ("Literally.", 1, .5),
  ("Tyler made an ugly face. His mom said, \"It's gonna get stuck like that.\" That was 2019.", 1, .4),
