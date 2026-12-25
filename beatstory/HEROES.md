@@ -11,5 +11,8 @@ Write your hero here and push before you start, so two people never make the sam
 | Chandrashekhar Azad | Vemana | done | montagem_polychrome_super_slowed |
 | Alluri Sitarama Raju | Vemana | done | shivaji_film_sound |
 | Tanaji | Vemana | done (version 2) | shivaji_film_sound |
+| Velu Nachiyar | Vemana | building | mtg_desesperanca_slowed |
+| Lachit Borphukan | Vemana | building | phonk_brasileiro_fresco |
+| Sambhaji Maharaj | Vemana | building | phonk_instinct |
 
-Songs nobody has used yet: `mtg_desesperanca_slowed`, `phonk_brasileiro_fresco`, `phonk_aura_suk` (starts loud, has no real drop: weak for a full film).
+Songs nobody has used yet: `phonk_aura_suk` (starts loud, has no real drop: weak for a full film).
