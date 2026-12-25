@@ -55,7 +55,7 @@ def main(mod, out, voice="am_adam", pace="1.2"):
             chunks.append(np.zeros(int(R * SOUND[part] * pitch), np.float32)); marks.append((part, pos, pos + len(chunks[-1]))); pos = marks[-1][2]; continue
         say = k.tokenizer.phonemize(" ".join(part), "en-us")       # sounds, so single words can be corrected
         for wrong, right in getattr(importlib.import_module(mod), "SAY", {}).items(): say = re.sub(wrong, right, say)
-        a = k.create(say, voice=style, lang="en-us", speed=float(pace) / pitch, is_phonemes=True)[0]
+        a = k.create(say, voice=style, lang="en-us", speed=max(.5, float(pace) / pitch * getattr(importlib.import_module(mod), "SLOW", {}).get(part[0], 1)), is_phonemes=True)[0]
         i = np.where(np.abs(a) > .01)[0]
         a = a[max(0, i[0] - 900):i[-1] + 2400].copy()
         a[:300] *= np.linspace(0, 1, 300); a[-1500:] *= np.linspace(1, 0, 1500)
@@ -81,7 +81,9 @@ def main(mod, out, voice="am_adam", pace="1.2"):
         k0, k1 = {-1: 0.0, n: b1 - b0}, {}
         for i, j, q in m.get_matching_blocks():
             for r in range(q): k0[i + r], k1[i + r] = float(heard[j + r]["start"]), float(heard[j + r]["end"])
-        ok += len(k1); tot += n; ks = sorted(k0)
+        ok += len(k1); tot += n
+        if n == 1: k0[0], k1[0] = .03, b1 - b0 - .08              # one word alone fills its part
+        ks = sorted(k0)
         t0 = [b0 + float(np.interp(i, ks, [k0[q] for q in ks])) for i in range(n)]
         t1 = [min(b1, b0 + k1[i]) if i in k1 else min(b1, t0[i] + .25) for i in range(n)]
         i = 0
