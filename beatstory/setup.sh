@@ -11,4 +11,4 @@ echo "--- check"
 .bin/ffmpeg -version | head -1 | cut -c1-40
 [ -f .bin/mh_data/src/mpfb/data/3dobjs/base.obj ] && echo "body models: ok" || echo "body models: MISSING"
 B="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"; [ -x "$B" ] && "$B" --version | head -1 || echo "Blender: MISSING, install 5.3 from blender.org into Applications"
-n=$(ls output/beat_stories/sounds/*.wav 2>/dev/null | wc -l); echo "songs: $n (ask Vemana for the sounds folder, it goes in output/beat_stories/sounds)"
+n=$(ls output/beat_stories/sounds 2>/dev/null | grep -c wav); echo "songs: $n (ask Vemana for the sounds folder, it goes in output/beat_stories/sounds)"
