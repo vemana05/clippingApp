@@ -146,15 +146,17 @@ def crowdkids(ys=(4, 7), n=8, mood="ok"):
 
 # ---------- what moms say
 def opening():
-    day(); street(); m = mama((0, 0, 0)); talk(m); keys(m, [(0, GRUMP), (.4, dict(GRUMP, hroll=.08)), (.9, dict(af1=2.7, el1=.3, ao1=.1, hroll=0)), (1.5, dict(af1=2.6, el1=.6, hroll=-.08)), (2.2, dict(af1=2.7, el1=.2))]); aura(m, "#ff8fd0", 22)
+    """Leo tells the story, with the moms behind him."""
+    day(); street(); l = leo((-.8, -1.0, 0)); talk(l); keys(l, [(0, dict(ao0=.2, ao1=.2)), (.35, dict(af0=1.2, el0=.9, ao0=.5, hroll=.06)), (.9, dict(af0=.6, el0=1.2)), (1.3, dict(af1=1.4, el1=.6, ao1=.6, hroll=-.06, hyaw=-.15)), (1.9, dict(af1=.7, el1=1.0, hyaw=0)), (2.3, dict(hpitch=.08))])
+    m = mama((1.8, 2.4, 0), PI, "mad"); aura(m, "#ff8fd0", 22); keys(m, [(0, GRUMP), (.9, dict(GRUMP, hroll=.08)), (1.8, dict(GRUMP, hroll=-.05))])
     for k in range(4):
-        x, y = (-4.6, 4.6, -7, 7)[k], (3, 3, 7, 7)[k]; q = mama((x, y, 0), PI, "ok", ("#ff7f50", "#8a6be0", "#3fae5a", "#e0559a")[k], ("#1c1416", "#a8562a", "#e0b860", "#3a2618")[k], ("#8a5a3c", "#f0bd94", "#c98f66", "#6a4430")[k], apron=k % 2); keys(q, [(0, GRUMP), (1, dict(GRUMP, hroll=.1)), (2, dict(GRUMP, hroll=-.1))])
-    camera((-.6, -9.4, 3.6), (0, 0, 4.9), 22); PUSH[0] = .2
+        x, y = (-4.4, 5.4, -6.6, 8)[k], (5, 6, 9, 10)[k]; q = mama((x, y, 0), PI, "ok", ("#ff7f50", "#8a6be0", "#3fae5a", "#e0559a")[k], ("#1c1416", "#a8562a", "#e0b860", "#3a2618")[k], ("#8a5a3c", "#f0bd94", "#c98f66", "#6a4430")[k], apron=k % 2); keys(q, [(0, GRUMP), (1, dict(GRUMP, hroll=.1)), (2, dict(GRUMP, hroll=-.1))])
+    camera((-.5, -9.4, 3.6), (.1, 0, 4.4), 23); PUSH[0] = .2
 
 
 def literally():
     """Raining cats and dogs. Really."""
-    day(); street(); m = mama((-1.6, 0, 0)); keys(m, [(0, dict(af1=2.6, el1=.2)), (.6, dict(af1=2.7, hpitch=.15)), (1.2, GRUMP)])
+    day(); street(); l = leo((-1.2, -1.2, 0)); talk(l); keys(l, [(0, dict(af1=2.6, el1=.2)), (.4, dict(af1=2.75, hpitch=.1, hroll=.06)), (.9, dict(af1=2.6, hpitch=0))]); m = mama((1.7, 2.0, 0), PI, "mad"); keys(m, [(0, GRUMP), (1, dict(GRUMP, hroll=.08))])
     for k in range(20):
         d = dog((0, 0, 0)); d.scale = (.62,) * 3
         if k % 2:
@@ -184,7 +186,7 @@ def tyler(loc, yaw=PI, ugly=True, **k):
 
 def tylerface():
     day(); street(); t = tyler((-1.5, 0, 0), PI + .1); keys(t, [(0, dict(ao0=.9, ao1=.9, el0=2.1, el1=2.1, af0=.9, af1=.9)), (.4, dict(hroll=.2)), (.8, dict(hroll=-.2)), (1.2, dict(hroll=.2)), (1.6, dict(hroll=-.15)), (2.2, dict(hroll=.1))])
-    m = mama((2.0, 1.0, 0), PI + .5, "mad", "#8a6be0", "#e0b04a"); talk(m); keys(m, [(0, GRUMP), (.9, dict(POINT, ao0=.35, el0=2, af0=.35)), (1.4, dict(af1=1.35, el1=.4)), (1.8, dict(af1=1.6, el1=.1))]); camera((-.2, -10.8, 3.8), (.35, 0, 4.0), 23)
+    m = mama((2.0, 1.0, 0), PI + .5, "mad", "#8a6be0", "#e0b04a"); talk(m, "quote"); keys(m, [(0, GRUMP), (.9, dict(POINT, ao0=.35, el0=2, af0=.35)), (1.4, dict(af1=1.35, el1=.4)), (1.8, dict(af1=1.6, el1=.1))]); camera((-.2, -10.8, 3.8), (.35, 0, 4.0), 23)
 
 
 def tylerstuck():
@@ -205,11 +207,11 @@ def marcus(loc, depth=2.6, **k):
 
 def grounded():
     ground(); p = marcus((-1.2, 0, 0), 0); r0 = p.root.location.copy(); ANIM.append(lambda t, u: setattr(p.root, "location", r0 + Vector((0, 0, -2.6 * IN(t, 1.05, .22))))); keys(p, [(0, dict(ao0=.2, ao1=.2)), (1.0, dict(ao0=.2, ao1=.2)), (1.2, dict(ao0=1.5, ao1=1.5))])
-    m = mama((2.2, 1.0, 0), PI + .5, "mad", "#ff7f50", "#1c1416", "#8a5a3c"); talk(m); keys(m, [(0, GRUMP), (.8, dict(POINT)), (1.1, dict(af1=1.0, el1=.2)), (1.5, dict(af1=1.2))]); quake(.12, 1.1, 1.35); camera((-.1, -11.2, 3.8), (.5, 0, 3.6), 22)
+    m = mama((2.2, 1.0, 0), PI + .5, "mad", "#ff7f50", "#1c1416", "#8a5a3c"); talk(m, "quote"); keys(m, [(0, GRUMP), (.8, dict(POINT)), (1.1, dict(af1=1.0, el1=.2)), (1.5, dict(af1=1.2))]); quake(.12, 1.1, 1.35); camera((-.1, -11.2, 3.8), (.5, 0, 3.6), 22)
 
 
 def watering():
-    ground(); p = marcus((-.9, 0, 0)); keys(p, [(0, dict(ao0=1.3, ao1=1.3, el0=.4, el1=.4)), (.8, dict(hpitch=.2, hroll=.1)), (1.6, dict(hroll=-.1))]); l = leo((2.3, .3, 0), PI + .95); keys(l, [(0, dict(af0=1.3, el0=.5, af1=.4)), (.4, dict(af0=1.5, pitch=-.1)), (2, dict(af0=1.45))])
+    ground(); p = marcus((-.9, 0, 0)); keys(p, [(0, dict(ao0=1.3, ao1=1.3, el0=.4, el1=.4)), (.8, dict(hpitch=.2, hroll=.1)), (1.6, dict(hroll=-.1))]); l = leo((2.3, .3, 0), PI + .95); talk(l); keys(l, [(0, dict(af0=1.3, el0=.5, af1=.4)), (.4, dict(af0=1.5, pitch=-.1)), (2, dict(af0=1.45))])
     c = _empty((0, .55, -1.2), l.J["e0"]); c.rotation_euler = (-1.9, 0, 0); attach(cyl((0, 0, 0), .5, .8, M("#33b6c9", .3), 20), c); attach(cyl((0, .8, .2), .09, 1.1, M("#33b6c9", .3), 10, .16, (-1.0, 0, 0)), c)
     for k in range(26):
         d = blob((0, 0, 0), .07, M("#7fd0ff", .05, .3), k, 0, 1.6); b0 = Vector((.55 + rng.uniform(-.25, .25), .1 + rng.uniform(-.2, .2), 3.6)); hop(d, b0, (-1.9 + rng.uniform(-.5, .5), 0, .8), .62, k / 26, 14)
@@ -227,7 +229,7 @@ def moneytree(full=True):
 
 
 def moneytalk():
-    moneytree(); g = mama((-2.0, .4, 0), PI - .3, "mad", "#8a6be0", "#d9d2e6"); talk(g); keys(g, [(0, GRUMP), (.9, dict(af0=1.5, el0=.3, ao0=.5)), (1.4, dict(af0=1.7, ao0=.7)), (2.0, dict(af0=1.3))]); t = teacher((.6, 1.8, 0), PI, mood="scared"); t.root.scale = (.85,) * 3; keys(t, [(0, dict(ao0=.3)), (1.6, dict(ao0=.3, ao1=.3)), (1.9, dict(ao0=.9, ao1=.9, el0=2.1, el1=2.1, af0=.7, af1=.7))]); camera((-.6, -10.8, 4.0), (.3, 1, 5.0), 20)
+    moneytree(); g = mama((-2.0, .4, 0), PI - .3, "mad", "#8a6be0", "#d9d2e6"); talk(g, "quote"); keys(g, [(0, GRUMP), (.9, dict(af0=1.5, el0=.3, ao0=.5)), (1.4, dict(af0=1.7, ao0=.7)), (2.0, dict(af0=1.3))]); t = teacher((.6, 1.8, 0), PI, mood="scared"); t.root.scale = (.85,) * 3; keys(t, [(0, dict(ao0=.3)), (1.6, dict(ao0=.3, ao1=.3)), (1.9, dict(ao0=.9, ao1=.9, el0=2.1, el1=2.1, af0=.7, af1=.7))]); camera((-.6, -10.8, 4.0), (.3, 1, 5.0), 20)
 
 
 def treesad():
@@ -240,11 +242,11 @@ def diner():
 
 
 def mcd():
-    diner(); l = leo((-1.2, 1.1, .55)); b = burger((-1.2, -.9, 2.65), .62); keys(l, [(0, dict(af0=1.1, af1=1.1, el0=.5, el1=.5)), (.5, dict(af0=1.7, af1=1.7, ao0=.4, ao1=.4)), (1.0, dict(af0=1.2, af1=1.2, hroll=.1)), (1.6, dict(hyaw=-.4, hroll=0))]); m = mama((1.7, 1.2, 0)); keys(m, [(0, GRUMP), (1.2, dict(GRUMP, hyaw=.4, hpitch=-.1))]); camera((-.3, -9.6, 5.4), (.25, 1, 4.6), 22)
+    diner(); l = leo((-1.2, 1.1, .55)); talk(l); b = burger((-1.2, -.9, 2.65), .62); keys(l, [(0, dict(af0=1.1, af1=1.1, el0=.5, el1=.5)), (.5, dict(af0=1.7, af1=1.7, ao0=.4, ao1=.4)), (1.0, dict(af0=1.2, af1=1.2, hroll=.1)), (1.6, dict(hyaw=-.4, hroll=0))]); m = mama((1.7, 1.2, 0)); keys(m, [(0, GRUMP), (1.2, dict(GRUMP, hyaw=.4, hpitch=-.1))]); camera((-.3, -9.6, 5.4), (.25, 1, 4.6), 22)
 
 
 def foodhome():
-    diner(); m = mama((0, 1.0, 0), PI, "mad"); talk(m); aura(m, "#ff8fd0", 20); keys(m, [(0, GRUMP), (.35, dict(GRUMP, hroll=.1)), (.7, dict(af1=1.5, el1=.4, hroll=0, hpitch=-.05)), (1.1, dict(af1=1.2, el1=1.0))]); camera((-.3, -5.0, 5.0), (0, 1, 5.1), 24); PUSH[0] = .35
+    diner(); m = mama((0, 1.0, 0), PI, "mad"); talk(m, "quote"); aura(m, "#ff8fd0", 20); keys(m, [(0, GRUMP), (.35, dict(GRUMP, hroll=.1)), (.7, dict(af1=1.5, el1=.4, hroll=0, hpitch=-.05)), (1.1, dict(af1=1.2, el1=1.0))]); camera((-.3, -5.0, 5.0), (0, 1, 5.1), 24); PUSH[0] = .35
 
 
 def turned():
@@ -266,7 +268,7 @@ def power():
 
 
 def losehead():
-    ground(); l = leo((-1.5, 0, 0), mood="scared"); keys(l, [(0, dict(ao0=.4, ao1=.4, el0=1, el1=1)), (.7, dict(ao0=-.1, ao1=-.1, af0=2.2, af1=2.2, el0=1.2, el1=1.2)), (1.1, dict(z=-.05, hroll=.1)), (1.5, dict(hroll=-.1))]); m = mama((1.9, .8, 0), PI + .5, "mad"); talk(m); keys(m, [(0, GRUMP), (.6, dict(POINT)), (1.0, dict(af1=1.2, el1=.5)), (1.4, dict(af1=1.6, el1=.1))]); camera((-.1, -10.6, 3.8), (.35, 0, 4.0), 23)
+    ground(); l = leo((-1.5, 0, 0), mood="scared"); talk(l); keys(l, [(0, dict(ao0=.4, ao1=.4, el0=1, el1=1)), (.7, dict(ao0=-.1, ao1=-.1, af0=2.2, af1=2.2, el0=1.2, el1=1.2)), (1.1, dict(z=-.05, hroll=.1)), (1.5, dict(hroll=-.1))]); m = mama((1.9, .8, 0), PI + .5, "mad"); keys(m, [(0, GRUMP), (.6, dict(POINT)), (1.0, dict(af1=1.2, el1=.5)), (1.4, dict(af1=1.6, el1=.1))]); camera((-.1, -10.6, 3.8), (.35, 0, 4.0), 23)
 
 
 def careful():
@@ -289,14 +291,8 @@ def mystery():
 
 def count():
     """ONE... TWO..."""
-    day(); street(); m = mama((0, 0, 0), PI, "mad"); talk(m); aura(m, "#ff5b3a", 30); w2 = next((l["t0"] for l in _lines() if l["text"].startswith('"TWO...')), TS + .8) - TS
+    day(); street(); m = mama((0, 0, 0), PI, "mad"); talk(m, "quote"); aura(m, "#ff5b3a", 30); w2 = next((l["t0"] for l in _lines() if l["text"].startswith('"TWO...')), TS + .8) - TS
     keys(m, [(0, dict(GRUMP, af1=2.6, el1=.2)), (.3, dict(af1=2.75)), (w2, dict(af1=2.5)), (w2 + .2, dict(af1=2.8, hpitch=-.08))]); a, b = text("1", (-2.6, .6, 7.6), 2.2, "#ffe04a", emit=.6), text("2", (2.6, .6, 7.6), 2.2, "#ff8a2a", emit=.6); grow(a, .1); grow(b, w2); camera((-.3, -7.4, 3.8), (0, 0, 5.2), 23); PUSH[0] = .25
-
-
-def _lines():
-    import json
-    try: return json.load(open(os.path.join(os.path.dirname(VOICE), "timing.json")))["lines"]
-    except OSError: return []
 
 
 def runaway():
@@ -414,13 +410,13 @@ def earring():
 
 
 def say(word, col, y=0, lens=24, d=5.6):
-    b = faceoff(3.0, 9.5); b.open = .1; keys(b, [(0, dict(hpitch=-.2, ao0=.2, ao1=.2)), (1, dict(hroll=.08))]); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m); aura(m, col, 34); keys(m, [(0, dict(GRUMP, af1=2.4, el1=.6)), (.15, dict(af1=2.8, el1=.1, hpitch=-.06)), (.8, dict(af1=2.65))]); x = text(word, (0, -.6, 6.75), 1.3, col, emit=.7); grow(x, .05); quake(.08, .05, .4); camera((-.3, -d - 1.6, 3.8), (0, 0, 5.3), lens - 1); PUSH[0] = .3; return m
+    b = faceoff(3.0, 9.5); b.open = .1; keys(b, [(0, dict(hpitch=-.2, ao0=.2, ao1=.2)), (1, dict(hroll=.08))]); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m, "quote"); aura(m, col, 34); keys(m, [(0, dict(GRUMP, af1=2.4, el1=.6)), (.15, dict(af1=2.8, el1=.1, hpitch=-.06)), (.8, dict(af1=2.65))]); x = text(word, (0, -.6, 6.75), 1.3, col, emit=.7); grow(x, .05); quake(.08, .05, .4); camera((-.3, -d - 1.6, 3.8), (0, 0, 5.3), lens - 1); PUSH[0] = .3; return m
 
 
 def one(): say("ONE", "#ffe04a")
 def two(): say("TWO", "#ff8a2a")
 def half():
-    kitchen(); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m); aura(m, "#ff2a2a", 44); keys(m, [(0, dict(af1=2.7, el1=.2, ao1=.15, hpitch=0)), (.5, dict(hpitch=-.08)), (.75, dict(af1=2.9, hpitch=.08, pitch=-.12)), (1.2, dict(pitch=-.15))]); x = text("2 1/2", (0, -.4, 6.75), 1.05, "#ff3b3b", emit=.8); grow(x, .4, .2, 1.1); quake(.14, .35); camera((-.2, -6.0, 3.6), (0, 0, 5.2), 23); PUSH[0] = .3
+    kitchen(); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m, "quote"); aura(m, "#ff2a2a", 44); keys(m, [(0, dict(af1=2.7, el1=.2, ao1=.15, hpitch=0)), (.5, dict(hpitch=-.08)), (.75, dict(af1=2.9, hpitch=.08, pitch=-.12)), (1.2, dict(pitch=-.15))]); x = text("2 1/2", (0, -.4, 6.75), 1.05, "#ff3b3b", emit=.8); grow(x, .4, .2, 1.1); quake(.14, .35); camera((-.2, -6.0, 3.6), (0, 0, 5.2), 23); PUSH[0] = .3
 
 
 def birds():
@@ -447,7 +443,7 @@ def sunhide():
 
 
 def mlaugh():
-    kitchen(); b = beast((0, 7, 0), PI, 3.0); mtalk(b); keys(b, [(j * .12, dict(hpitch=.08 + .1 * (j % 2), z=.04 * (j % 2), ao0=.6, ao1=.6, el0=1.8, el1=1.8, af0=.5, af1=.5)) for j in range(10)] + [(1.4, dict(hpitch=-.15, hroll=.12, ao0=.9, ao1=.9, el0=.8, el1=.8)), (2.2, dict(hroll=-.05))]); camera((-1.6, -8.6, 10.5), (0, 7, 12.6), 22); PUSH[0] = .12
+    kitchen(); b = beast((0, 7, 0), PI, 3.0); mtalk(b); o_ = b.open; b.open = lambda t: o_(t) if spoken(t) else .55; keys(b, [(j * .12, dict(hpitch=.08 + .1 * (j % 2), z=.04 * (j % 2), ao0=.6, ao1=.6, el0=1.8, el1=1.8, af0=.5, af1=.5)) for j in range(10)] + [(1.4, dict(hpitch=-.15, hroll=.12, ao0=.9, ao1=.9, el0=.8, el1=.8)), (2.2, dict(hroll=-.05))]); camera((-1.6, -8.6, 10.5), (0, 7, 12.6), 22); PUSH[0] = .12
 
 
 def unstuck():
@@ -487,7 +483,7 @@ def sorry1():
 
 
 def sorrywhat():
-    kitchen(); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m); aura(m, "#ff5b3a", 30); keys(m, [(0, GRUMP), (.4, dict(GRUMP, hroll=.18, pitch=-.12)), (.9, dict(GRUMP, hpitch=-.05))]); camera((-.3, -4.8, 4.6), (0, 0, 5.0), 24); PUSH[0] = .35
+    kitchen(); m = mama((0, 0, 0), PI, "mad", ears=(0, 1)); talk(m, "quote"); aura(m, "#ff5b3a", 30); keys(m, [(0, GRUMP), (.4, dict(GRUMP, hroll=.18, pitch=-.12)), (.9, dict(GRUMP, hpitch=-.05))]); camera((-.3, -4.8, 4.6), (0, 0, 5.0), 24); PUSH[0] = .35
 
 
 def sorry2():
@@ -522,7 +518,7 @@ def saved():
 
 
 def loveyou():
-    day(); street(); m = mama((0, 0, 0), ears=(0, 1)); g = talk(m); sm = _empty((0, .62, -.38), m.head); [attach(box(((k - 4) * .085, 0, .009 * (k - 4) ** 2), (.1, .06, .07), M("#1a1218", .3), bevel=.01), sm) for k in range(9)]; ANIM.append(lambda t, u: (setattr(sm, "scale", (1 if t < .95 or t > 2.15 else .001,) * 3), setattr(g, "scale", (.001,) * 3) if t < .95 or t > 2.15 else None)); [setattr(o.location, "z", .5) for o in m.head.children if .3 < o.location.z < .35 and o.location.y > .6]; keys(m, [(0, dict(ao0=.2, ao1=.2, hroll=.05)), (.7, dict(af0=1.3, af1=1.3, el0=2.0, el1=2.0, at0=.4, at1=.4, hroll=.12)), (1.6, dict(hroll=-.08)), (2.2, dict(af0=1.5, el0=.4, hroll=.05))]); camera((-.3, -5.4, 4.6), (0, 0, 4.9), 24); PUSH[0] = .3
+    day(); street(); m = mama((0, 0, 0), ears=(0, 1)); [bpy.data.objects.remove(o) for o in list(m.head.children) if abs(o.location.y - .61) < .03 and o.location.z < -.2]; g = talk(m, "quote"); sm = _empty((0, .62, -.38), m.head); [attach(box(((k - 4) * .085, 0, .009 * (k - 4) ** 2), (.1, .06, .07), M("#1a1218", .3), bevel=.01), sm) for k in range(9)]; ANIM.append(lambda t, u: (setattr(sm, "scale", (.001 if spoken(t) else 1,) * 3),)); [setattr(o.location, "z", .5) for o in m.head.children if .3 < o.location.z < .35 and o.location.y > .6]; keys(m, [(0, dict(ao0=.2, ao1=.2, hroll=.05)), (.7, dict(af0=1.3, af1=1.3, el0=2.0, el1=2.0, at0=.4, at1=.4, hroll=.12)), (1.6, dict(hroll=-.08)), (2.2, dict(af0=1.5, el0=.4, hroll=.05))]); camera((-.3, -5.4, 4.6), (0, 0, 4.9), 24); PUSH[0] = .3
 
 
 def wide():

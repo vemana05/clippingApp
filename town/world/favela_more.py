@@ -1,6 +1,41 @@
 # The rest of the favela story's places (loaded by favela_town.py).
 VOICE, TS = os.environ.get("VOICE_WAV", os.path.join(HERE, "../../output/town/favela/full/voice.wav")), float(os.environ.get("TS", 0))
-def talk(p): return mouth(p, VOICE, TS)
+def _lines():
+    import json
+    try: return json.load(open(os.path.join(os.path.dirname(VOICE), "timing.json")))["lines"]
+    except OSError: return []
+
+
+def quotes():
+    """When somebody in the story speaks: the words between quote marks, as [from, to] in seconds of the voice track."""
+    out = []
+    for l in _lines():
+        on = None
+        for a, b, w in l["words"]:
+            if w.startswith('"'): on = a
+            if on is not None and w.endswith('"'): out.append((on - .04, b + .06)); on = None
+        if on is not None: out.append((on - .04, l["t1"] + .06))
+    return out
+
+
+QUOTES = quotes()
+def spoken(t): return any(a <= TS + t <= b for a, b in QUOTES)
+
+
+def talk(p, who="all"):
+    """The narrator talks all the time ("all"); anybody else only on their own quoted words ("quote"), with a resting mouth in between."""
+    if who == "all": return mouth(p, VOICE, TS)
+    rest = [o for o in p.head.children if abs(o.location.y - .61) < .03 and o.location.z < -.2]
+    for o in rest: o.location.y = .9                                # mouth() takes the drawn mouth off: keep it
+    g = mouth(p, VOICE, TS); size = [o.scale.copy() for o in rest]
+    for o in rest: o.location.y = .61
+    def fn(t, u):
+        s = spoken(t)
+        if not s: g.scale = (.001,) * 3
+        for o, z in zip(rest, size): o.scale = (.001,) * 3 if s else z
+    ANIM.append(fn); return g
+
+
 def real(p, a, b): return mouth(p, COURT, a, b)
 
 
@@ -102,7 +137,7 @@ def monster(loc, yaw=PI, scale=6.0, talkto=None):
 def mtalk(p):
     """The monster's mouth follows the narrator."""
     g = mouth(p, VOICE, TS); g.location = (0, -9, 0)                # hidden; only its size is used
-    p.open = lambda t: .12 + 1.0 * max(0, g.scale.z - .13)
+    p.open = lambda t: .12 + 1.0 * max(0, g.scale.z - .13) * spoken(t)
 
 
 ALIEN = [dict(lean=.10, x=-.15, hroll=-.16, ao0=.55, el0=1.6, af0=-.1, ao1=.75, af1=.3, el1=2.0, kn0=.1, lf0=.05, lf1=.35, kn1=.55), dict(lean=-.10, x=.2, hroll=.14, ao0=1.15, el0=.5, af0=.3, ao1=.35, af1=.2, el1=1.3, lf0=.35, kn0=.55, lf1=.05, kn1=.1),
@@ -228,7 +263,7 @@ def mom(loc, yaw=PI, **k):
 
 HUG = dict(ao0=.12, af0=.75, el0=1.0, at0=.75, ao1=.12, af1=.75, el1=1.0, at1=.75)
 def born():
-    ward(); m = mom((3.0, 3.4, 0), PI - .3, mood="scared"); keys(m, [(0, HUG), (.4, dict(HUG, hroll=.12, hyaw=.4)), (1, dict(HUG, hroll=-.05, hyaw=.45)), (2, dict(HUG, hroll=.1))]); b = babe((0, 4.4, 2.5)); talk(b); keys(b, [(0, dict(z=-1.6, ao0=2.4, ao1=2.4)), (.3, dict(z=.5)), (.5, dict(z=0, ao0=1.9, ao1=1.9)), (.9, dict(ao0=2.4, ao1=1.8, hroll=.1)), (1.3, dict(ao0=1.8, ao1=2.4, hroll=-.1)), (1.9, dict(ao0=2.3, ao1=2.3))])
+    ward(); m = mom((3.0, 3.4, 0), PI - .3, mood="scared"); keys(m, [(0, HUG), (.4, dict(HUG, hroll=.12, hyaw=.4)), (1, dict(HUG, hroll=-.05, hyaw=.45)), (2, dict(HUG, hroll=.1))]); b = babe((0, 4.4, 2.5)); talk(b, "quote"); keys(b, [(0, dict(z=-1.6, ao0=2.4, ao1=2.4)), (.3, dict(z=.5)), (.5, dict(z=0, ao0=1.9, ao1=1.9)), (.9, dict(ao0=2.4, ao1=1.8, hroll=.1)), (1.3, dict(ao0=1.8, ao1=2.4, hroll=-.1)), (1.9, dict(ao0=2.3, ao1=2.3))])
     n = dancer((-4.0, 2.2, 0), PI - .5, "#ffffff", "#7fc6d6", "#c98f66", "#4a2417", 1, "scared"); panic(n); camera((.2, -7.6, 5.4), (1.0, 4, 4.8), 21)
 
 
@@ -335,7 +370,7 @@ def eaten():
 
 def babynope():
     """The baby points at mom's belly: he should've stayed in there."""
-    redsky(); street(); b = babe((-1.6, 0, 0), PI + .5, mood="scared", scale=.72); talk(b); m = mom((1.35, .9, 0), PI + .35, mood="scared")
+    redsky(); street(); b = babe((-1.6, 0, 0), PI + .5, mood="scared", scale=.72); talk(b, "quote"); m = mom((1.35, .9, 0), PI + .35, mood="scared")
     keys(b, [(0, dict(ao0=.2, ao1=.2, hyaw=0)), (.4, dict(hyaw=.15, af0=.6)), (1.1, dict(ao1=.05, af1=1.65, el1=.05)), (1.5, dict(af1=1.45, el1=.25)), (1.8, dict(af1=1.65, el1=.05)), (2.2, dict(af1=1.5, hpitch=-.15))])
     keys(m, [(0, HUG), (.8, dict(HUG, hpitch=-.15, hyaw=.2)), (1.6, dict(HUG, hpitch=-.3, hyaw=.45)), (2.4, dict(HUG, hroll=.12, hyaw=.4))]); camera((-.5, -9.4, 3.4), (-.15, 0, 3.8), 23); PUSH[0] = .12
 
@@ -396,7 +431,7 @@ def grandma():
     box((0, -1.9, 2.4), (9, .3, .25), M("#ffffff", .4)); g = dancer((0, 0, 0), PI, "#ff7fb0", "#7a4fc0", "#b97f55", "#e4e2ea", 1)
     attach(blob((0, -.3, 1.05), .5, M("#e4e2ea", .8), 1, .1), g.head)
     for s in (-1, 1): attach(cyl((s * .3, .68, .06), .24, .04, M("#8a4fd0", .3), 20, rot=(-PI / 2, 0, 0)), g.head); attach(cyl((s * .3, .7, .06), .18, .04, M("#eaf6ff", .1), 20, rot=(-PI / 2, 0, 0)), g.head); attach(cyl((s * .3, .72, .06), .07, .04, M("#1a1218", .1), 14, rot=(-PI / 2, 0, 0)), g.head)
-    keys(g, [(j * .16, dict(ao0=2.35 + .4 * (j % 2), af0=0, el0=.1, hroll=.1, af1=.8, el1=1.2)) for j in range(20)]); talk(g); camera((-.5, -8.2, 4.8), (0, 0, 4.7), 24)
+    keys(g, [(j * .16, dict(ao0=2.35 + .4 * (j % 2), af0=0, el0=.1, hroll=.1, af1=.8, el1=1.2)) for j in range(20)]); camera((-.5, -8.2, 4.8), (0, 0, 4.7), 24)
 
 
 def stopped():
