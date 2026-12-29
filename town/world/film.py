@@ -8,7 +8,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(ROOT / "town/world"))
 FF, FPS, R = str(ROOT / ".bin/ffmpeg"), 30, 48000
-FONT = ROOT / ".bin/town_kit/assets/fonts/Montserrat-900.ttf"
+FONT = ROOT / "town/world/fonts/Montserrat-900.ttf"
+os.environ["PATH"] += ":/Applications/Blender.app/Contents/MacOS"      # Blender from blender.org, when it is not a command yet
 C = importlib.import_module(sys.argv[1]); out, res, samples = sys.argv[2], sys.argv[3], sys.argv[4]
 W = ROOT / C.DIR; T = json.loads((W / "timing.json").read_text()); L = T["lines"]; total = T["seconds"] + getattr(C, "TAIL", 0)
 def row(l):

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # draws the three profile picture options and a preview of them as TikTok circles
-cd "${0:a:h}/../.."; O="$PWD/output/town/profile"; mkdir -p "$O"; export TOWN_FONT=Montserrat-900.ttf
+cd "${0:a:h}/../.."; O="$PWD/output/town/profile"; mkdir -p "$O"; PATH="$PATH:/Applications/Blender.app/Contents/MacOS"; export TOWN_FONT=Montserrat-900.ttf
 for s in rich muddy night; do (blender -b --python town/world/profile.py -- $s "$O/$s.png" --res 1080x1080 --samples 64 > "$O/$s.log" 2>&1; grep -E "RENDERED|^[A-Za-z]*Error:|line [0-9]" "$O/$s.log" | tail -3) & done; wait
 venv/bin/python - <<'P'
 from PIL import Image,ImageDraw

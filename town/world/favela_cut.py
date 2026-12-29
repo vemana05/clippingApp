@@ -1,8 +1,9 @@
 """The whole favela video: which shot when, and every sound."""
 import wave
+from pathlib import Path
 import numpy as np
 DIR, SCRIPT, TAIL, VOICE = "output/town/favela/v2", "favela_town.py", 0.5, 1.5
-D1, D2, C1 = ("/Users/vemana/Downloads/" + f for f in ("v12044gd0000dc1dn37og65ob56mj9v0.MP4", "v12044gd0000dcce7pnog65iun0pefpg.MP4", "v15044gf0000dburl5vog65o3bft6kug.mov"))
+D1, D2, C1 = (str(Path.home() / "Downloads" / f) for f in ("v12044gd0000dc1dn37og65ob56mj9v0.MP4", "v12044gd0000dcce7pnog65iun0pefpg.MP4", "v15044gf0000dburl5vog65o3bft6kug.mov"))
 F1, F2 = "i from fuh/1", "i from fuh/2"
 SHOTS = [("opening", 0, 0), ("line", "*line", 0), ("nebraska", "nobody", 0), ("rule", "but that", 0), ("three", "but that", "shoot"), ("noaura", "miss", 0), ("mid", "my teacher got", 0), ("teachersay", "*favela", 0), ("airball", "airball", 0),
          ("election", "the mayor lost", 0), ("mayorsay", "*favela/2", 0), ("halfcourt", "half court", 0), ("stillmayor", "half court", "#2"), ("born", "a baby", 0), ("babysay", "*favela/3", 0), ("net", "nothing but", 0),

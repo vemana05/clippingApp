@@ -8,7 +8,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 W = ROOT / "output/town/shower"
 FF, FPS, R = str(ROOT / ".bin/ffmpeg"), 30, 24000
-FONT = ROOT / ".bin/town_kit/assets/fonts/Montserrat-900.ttf"
+FONT = ROOT / "town/world/fonts/Montserrat-900.ttf"
+os.environ["PATH"] += ":/Applications/Blender.app/Contents/MacOS"      # Blender from blender.org, when it is not a command yet
 out, limit, res, samples = sys.argv[1], float(sys.argv[2]), sys.argv[3], sys.argv[4]
 T = json.loads((W / "timing.json").read_text())
 L = T["lines"]

@@ -7,7 +7,7 @@ from worldkit import *  # noqa
 from worldkit import SHOT
 K.DAY = True
 PI = math.pi
-FONT = bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.bin/town_kit/assets/fonts", FONTFILE)) if (FONTFILE := os.environ.get("TOWN_FONT")) else None
+FONT = bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", FONTFILE)) if (FONTFILE := os.environ.get("TOWN_FONT")) else None
 
 
 def text(s, c, size, color, rot=(PI / 2, 0, 0), emit=0, depth=.04, align="CENTER"):
