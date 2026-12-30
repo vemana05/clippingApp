@@ -1,5 +1,5 @@
 # Beat story playbook
-For Claude (and people) starting on a new computer. It holds what was learned making eight films. `README.md` lists the films and files; this says how to make a good one.
+For Claude (and people) starting on a new computer. It holds what was learned making eight films. `README.md` lists the films and files; this says how to make a good one. First-person "move your thumb to the beat" videos have their own: `THUMB_PLAYBOOK.md`.
 
 **The product:** 50-60 second vertical TikToks. A true story of a hero, in smooth 3D, no narrator, phonk music, every beat hitting. The feeling to aim for, in Vemana's words: "auraful", bright, beautiful, goosebumps.
 

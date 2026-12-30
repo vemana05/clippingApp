@@ -1,5 +1,5 @@
 # Beat stories
-True stories in 3D, cut to the beat of a phonk song. **New here? Start with `PLAYBOOK.md`.** Finished videos are in `output/beat_stories/`.
+True stories in 3D, cut to the beat of a phonk song. **New here? Start with `PLAYBOOK.md`.** For "move your thumb to the beat" videos, `THUMB_PLAYBOOK.md`. Finished videos are in `output/beat_stories/`.
 
 | Film | Shots | Finishing (captions, glow, beat hits, music) | Song, speed |
 |---|---|---|---|

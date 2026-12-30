@@ -1,0 +1,71 @@
+"""big battle scenes any film can use. Do not import it: kit2.load(globals()) runs it inside the film; every scene runs in beats from 0.
+hero: a function that builds the hero; mates / foes_: functions (pose lo, pose hi, faces) -> list of light soldier meshes"""
+SK = {'fire': [(-1, '0a0810'), (-.02, 'ff7a30'), (.07, 'b83c3a'), (.22, '4a2050'), (.5, '1c1a4c'), (1, '080c26')], 'night': TORCHN, 'dawn': DAWN, 'gold': GOLDEN, 'war': WAR,
+      'teal': [(-1, '061014'), (-.02, '4ab0a0'), (.08, '24707a'), (.3, '143a5a'), (1, '08142e')], 'violet': [(-1, '0c0614'), (-.02, 'ff8a6a'), (.08, 'c04a7a'), (.3, '4a2a7a'), (1, '100c34')], 'storm': [(-1, '0a0e16'), (-.02, '7a8aa8'), (.1, '46587c'), (.4, '222e4c'), (1, '0c1226')]}
+def lit(o=(0, 0, 1.45), key='ffe2c6', rim1='ff7a30', rim2='ffa040', k=1.0, r=900):
+    """portrait lights: soft key in front, two coloured edges behind"""
+    x, y, z = o; return [A_((x + 1.7, y - 3.2, z + 1.0), 0, 230 * k, key, 1.3, o), A_((x - 2.6, y + 2.6, z + 1.8), 0, r * k, rim1, 1.4, o), A_((x + 2.6, y + 2.6, z + 1.8), 0, r * k, rim2, 1.4, o), A_((x - 2.2, y - 2.6, z - .1), 0, 60 * k, '8fa8ff', 1.4, o)]
+def rider_of(mk, coat='4a2c1c', cloth='7a1c08', plume='e06008', z=.93, y=.03, **k):
+    h = beast.horse(coat=coat, cloth=cloth, plume=plume, **k); p = mk(); r = mount(p, h, z, y); return h, p, r
+def ride_scene(mk, hk, V_=5.8, sk='fire', dirt='4a3438', troop=None, back=None, keys=None, cam=None, moon_=None, k=1.0, bl=True):
+    """gallop across the frame with an army behind"""
+    sky(SK[sk], 1.0); X = lambda b: 5 - V_ * b; ground(stone('dirt' + dirt, dirt, 3, .7, .9, .3), 220, .04, 170); h, p, r = rider_of(mk, **hk); runner(h, X); n = b1 - b0
+    act(p, keys(r) if keys else [(-1, RIDEFWD(r)), (n * .4, RIDEUP(r)), (n * .8, RIDEFWD(r))], b0, b1, wind=1.3); hoof(X, range(0, n + 1), c=dirt); moon_ and moon(*moon_)
+    if troop:
+        rs = troop(); [stride(me, lambda b, i=i: b + .3 * i) for i, me in enumerate(rs)]; G_ = link(bpy.data.objects.new('G', None)); move(G_, lambda b: (X(b), 0, 0)); rng = np.random.default_rng(3)
+        for q in range(16): o = place(rs[q % len(rs)], (2.6 + 2.6 * (q // 4) + rng.uniform(-.5, .5), -.6 + 1.9 * (q % 4), 0), -90); o.parent = G_
+    back and back(X); L = V_ * n; fires([(x, 10 + 2 * math.sin(x)) for x in np.arange(-L - 6, 16, 3.8)], (2.6, 4.8)); [smoke(x, 17, 17, 2.0, i) for i, x in enumerate(np.arange(-L - 4, 14, 10))]; sparks(int(300 * k), (-L - 8, -4, 0), (10, 9, 7), b0, b1, up=.7, seed=8)
+    if bl: [blast((X(q) - 2.6 + 1.2 * (q % 2), 5.6 + 1.4 * (q % 2), .4), q, 2.8 if q % 2 == 0 else 2.0, q, 14) for q in range(n)]
+    rig(lambda b: (X(b), 0, 0), KEY()); C = cam or [(0, (-4.6, -4.8, .7), (-.2, 0, 1.75), 28), (n * .5, (-2.0, -4.6, 1.5), (-.05, 0, 1.95), 31), (n, (1.0, -4.8, 2.1), (0, 0, 1.95), 32)]
+    cine(lambda b: (lambda v: ((X(b) + v[0][0], v[0][1], v[0][2]), (X(b) + v[1][0], v[1][1], v[1][2]), float(v[2])))(path(C, b)), 5, .04, .025); return h, p, r
+def closejunk(*a):
+    """junk without wheels and helmets: close up they end up in front of the hero's face"""
+    n0 = set(bpy.data.objects); junk(*a)
+    for o in set(bpy.data.objects) - n0:
+        if o.data in (_J['wh'], _J['he']): o.hide_render = True
+def melee_scene(mk, mates, foes_, sk='fire', dirt='5a4038', step=45, setf=None, key='ffd8b0'):
+    """one against the ring: a new enemy flies off on every beat while the camera circles"""
+    sky(SK[sk], 1.0); ground(stone('yard' + dirt, dirt, 3, .7, .9, .3), 90, .03); setf and setf(); n = b1 - b0; rng = np.random.default_rng(2); fs = foes_(ATT, FLY, 9000); HT = list(range(n + 1)); TH = [20 + step * i for i in HT]; R0 = 1.42; cam_ = lambda b: 140 - step * b * 1.0
+    TH = [20 + 45 * i for i in HT]
+    for i, (a_, q) in enumerate(zip(TH, HT)):
+        o = own(fs[i % len(fs)]); d = np.array([math.sin(math.radians(a_)), -math.cos(math.radians(a_))]); o.rotation_euler = (0, 0, math.radians(a_ + 180)); setk(o, lambda b, q=q: min(1, max(0, (b - q) * 6)))
+        for f in range(F0, max(F0 + 1, int(fr(q)))): t = max(0, (fr(q) - f) / fr(1)); o.location = (*(d * (R0 + 1.6 * min(1.6, t))), 0); o.keyframe_insert('location', frame=f)
+        for f in range(F0 - 1, F1 + 1): bb = Bt(f); o.hide_render = bb < q - 1.4 or abs((cam_(bb) - a_ + 180) % 360 - 180) < 40; o.keyframe_insert('hide_render', frame=f)
+        o.location = (*(d * R0), 0); spin(o, q, d, 2.4, 3.0); burst((d[0] * .95, d[1] * .95, 1.45), q, 90, i, 1.5); closejunk((d[0] * R0, d[1] * R0, 1.0), q, 5, i, .7)
+    p = mk(); ks = []
+    for i, q in enumerate(HT): z_ = 1.32 + .22 * (i % 3); ks += [(q - .40, {**FIGHT, 'RightReach': (-.42, .12, 1.80 if i % 2 else 1.2, -1, .2, .1), 'RightHand': ('m', -.1, -.2, 1, -.1, .75, .65), 'Spine2': ('e', -6, -26, 0), 'root': (0, 0, 0, TH[i] + 40)}), (q, {**FIGHT, 'RightReach': (-.10, -.50, z_, -.8, .1, -.4), 'RightHand': ('m', .2, -1, 0, .55, -.8, .1), 'Spine2': ('e', 8, 24, 0), 'face': {'brow_down': 1.4, 'open': 1}, 'root': (0, 0, 0, TH[i])})]
+    act(p, ks, b0, b1, wind=1.2); HI = {**ATT, 'RightReach': (-.10, -.55, 1.2, -.8, .1, -.4), 'RightHand': ('m', .2, -1, 0, .3, -.9, .1), 'Spine1': ('e', 16, 0, 0)}; A1, B1 = mates(ATT, HI, 6500), foes_(HI, ATT, 6500); swing(A1 + B1, lambda b, i: .5 + .5 * math.cos(math.pi * 2 * (b * .5 + i * .33)))
+    for k in range(44): u = rng.uniform(0, 6.283); R = max(5.7, rng.uniform(4.6, 9.5)); c = np.array([R * math.sin(u), R * math.cos(u)]); t = rng.uniform(0, 6.283); e = np.array([math.sin(t), -math.cos(t)]) * .62; place(A1[k % len(A1)], (*(c - e), 0), math.degrees(t)); place(B1[k % len(B1)], (*(c + e), 0), math.degrees(t) + 180)
+    fires([(9.6 * math.sin(u), 9.6 * math.cos(u)) for u in np.linspace(0, 6.283, 12, endpoint=False)], (2.4, 3.8)); sparks(190, (-5, -5, 0), (5, 5, 4.5), b0, b1, up=1.1, seed=8); A_((0, 0, 6.4), 0, 1300, key, 2.4, (0, 0, 0)); A_((-5, -5, 4), 0, 420, '7d9cff', 2, (0, 0, 1.4)); A_((5, 5, 4), 0, 420, 'ff9a50', 2, (0, 0, 1.4))
+    [blast((7.6 * math.sin(u), 7.6 * math.cos(u), .4), i, 2.6, i, 12) for i, u in enumerate(np.radians([40 - 45 * i for i in range(n)]))]; [smoke(13 * math.sin(u), 13 * math.cos(u), 13, 1.9, i) for i, u in enumerate((.3, 1.6, 2.9, 4.2, 5.4))]
+    cine(lambda b: (lambda u, R, z: ((R * math.sin(u), -R * math.cos(u), z), (0, 0, 1.28), 33, -5 * math.sin(math.pi * b / 2)))(math.radians(cam_(b)), 4.3 - .3 * math.exp(-4 * (b % 1)), 2.1 + .5 * math.sin(b * .7)), 5.6, .05, .02); return p
+def gate_scene(mk, mates, foes_, wallc=None, run=True):
+    """doors blow in and the army pours through the fire"""
+    sky(SK['fire'], 1.0); ground(stone('yardn', '5a4038', 3, .7, .9, .3), 90, .03); m = wallc or WALLM(); rng = np.random.default_rng(2); wall(-12, 12, 6.4, [(0, 3.6, 4.2, 0)], 5, 1.4, m, gold); merlons(-11.6, 12, 4.4, 6.4, m, 1.5); [obj('tw', *lathe(lambda u, t: (x + math.cos(u) * 1.7 * (1.1 - .1 * t), 5 + math.sin(u) * 1.7 * (1.1 - .1 * t), 8.4 * t), 44, 18, cap=True), m) for x in (-4.6, 4.6)]; n = b1 - b0
+    fires([(-2.3, 3.6), (2.3, 3.6), (-3.4, 3.2), (3.4, 3.2), (-1.6, 9.5), (1.6, 9.5), (0, 11)], (2.6, 4.4)); [flame((x, 4.6, 8.4), 2.6, b0, b1, int(x)) for x in (-4.6, 4.6)]; [smoke(x, 8, 15, 1.8, i) for i, x in enumerate((-6, 0, 6))]; [blast((x, y, z), q, w_, i, n_) for i, (x, y, z, q, w_, n_) in enumerate(((0, 4.6, 1.8, 0, 3.4, 40), (-4.8, 3, .4, 1, 2.2, 14), (4.8, 3, .4, 2, 2.4, 14), (-3.6, 6, 6.5, 3, 2.8, 14))) if q < n]
+    p = mk(); act(p, [(-1 + .5 * i, {**(RUNA if i % 2 else RUNB), **CP}) for i in range(2 * n + 6)], b0, b1, pulse=.3, wind=1.5, extra=lambda b, s: {**s, 'root': (0, 4.6 - 1.05 * b, .05 * abs(math.sin(math.pi * 2 * b)), 0)}); ms = mates({**RUNA, 'cape': {}}, {**RUNB, 'cape': {}}, 8000); swing(ms, lambda b, i: .5 - .5 * math.cos(math.pi * 2 * (b + .3 * i)))
+    for k in range(26): o = place(ms[k % len(ms)], (0, 0, 0), rng.uniform(-8, 8)); x_, y_ = ((k % 4) - 1.5) * .85 + rng.uniform(-.15, .15), 6.2 + 1.25 * (k // 4); move(o, lambda b, x_=x_, y_=y_: (x_ * (1 + .30 * max(0, 5 - (y_ - 1.05 * b)) * .5), y_ - 1.05 * b, 0))
+    fs = foes_(GUARDP, FLY, 7000)
+    for i, (x, q) in enumerate(((-1.3, 0), (1.3, .2), (-1.8, 1), (1.6, 2), (-1.4, 3))):
+        if q < n: o = own(fs[i % len(fs)]); o.location = (x, 3.4 - .9 * q, 0); o.rotation_euler = (0, 0, math.radians(180)); setk(o, lambda b, q=q: min(1, max(0, (b - q) * 6))); spin(o, q, np.array([.8 * np.sign(x), -.7]), 2.6, 3.2); burst((x, 3.3 - .9 * q, 1.3), max(q, .01), 60, i, 1.2)
+    sparks(260, (-4, -3, 0), (4, 6, 6), b0, b1, up=1.1, seed=8); A_((0, -5, 4), 0, 700, 'ffdcb8', 2, (0, 1.5, 1.3)); A_((-3, 7, 4), 0, 1500, 'ff7a30', 2, (0, 2, 1.4)); A_((3, 7, 4), 0, 1300, 'ffa050', 2, (0, 2, 1.4)); cine(lambda b: path([(0, (.7, -1.6, .55), (0, 4, 2.2), 26), (n, (-.5, -3.6, .7), (0, 1.2, 1.6), 29)], b), 0, .06, .04); return p
+def walk_scene(mk, foes_, sk='fire', k=1.0, setf=None):
+    """everything goes up behind the hero, who does not look back"""
+    sky(SK[sk], 1.0); ground(stone('yardn', '5a4038', 3, .7, .9, .3), 90, .03); setf and setf(); n = b1 - b0; fires([(x, 7 + abs(x) * .3) for x in (-6, -4.2, -2.4, 2.4, 4.2, 6)], (3, 5)); [smoke(x, 11, 16, 1.8, i) for i, x in enumerate((-8, 7.5))]; [blast(c, q, s, i, m) for i, (c, q, s, m) in enumerate((((0, 7.5, 1.0), 0, 4.8, 40), ((-4.2, 6.5, .6), 1, 3.4, 22), ((4.2, 6.5, .6), 2, 3.8, 26), ((0, 9, .6), 3, 4.2, 26))) if q < n]
+    p = mk(); WK = {**SW, 'cape': {'blow': 1, 'side': .5, 'wide': .7}, 'RightReach': (-.40, -.16, .98, -1, .2, -.3), 'RightHand': ('m', 0, -1, -.2, -.3, -.5, -1), 'Head': ('e', 6, 0, 0), 'face': {'brow_down': 1.4, 'squint': .3}}; act(p, [(-1 + i, {**WK, 'LeftUpLeg': (.06, -.42 if i % 2 else .34, -1), 'RightUpLeg': (-.06, .34 if i % 2 else -.42, -1)}) for i in range(n + 3)], b0, b1, pulse=.4, wind=1.6, extra=lambda b, s: {**s, 'root': (0, 1.6 - min(.5, 2.5 / n) * b, 0, 0)})
+    fs = foes_(FLY, FLY, 7000)
+    for i, (x, q) in enumerate(((-1.8, 0), (2.0, 0), (-3.4, 0), (3.2, .02), (-2.8, 1), (2.8, 2), (1.9, 2))): o = own(fs[i % len(fs)]); o.location = (x, 5.4, .2); o.rotation_euler = (0, 0, math.radians(180)); vis([o], lambda b, q=q: b >= q); spin(o, q, np.array([.35 * np.sign(x), -.9]), 4.2, 3.6)
+    sparks(320, (-4, -3, 0), (4, 6, 6), b0, b1, up=1.3, seed=8); A_((1.6, -3.4, 2.4), 0, 230, 'ffe0c4', 1.4, (0, .6, 1.5)); A_((-2.6, 4, 3.4), 0, 1300, 'ff7a30', 1.4, (0, .8, 1.5)); A_((2.6, 4, 3.4), 0, 1300, 'ffa040', 1.4, (0, .8, 1.5)); cine(lambda b: path([(0, (.35, -2.6, .5), (0, 1.2, 1.55), 30), (n, (-.3, -3.2, .55), (0, -.1, 1.5), 31)], b), 5, .07, .03); return p
+def summit_scene(mk, sk='storm', c='ffe0c4', bolts=(0, 2, 3), rockc='4a4454', army=None):
+    """aura: alone on a crag, sword up, storm behind"""
+    n = b1 - b0; sky(SK[sk], 1.1); mountains(6, MT['night'] if sk in ('night', 'storm', 'teal') else MT['war'], y0=60, base=-12); V, F = balls([(0, 0, 0)], [1], 40); V = np.array(V); V = V * (1 + .10 * np.sin(5 * V[:, :1] + 3 * V[:, 1:2]) + .08 * np.sin(11 * V[:, 1:2] + 6 * V[:, 2:])) * [3.0, 2.6, 6]; V[:, 2] = np.minimum(V[:, 2] - 5.4, .0 + .04 * np.sin(4 * V[:, 0]) * np.cos(3 * V[:, 1])); obj('crag', V, F, stone('crag' + rockc, rockc, 3, 1.0, .9, .35)); army and army()
+    p = mk(); A = {**SW, 'root': (0, .1, .02, 0), 'cape': {'blow': 1, 'side': .8, 'wide': .8}, 'RightReach': (-.36, -.24, 1.0, -1, .2, -.3), 'RightHand': ('m', 0, -1, -.2, -.2, -.5, -1), 'LeftUpLeg': (.16, -.1, -1), 'RightUpLeg': (-.18, .1, -1)}; U_ = {**A, 'RightReach': (-.32, -.04, 2.02, -1, .2, .2), 'RightHand': ('m', -.1, -.2, 1, -.05, .05, 1), 'Head': ('e', -10, 0, 0), 'face': {'brow_down': 1.4, 'open': 1}}
+    act(p, [(-1, {**A, 'Head': ('e', 20, 0, 0), 'face': {'brow_down': 1.2, 'blink': .6}}), (1, {**A, 'Head': ('e', 2, 0, 0), 'face': {'brow_down': 1.4}}), (1.6, {**A, 'face': {'brow_down': 1.4}}), (2, U_), (n + 1, U_)], b0, b1, pulse=.4, wind=1.6); lightning(bolts, 4.0); sparks(220, (-4, -3, -1), (4, 6, 6), b0, b1, up=.9, seed=8); mist(9, -3, '4a5a7a' if sk in ('storm', 'night', 'teal') else '8a4a3a', 1, 40, 8, .6); [smoke(x, 15, 20, 2.4, i) for i, x in enumerate((-9, 9))]
+    lit((0, 0, 1.5), c, 'ff7a30' if sk != 'teal' else '40d0c0', '8fb0ff'); cine(lambda b: (lambda a_, k: ((( 2.8 + 1.3 * k) * math.sin(a_), -(2.8 + 1.3 * k) * math.cos(a_), .40 + .8 * k), (0, .2 * k, 1.60 - .10 * k), 28))(math.radians(-28 + 14 * b), sm((b - 1.8) / 2.2)), 0, .06, .02); return p
+def flagrise_scene(mates, flagc, wallc=None, t=3.0, topk=None, hero=None):
+    """last image: the whole army on the wall, the flag goes up on the beat t"""
+    n = b1 - b0; sky(DAWN, .95, (.0, 1, .12), 'ffd890', 12); mountains(5, MT['gold'], y0=60, base=-4); ground(stone('yardn', '5a4038', 3, .7, .9, .3), 90, .03); m = wallc or WALLM(); box((0, 2.2, 1.6), (40, 5, 3.2), m, .05); merlons(-14.7, 15, -.1, 3.2, m, 1.5, gap=(-.8, .8)); fires([(x, 7) for x in (-7, -5, 5, 7)], (4, 6)); [smoke(x, 10, 17, 2.0, k) for k, x in enumerate((-8, -4.5, 5, 9))]; rng = np.random.default_rng(2)
+    E = link(bpy.data.objects.new('FE', None)); move(E, lambda b: (0, 0, -7.0 * (1 - sm((b - t + 1.3) / 1.3)))); flagp(E, 0, 1.2, 8.4, 2.0, 3.6, mat('jf' + flagc, flagc, .85), 1.2, 2, f0=F0, f1=F1); V, F = tubes([[(0, 1.2, 0), (0, 1.2, 5.6)]], [.03], 10, up=[0, 1, 0]); o = obj('fp2', V, F, mat('brass', 'd99a34', .28, 1)); o.parent = E
+    ms = mates({**GUARDP, 'Head': ('e', 18, 0, 0), 'face': {'sad': .8}}, {**ATT, 'LeftArm': (.5, -.2, 1), 'LeftForeArm': (.1, -.1, 1), 'RightReach': (-.36, .02, 1.98, -1, .2, .1), 'face': {'open': 1, 'smile': .4}}, 8000); swing(ms, lambda b, i: sm((b - t + .5) / .5) * (1 - .25 * (b % 1 if b > t else 0))); [place(ms[i % len(ms)], (x, .6 + .8 * (i % 3), 3.2), rng.uniform(-14, 14)) for i, x in enumerate([q for q in np.arange(-6.2, 6.4, .62) if abs(q) > (.35 if hero is None else .75)])]
+    [blast((x, 6.5, 3.6), t + d_, z_, i, 18) for i, (x, d_, z_) in enumerate(((-4.6, 0, 3.6), (4.6, 0, 3.6), (-7.5, .5, 2.8), (7.5, .5, 2.8)))]; sparks(260, (-6, -3, 2), (6, 5, 10), b0, b1, up=.8, seed=8)
+    A_((0, -7, 7), 0, 1100, 'ffdcb8', 2, (0, 1, 5)); A_((-5, 5, 9), 0, 1900, 'ff8040', 2, (0, 1, 5.6)); A_((5, 5, 9), 0, 1500, 'ffb070', 2, (0, 1, 5.6)); cine(lambda b: path([(0, (.9, -4.2, 3.7), (0, 1, 4.6), 30), (t - .4, (.3, -5.0, 3.2), (0, 1, 5.2), 29), (t + .6, (-.1, -7.4, 3.4), (0, 1, 5.9), 27), (n, (-.4, -7.9, 3.5), (0, 1, 5.9), 27)], b), 0, .03, .012)
